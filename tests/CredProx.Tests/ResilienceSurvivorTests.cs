@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Net;
 using CredProx;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -137,7 +139,7 @@ public sealed class ResilienceSurvivorTests
     public void GetEffective_UnknownCluster_TakesEveryDefault()
     {
         var options = new ResilienceOptions();
-        var registry = new ClusterResilienceRegistry(options);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
 
         var effective = registry.GetEffective("no-such-cluster");
 
@@ -171,7 +173,7 @@ public sealed class ResilienceSurvivorTests
             SamplingDuration = TimeSpan.FromSeconds(21),
             BreakDuration = TimeSpan.FromSeconds(31),
         };
-        var registry = new ClusterResilienceRegistry(options);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
 
         var effective = registry.GetEffective("ACME"); // cluster keys are case-insensitive
 
@@ -190,7 +192,7 @@ public sealed class ResilienceSurvivorTests
         // A different cluster keeps every default — the overlay never leaks sideways.
         Assert.Equal(
             options.BreakDuration,
-            new ClusterResilienceRegistry(options).GetEffective("other").BreakDuration);
+            new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance).GetEffective("other").BreakDuration);
     }
 
     // ---- transient classification, witnessed through the pipeline the operator gets ----
@@ -344,7 +346,7 @@ public sealed class ResilienceSurvivorTests
         HttpMessageHandler tail,
         string clusterId = "cluster-a")
     {
-        var registry = new ClusterResilienceRegistry(options);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
         return new HttpClient(new CredProxResilienceHandler(new TailHandler(tail), registry.GetOrCreate(clusterId)));
     }
 
@@ -353,7 +355,7 @@ public sealed class ResilienceSurvivorTests
     {
         // The retry counter with its cluster tag is the operator's dashboard for a
         // flapping upstream: no count, or no cluster identity, and the signal is gone.
-        var measurements = new List<(long Value, KeyValuePair<string, object?>[] Tags)>();
+        var measurements = new ConcurrentQueue<(long Value, KeyValuePair<string, object?>[] Tags)>();
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, l) =>
@@ -365,8 +367,14 @@ public sealed class ResilienceSurvivorTests
                 }
             },
         };
+        // ConcurrentQueue, not List: the listener is process-wide and the callback runs on
+        // whichever thread records while xUnit classes run in parallel, and concurrent Add
+        // on a plain List can drop an element — losing THIS cell's own measurement (the
+        // pre-fix flake: Expected 1 / Actual 0 under a parallel foreign flood; the
+        // post-collection cluster filter cannot recover what the List lost). House pattern:
+        // CredProxDiagnosticsSurvivorTests.Listen(ConcurrentQueue<Point>).
         listener.SetMeasurementEventCallback<long>(
-            (_, value, tags, _) => measurements.Add((value, [.. tags])));
+            (_, value, tags, _) => measurements.Enqueue((value, [.. tags])));
         listener.Start();
 
         var inner = new StubHttpHandler((_, index) =>
@@ -390,7 +398,7 @@ public sealed class ResilienceSurvivorTests
     {
         // The breaker-open counter is the operator's page alert: if the emission goes
         // missing the upstream looks merely slow while the cluster is actually dark.
-        var measurements = new List<(long Value, KeyValuePair<string, object?>[] Tags)>();
+        var measurements = new ConcurrentQueue<(long Value, KeyValuePair<string, object?>[] Tags)>();
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, l) =>
@@ -402,8 +410,14 @@ public sealed class ResilienceSurvivorTests
                 }
             },
         };
+        // ConcurrentQueue, not List: the listener is process-wide and the callback runs on
+        // whichever thread records while xUnit classes run in parallel, and concurrent Add
+        // on a plain List can drop an element — losing THIS cell's own measurement (the
+        // pre-fix flake: Expected 1 / Actual 0 under a parallel foreign flood; the
+        // post-collection cluster filter cannot recover what the List lost). House pattern:
+        // CredProxDiagnosticsSurvivorTests.Listen(ConcurrentQueue<Point>).
         listener.SetMeasurementEventCallback<long>(
-            (_, value, tags, _) => measurements.Add((value, [.. tags])));
+            (_, value, tags, _) => measurements.Enqueue((value, [.. tags])));
         listener.Start();
 
         var inner = new StubHttpHandler(HttpStatusCode.ServiceUnavailable, "down");
@@ -442,6 +456,77 @@ public sealed class ResilienceSurvivorTests
         var mine = measurements.Where(m => m.Tags.Any(
             t => t.Key == "credprox.cluster" && (string?)t.Value == "breaker-cluster")).ToList();
         Assert.Equal(1, mine.Sum(m => m.Value));
+    }
+
+    [Fact]
+    public async Task CircuitRecovery_HalfOpenAndClose_AreCountedWithTheClusterTag()
+    {
+        // The other two lines of the breaker transition triple: without the half-open
+        // and close counts, an open counter with no close looks identical on a
+        // dashboard whether the breaker recovered or is still dark. The close
+        // emission has a real guard too — Polly fires OnClosed on every success
+        // while closed, and only the outcome that clears the open timestamp is an
+        // event, so this cell also pins the guard against loosening.
+        var measurements = new ConcurrentQueue<(string Instrument, long Value, KeyValuePair<string, object?>[] Tags)>();
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == CredProxDiagnostics.MeterName
+                    && instrument.Name is "credprox.resilience.circuit_half_opened"
+                        or "credprox.resilience.circuit_closed")
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        // ConcurrentQueue and per-cluster filter: the listener is process-wide and
+        // xUnit classes run in parallel (house pattern, see the retried-count test).
+        listener.SetMeasurementEventCallback<long>(
+            (instrument, value, tags, _) => measurements.Enqueue((instrument.Name, value, [.. tags])));
+        listener.Start();
+
+        var inner = new StubHttpHandler((_, index) =>
+            index < 2
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = MakeClient(
+            Fast(o =>
+            {
+                o.MaxRetries = 0;
+                o.MinimumThroughput = 2;
+                o.FailureRatio = 1.0;
+                // Short enough that recovery happens inside the cell, long enough
+                // to stay out of the sub-second race zone the opening cell names.
+                o.BreakDuration = TimeSpan.FromSeconds(1);
+            }),
+            inner,
+            clusterId: "recover-cluster");
+
+        // Two failures open the breaker...
+        using (await client.GetAsync("https://vendor.example/api"))
+        {
+        }
+
+        using (await client.GetAsync("https://vendor.example/api"))
+        {
+        }
+
+        // ...the break elapses (Task.Delay never fires early, so the probe only ever
+        // runs after the 1 s break)...
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+
+        // ...and the successful probe half-opens and closes it.
+        using (await client.GetAsync("https://vendor.example/api"))
+        {
+        }
+
+        var mine = measurements.Where(m => m.Tags.Any(
+            t => t.Key == "credprox.cluster" && (string?)t.Value == "recover-cluster")).ToList();
+        Assert.Equal(1, mine.Count(m =>
+            m.Instrument == "credprox.resilience.circuit_half_opened" && m.Value == 1));
+        Assert.Equal(1, mine.Count(m =>
+            m.Instrument == "credprox.resilience.circuit_closed" && m.Value == 1));
     }
 
     [Fact]
@@ -566,7 +651,7 @@ public sealed class ResilienceSurvivorTests
     [Fact]
     public void Feature_PlainCreateHandler_RefusesWithTheClusterScopeText()
     {
-        var feature = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions()));
+        var feature = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance));
 
         var ex = Assert.Throws<InvalidOperationException>(
             () => feature.CreateHandler(new TailHandler(new StubHttpHandler(HttpStatusCode.OK, "x"))));

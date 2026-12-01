@@ -4,8 +4,227 @@ All notable changes to CredProx are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html). Pre-1.0, the public API may
 change between minor versions; `[Experimental]` APIs may change at any time.
+For package id moves and per-version migration steps, see
+[docs/upgrading.md](docs/upgrading.md).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-01
+
+### Added
+- **Reported-token ceiling** (`CredProx.Operations`): `CredProx:Metering:MaxReportedTokensPerField`
+  (default 100000000). A single reported token field above it on an opted-in route is refused —
+  the field stays exactly as if that report had never arrived, never clamped into a billable
+  number — and each refusal is counted in a new `credprox.usage.rejected_reports` counter
+  (tag `credprox.reason`) with one warning line per route per process. `IUsageReader` gained a
+  `RejectedReportedFields` count for hosts that carry their own reader. (security pass F-1)
+- **Startup admission visibility** (`CredProx`): the gateway logs one Information line at
+  startup naming which caller admission mechanisms are live — caller-key machinery, the
+  caller-token scheme, third-party authenticator types, names only, never configuration
+  values — so a half-installed admission story is visible at startup instead of silently
+  equivalent to an absent section. (security pass F-4)
+- **Circuit-breaker transitions are operator-visible** (`CredProx.Operations`): the breaker
+  now logs a Warning when it opens (naming the cluster and the break duration), Information
+  lines when it half-opens and when it closes (naming how long the circuit was actually
+  broken), and `credprox.resilience.circuit_half_opened` / `circuit_closed` counters join
+  `circuit_opened`, all tagged `credprox.cluster`. Hosts that add JSON config files also get
+  an operator line when a save fails to parse — the library observes load failures itself
+  and holds the last-good state, README "Seeing a bad config save" — instead of swallowing
+  the signal. (slice 4b drills)
+- **The completeness hold: an incomplete configuration can no longer gut a registry**
+  (`CredProx`): while a watched JSON config file failed to load, the *next unrelated*
+  reload — a Key Vault poll tick, any other provider — fired the configuration token and
+  CredProx rebound against the partial configuration: every credential defined in the broken
+  file was silently replaced away, and its `secret:` references resolved to null (one bad
+  save plus one poll tick took down that file's minting — the d6 re-drill's shape). CredProx
+  now detects incomplete configuration itself and holds its last good state until it is
+  complete again (`ConfigurationCompleteness`): each file source's `OnLoadException` gets a
+  chained observer (a host-set handler is kept and called; `Ignore` is never set; chained
+  roots are walked and files added after registration are picked up at the next change), a
+  failed load logs one Error naming the file and error type, and while the file is broken
+  every registry rebind is skipped and the `secret:` snapshot is frozen — the previous
+  registries AND the secrets they resolve keep serving — announced once at Warning. A file
+  is complete again only when its own reload token has fired (a successful load), checked
+  lazily so change-callback order proves nothing; the last recovery logs one Information
+  line and rebinds and recapture resume. A non-root configuration logs one Information line
+  at startup that the hold is inactive there; non-file providers are out of scope because
+  their failures keep their data (Key Vault serves last-polled values through a failed
+  poll). New core dependency: `Microsoft.Extensions.Configuration.FileExtensions` (9.0.0),
+  justified by correctness — every host using `AddJsonFile` already carries it.
+  (slice 4b, ADR-0010; tests: `ConfigurationCompletenessHoldTests`)
+- **The completeness hold now covers the YARP route table** (`CredProx`): in the documented
+  shape (`LoadFromConfig(...).AddCredProx()`), one bad save plus one unrelated reload cleared
+  the file's data and YARP rebuilt its route table from it — every route that file carried
+  dropped, and requests died at endpoint routing before any authentication, with nothing
+  logged (the d6 re-drill: 8020/14229 caller failures while CredProx's own hold worked).
+  `AddCredProx(IReverseProxyBuilder)` now wraps the proxy configuration providers registered up
+  to that call in the completeness hold: while a watched file stays broken YARP keeps serving
+  the last complete route table, and recovery fires exactly one reload, so route edits made in
+  the fix land with it. An initial load is never held; with no file-backed secret source every
+  call is plain pass-through. Two Information lines mark each episode — hold inception naming
+  the held route count, and release on recovery; they announce at inception rather than on
+  read because the d6 re-run proved nothing pulls mid-hold. A provider registered after
+  `AddCredProx` is named at startup as not protected. Other consumers
+  of the same file (the host's own `IOptionsMonitor` bindings, other libraries) are not
+  protected — keep settings that must survive a broken file out of it.
+  (slice 4b, ADR-0010; tests: `YarpRouteTableCompletenessHoldTests`)
+- **Bounded token-cache key tracking** (`CredProx`): `TokenCacheOptions.MaxTrackedKeys`
+  (default 10 000, `0` disables the sweep) bounds how many `(credential, partition)`
+  entries the in-memory token cache tracks. Once the table passes it, entries holding
+  nothing servable — a token past its refresh point, a negative entry past its TTL, a key
+  cleared by `Invalidate` with no fetch in flight — are swept on the next fetch; live
+  tokens, remembered failures and in-flight fetches are never dropped, so what the cache
+  serves is unchanged and `Invalidate`'s semantics stay untouched. Before this the table
+  only ever grew, one entry per key ever seen, and the partition dimension is one callers
+  influence. (slice 7 audit)
+
+### Fixed
+- **A slow vendor can finally open the circuit** (`CredProx.Operations`): the per-attempt
+  timeout sat outside the circuit breaker, so a timed-out attempt reached the breaker as a
+  cancellation indistinguishable from a caller walk-away and the timeout rejection was never
+  counted — under a sustained slow cluster the circuit never opened and every caller waited
+  the full attempt timeout for as long as the fault lasted. The timeout now runs inside the
+  breaker: attempt timeouts count as failures and open the circuit as the options already
+  promised, the retry never hammers an open circuit, and caller cancellation is still never
+  counted and never retried. (slice 4b drill d1)
+- **A failed config reload no longer starves minting** (`CredProx`): `ConfigurationSecretSource`
+  read `IConfiguration` live on every lookup, so a watched config file that failed to parse -
+  which clears that provider's data and fires no change signal at all - left every `secret:`
+  reference defined in that file resolving null. The credential registry was kept, but minting
+  died at the next token-cache miss: a live drill took caller failures from zero to about 4/s
+  within 30 s while authentication and the snapshot-sourced credential classes stayed clean.
+  Secret values now resolve from a snapshot the secret source keeps current itself - captured
+  paired with the configuration's reload token and refreshed on reads that find the token
+  fired, so callback order never decides what a lookup resolves. A load that fails fires
+  nothing and advances nothing: on a failed load, the previous registry AND its secrets are
+  kept (a kept registry is never starved of the `secret:` values it resolves, minting
+  included), while rotation and deliberate removal through a good reload take effect at that
+  reload. (slice 4b drill d6)
+- **Non-streaming usage parsing is single-pass** (`CredProx.Operations`): every arriving chunk
+  re-walked the whole held prefix of the response body, so parse cost tracked chunk count
+  rather than body size (about 70x the time for 16x the bytes at the 16 MiB window). The two
+  JSON usage readers now resume one walk across chunks; metered values are unchanged.
+  (security pass F-2)
+- **Usage-reader failures are visible** (`CredProx.Operations`): a throwing reader still
+  forwarded the caller's bytes untouched and cost the response only its token metering, but
+  the catch was silent — "the provider reported nothing" was indistinguishable from "metering
+  broke on this route". There is now a `credprox.usage.read_failures` counter (tag
+  `credprox.reason`: `feed`, `complete`) and one warning line per route per process.
+  (security pass F-3)
+- **Non-number token counts in streaming usage events** (`CredProx.Operations`): a `usage`
+  object carrying a string, null, boolean, object or array in a token field threw
+  `InvalidOperationException` past the SSE readers' JSON-only catch — a fuzzing leg crashed
+  23 times on it and the shipped pipeline would silently lose the response's whole token
+  count. A non-number value is now simply not a report: the readers meter JSON numbers only,
+  mirroring the JSON walker's decline-is-not-failure stance. (security pass F-8)
+- **Childless operations sections now refuse startup** (`CredProx.Operations`): an operations
+  section written as a single value, as a null entry, or as an empty object registers
+  nothing — the options binder reads only child keys — yet startup accepted it and the leg
+  went silent at runtime. Startup now refuses such a section, names the path, and gives both
+  fixes: write the leg's options as settings under it, or remove the key to leave that leg
+  off. Only a truly absent key still leaves a leg off. (slice 7 audit)
+- **The replaced-secret-source startup disclosure tells the truth** (`CredProx`): when the
+  host replaces the secret source with one not backed by configuration, no completeness
+  tracker exists on that host at all, so the completeness hold is fully inactive — the old
+  line admitted only part of this. The disclosure now also names the coupling that follows:
+  the credential, destination and connection registries rebind only when that source's own
+  change token fires, because that is the only reload trigger they watch; the caller and
+  kill-switch registries additionally follow configuration reloads. (slice 7 audit)
+- **The SSE event scrubber stopped moving the whole pending remainder per event**
+  (`CredProx`): scrubbing an event stream built from many small events — a vendor's SSE
+  burst — re-shifted everything still pending on every consumed event, so a burst of
+  small events cost quadratic copying on the response path. The scrubber now advances a
+  cursor over its pending buffer and compacts it only when the tail space actually blocks
+  the next append, at most one physical copy per fill. Scrubbed output is byte-identical,
+  verified across buffer fills. (slice 7 audit)
+- **The SSE usage readers stopped copying the whole frame per event**
+  (`CredProx.Operations`): same cursor shape as the scrubber — a burst of vendor stream
+  events no longer pays a full frame move per consumed event, and metered values and
+  forwarded bytes are unchanged. (slice 7 audit)
+
+### Security
+- **Response trailers are scrubbed like response headers** (`CredProx`): a vendor that
+  echoes the caller's credential back in an HTTP trailer reached an HTTP/2 caller verbatim —
+  the scrubber covered response headers and the body, and the forwarder copies trailers
+  through. `TrailingHeaders` are now scrubbed with the same matcher before the caller sees
+  them. (HTTP/1.1 callers cannot receive trailers at all on this host, which is why the gap
+  only crossed on HTTP/2.) Header and trailer names are not scrubbed, only values: a secret
+  a vendor puts in a header or trailer name is forwarded untouched. (slice 7 audit)
+- **The exchanged-token cache key is length-prefixed** (`CredProx`): the composite cache key
+  for exchanged tokens now prefixes each part with its length
+  (`p:<len>:<partition>|u:<len>:<subject>`), so a partition or subject that itself contains
+  the part marker can no longer re-split into another user's cache entry. (slice 7 audit)
+- **Carried caller claims no longer reach the verified identity** (`CredProx`): a request
+  whose own token already carried CredProx's caller claim types published them onward as
+  part of the verified identity. The gateway now strips carried CredProx caller claims
+  before publishing, so only claims CredProx itself minted survive. (slice 7 audit)
+- **Accepted token client ids are frozen into the registry generation** (`CredProx`): the
+  client-id listing the caller mapper matches against is now the one carried by the registry
+  generation the validators accepted. A rebind the validators refused can no longer
+  retarget which client ids belong to which caller through live configuration.
+  (slice 7 audit)
+- **A cluster client is never built without its referenced certificate** (`CredProx`): when
+  a cluster references a connection the live registry does not hold — a refused or missing
+  bind — the client build is now refused with a named error instead of silently building
+  without its client certificate, which would have served an mTLS destination anonymously.
+  Other clusters are unaffected by such a reload: each keeps serving on its previous
+  certificate until a reload lands. (slice 7 audit)
+- **A matrix parameter no longer disguises a path traversal** (`CredProx`): the path safety
+  gate now strips `;parameter` from a segment before judging it, so `/v1/..;x/admin` is
+  refused exactly like `/v1/../admin` — an upstream that strips matrix parameters before
+  normalizing resolved the disguised form as traversal. A literal like `a..;x` stays legal.
+  (slice 7 audit)
+
+- **The kill switch follows configuration reloads even with a replaced secret source**
+  (`CredProx`): a host that replaces the secret source with one not backed by
+  configuration gets a kill switch that rebinds only when that source's own change token
+  fires — so a rotation of `CredProx:KillSwitch` delivered by a configuration reload never
+  reached it, and a credential the operator had disabled kept serving until the replaced
+  source happened to fire. The kill-switch registry now also watches the configuration
+  reload token (a source already backed by that configuration still counts as one watch,
+  so a plain host rebinds no more often than before), and the completeness hold keeps an
+  incomplete configuration from driving the rebind. The credential, destination and
+  connection registries deliberately keep the single-watch behaviour for this release.
+  (slice 7 audit)
+
+### Changed
+- **`DefaultCallerTokenMapper`'s three-argument constructor stays as an obsolete overload**
+  (`CredProx.Identity`): the constructor removed on this branch is restored so 0.15.x hosts
+  keep compiling. It ignores its `IConfiguration` argument and delegates to the
+  two-argument constructor — the accepted client-id listing comes from the registry
+  generation the validators bound, never from live configuration — and is marked
+  `[Obsolete]` pointing at the two-argument form. (slice 7 audit)
+- **`samples/AgentTokens` secret hygiene**: the shipped config no longer carries a
+  live-shaped literal in the secret slot (the slot carries no value at all — an empty secret
+  starts silently, an unresolvable reference refuses startup, and the real value comes from
+  the environment or a vault source), the README walkthrough no longer passes the client
+  secret or the minted token on a command line (both are read from a prompt or a file and
+  unset afterwards), and the six minted file names are gitignored so a skipped cleanup can
+  never commit key material. Re-running the README literally caught a live doc bug: the mint
+  wrote the token file without a trailing newline, so the documented `read && export` line
+  short-circuited on the EOF return — the mint now ends with a newline. (security pass F-5)
+
+### Documentation
+- **Inbound width and slow clients are documented as host controls**
+  (`docs/production.md`): the audit settled three leads — the concurrent in-flight window
+  behind the caller budget, the waiters of a vendor 429 cluster pause, and a slow client
+  dribbling a body an HMAC route must hash — as deployment facts rather than library
+  defects, and the production guide now states what CredProx bounds per request
+  (rented-buffer streaming, the 1 MiB HMAC `BufferBody` ceiling and its refusal,
+  per-cluster rate and concurrency limits) against the host knobs that supply the rest:
+  Kestrel `MinDataRate` to end a dribble, `MaxConcurrentConnections` and HTTP/2
+  `MaxStreams` to cap the width, `MaxRequestBodySize` to cap size. (slice 7 audit)
+
+### Known issues
+
+- **One-time token re-mint after upgrading (persistent token caches):** the exchanged-token
+  cache key format changed (length-prefixed parts). A host whose `ITokenCache` persists
+  across the upgrade sees every delegated token re-minted once, after which caching resumes
+  normally on the new keys. (slice 7 audit)
+- **Packaged XML docs carry an internal reference id (found post-publish):** the
+  published `0.14.0` and `0.15.0` packages carry an internal reference id in
+  their packaged XML docs, copied from comments on internal types. It reveals no
+  secret and has no functional or security impact; the published packages are
+  immutable, and the pack-time sanity loop and the CI symbol checks now both
+  scan packaged XML docs so no future release ships with one (see PUBLISHING.md).
 
 ## [0.15.2] - 2026-11-25
 

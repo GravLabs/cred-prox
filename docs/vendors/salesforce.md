@@ -73,8 +73,10 @@ sandbox, or My Domain) — check the live JSON rather than assuming.
 - **`FormPost`, not a Basic header.** The `AgentEgress` sample drives Salesforce's client-credentials call
   with the credentials in the POST body — that is the shape the sample verifies
   against the stub. **UNVERIFIED:** confirm against vendor docs before switching it.
-- **The login host is per-org.** My Domain orgs serve their own
-  `/.well-known/oauth-authorization-server`; read the `token_endpoint` from your org
+- **The login host is per-org.** My Domain orgs are expected to serve their own
+  `/.well-known/oauth-authorization-server` (**UNVERIFIED:** the fetched metadata
+  cited above is the generic host's; Salesforce's own docs for My Domain orgs were
+  not reachable from here) — read the `token_endpoint` from your org
   instead of copying `login.salesforce.com`, and keep `Destinations`/cluster hosts on
   the matching org host so the token and the API agree.
 - **Token lifetime and the returned `instance_url`:** **UNVERIFIED**, confirm against

@@ -22,7 +22,7 @@ rate assertions):
 == 1. Rate limit: 30-request burst against a 5 req/s cluster ==
   client saw: 7x200 23x429 | vendor saw: 7 requests
 == 2. Vendor 429 + Retry-After: the cluster pauses ==
-  r1=200 r2=429 r3=200 held through the pause r4=200
+  r1=200 r2=429 r3=200 after 2002ms held r4=200
 == 3. Circuit breaker: 500s open it, 503s answer, recovery closes it ==
   f1..f6: 500 500 500 500 503 503 | vendor saw: 4 requests
 == 4. Credential health ==

@@ -1,7 +1,10 @@
 // M33 soak workload (plan §5.5): mixed credential types x mixed callers + SSE, bounded VUs.
 // Caller keys come from the per-run keys file written by init-secrets.sh (never committed).
+// Slice 4 adds the release-shape family coverage: hmac/jwt/tokx routes (Hmac, JwtAssertion,
+// TokenExchange — every credential family that can run offline) and the agent-style
+// multi-turn scenario (one iteration = a short conversational burst of proxied turns).
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 import exec from 'k6/execution'; // k6 1.x removed __iter - iteration counter comes from here
 
@@ -24,6 +27,18 @@ export const options = {
              preAllocatedVUs: 3, maxVUs: 4, exec: 'login' },
     sse:   { executor: 'constant-arrival-rate', rate: 2, timeUnit: '1s', duration: DURATION,
              preAllocatedVUs: 3, maxVUs: 4, exec: 'sse' },
+    // Agent-style multi-turn: ~1 conversation/s, four turns each with think time -
+    // sustained concurrent sessions, not just per-request arrival. NOTE for the gate:
+    // one iteration here is FOUR requests, so the per-request counters (http_reqs and
+    // checks) - not `iterations` - are what the host log's proxy total must equal.
+    turns: { executor: 'constant-arrival-rate', rate: 1, timeUnit: '1s', duration: DURATION,
+             preAllocatedVUs: 2, maxVUs: 3, exec: 'turns' },
+    hmac:  { executor: 'constant-arrival-rate', rate: 2, timeUnit: '1s', duration: DURATION,
+             preAllocatedVUs: 2, maxVUs: 3, exec: 'hmac' },
+    jwt:   { executor: 'constant-arrival-rate', rate: 2, timeUnit: '1s', duration: DURATION,
+             preAllocatedVUs: 2, maxVUs: 3, exec: 'jwt' },
+    tokx:  { executor: 'constant-arrival-rate', rate: 2, timeUnit: '1s', duration: DURATION,
+             preAllocatedVUs: 2, maxVUs: 3, exec: 'tokx' },
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(95)', 'p(99)', 'max'],
 };
@@ -75,10 +90,54 @@ export function sse() {
   noSentinelInBody(r);
 }
 
+// Agent-style multi-turn burst: one VU iteration holds a session open across four
+// proxied turns alternating two credential families, with think time between. This is
+// the shape the plan asks for beyond per-request arrival: concurrent long-lived
+// sessions on token caches and the scrubbing pipeline.
+export function turns() {
+  const t1 = http.get(`${BASE}/cc/echo?probe=t1`, hdr(keys.b));
+  check(t1, { 'turn1 200': (x) => x.status === 200 }); noSentinelInBody(t1);
+  sleep(0.15);
+  const t2 = http.get(`${BASE}/vendor/echo?probe=t2`, hdr(keys.a));
+  check(t2, { 'turn2 200': (x) => x.status === 200 }); noSentinelInBody(t2);
+  sleep(0.15);
+  const t3 = http.get(`${BASE}/cc/echo?probe=t3`, hdr(keys.b));
+  check(t3, { 'turn3 200': (x) => x.status === 200 }); noSentinelInBody(t3);
+  sleep(0.15);
+  const t4 = http.get(`${BASE}/vendor/echo?probe=t4`, hdr(keys.a));
+  check(t4, { 'turn4 200': (x) => x.status === 200 }); noSentinelInBody(t4);
+}
+
+export function hmac() {
+  const r = http.get(`${BASE}/hmac/echo?probe=hmac`, hdr(keys.a));
+  check(r, { 'hmac 200': (x) => x.status === 200 });
+  noSentinelInBody(r);
+}
+
+export function jwt() {
+  const r = http.get(`${BASE}/jwt/echo?probe=jwt`, hdr(keys.a));
+  check(r, { 'jwt 200': (x) => x.status === 200 });
+  noSentinelInBody(r);
+}
+
+// TokenExchange: the caller presents a canned inbound JWT (init-secrets.sh signs it with
+// the run keypair); the host validates it against the stub JWKS, derives the subject and
+// exchanges it at the stub token endpoint. The subject token is itself a bearer secret -
+// the body must never carry it back.
+export function tokx() {
+  const r = http.get(`${BASE}/tokx/echo?probe=tokx`,
+    { headers: { 'X-CredProx-Key': keys.a, 'Authorization': `Bearer ${keys.subjectJwt}` } });
+  check(r, { 'tokx 200': (x) => x.status === 200 });
+  noSentinelInBody(r);
+}
+
 // Caller-side scrub witness (§5.2 M20 doctrine): the reflected secret must never reach us.
 function noSentinelInBody(r) {
   if (r.body && r.body.indexOf(keys.probeSecret) !== -1) {
     scrubMiss.add(1, { route: 'echo' });
+  }
+  if (r.body && r.body.indexOf(keys.subjectJwt) !== -1) {
+    scrubMiss.add(1, { route: 'subject' });
   }
 }
 

@@ -9,7 +9,8 @@ namespace CredProx;
 /// reaches the provider as a refusal; this guard covers the case where a host supplies
 /// its own primary handler that follows anyway. The BCL rewrites the request's
 /// <see cref="HttpRequestMessage.RequestUri"/> in place when it follows (measured on
-/// net10; the same pins run on net8.0 in CI), so a URI change across the send is the
+/// net10; net10.0 is the only target everywhere — net8.0 was dropped at the M5 gate
+/// 2026-10-14 and CI has no net8.0 leg), so a URI change across the send is the
 /// signal. A transport that performs the redirect itself over its own inner client
 /// never rewrites the caller's request, so the guard also refuses any response that
 /// stamps its effective request URI as another address (M45 security finding R-1).
@@ -25,29 +26,14 @@ namespace CredProx;
 /// </summary>
 internal sealed class CredProxRedirectGuard : DelegatingHandler
 {
-    /// <summary>True when the send ended at a different address than the one requested.</summary>
+    /// <summary>True when the send ended at a different address than the one requested
+    /// — the shared decision, see <see cref="RedirectGuardRules.WasRedirected"/>.</summary>
     internal static bool WasRedirected(HttpRequestMessage request, Uri? configured) =>
-        configured is not null && request.RequestUri is { } effective && !effective.Equals(configured);
+        RedirectGuardRules.WasRedirected(request, configured);
 
-    /// <summary>True when the response stamps an effective request URI that differs
-    /// from the configured address (scheme, host, port and path — a differing query
-    /// is ordinary): the signal by which a transport that redirects over its own inner
-    /// client admits where it ended. A transport that stamps the ORIGINAL configured
-    /// request, or that clears the stamp, produces no such signal — documented limits
-    /// of stamp detection (M45 security finding R-1). A response with no stamp is
-    /// accepted on this term alone — the shipped transports always stamp, and absence
-    /// is not worth breaking hosts on a patch; the 3xx refusal is a separate term and
-    /// applies regardless.</summary>
+    /// <summary>The shared stamp term — see <see cref="RedirectGuardRules.EndsElsewhere"/>.</summary>
     internal static bool EndsElsewhere(HttpResponseMessage response, Uri? configured) =>
-        configured is not null
-        && response.RequestMessage?.RequestUri is { } effective
-        && !SameAddress(effective, configured);
-
-    private static bool SameAddress(Uri a, Uri b) =>
-        string.Equals(a.Scheme, b.Scheme, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase)
-        && a.Port == b.Port
-        && string.Equals(a.AbsolutePath, b.AbsolutePath, StringComparison.Ordinal);
+        RedirectGuardRules.EndsElsewhere(response, configured);
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
@@ -55,7 +41,7 @@ internal sealed class CredProxRedirectGuard : DelegatingHandler
     {
         var configured = request.RequestUri;
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (WasRedirected(request, configured) || EndsElsewhere(response, configured))
+        if (RedirectGuardRules.ShouldRefuse(request, configured, response))
         {
             response.Dispose();
             throw new InvalidOperationException(

@@ -12,7 +12,10 @@ value), status, latency and bytes.
 
 ## What you need
 
-Docker (`docker compose up`). No accounts — Keycloak runs locally with an imported realm.
+Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
+builds the sample's proxy and stand-in images from the repo tree
+(`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
+Keycloak runs locally with an imported realm.
 The caller keys and client secrets here are throwaway demo values inside containers that
 exist only for this example.
 

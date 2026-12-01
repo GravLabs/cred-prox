@@ -47,6 +47,14 @@ internal sealed class EventScrubbingStream : Stream
     private int _disposed; // set once at dispose; fail-closed for new and resumed reads
     private int _readersInFlight; // reservations covering reads whose destination is _pending
     private int _searchStart; // delimiter search may resume here; earlier bytes hold no new boundary
+    private int _pendingStart; // window head; consumed bytes stay as dead headroom until a fill compacts them
+
+    /// <summary>
+    /// Bytes the pending buffer has physically moved — compaction and grow only; the
+    /// cursor means emission never moves it. Witness for the coalesced-event shift bound
+    /// test, which pins the linear shape the per-event down-shift used to break.
+    /// </summary>
+    internal long PendingShiftBytes { get; private set; }
     private byte[]? _output;
     private int _outputPosition;
     private int _outputLength;
@@ -241,7 +249,7 @@ internal sealed class EventScrubbingStream : Stream
                 // Complete event at the head of the buffer? The event bytes — boundary
                 // included — are scrubbed as a unit and emitted as soon as they are
                 // whole.
-                var eventEnd = FindEventBoundary(_pending.AsSpan(0, _pendingLength), _searchStart);
+                var eventEnd = FindEventBoundary(_pending.AsSpan(_pendingStart, _pendingLength), _searchStart);
                 if (eventEnd > 0)
                 {
                     EmitBatch(eventEnd, eventEnd);
@@ -319,13 +327,25 @@ internal sealed class EventScrubbingStream : Stream
             return;
         }
 
-        if (_pendingCapacity - _pendingLength < ChunkSize)
+        // Compaction is the window's ONLY physical move, and only when the tail has no
+        // room left for a chunk: consumed headroom is reclaimed once per fill here, never
+        // once per emitted event (the per-emit down-shift was quadratic work per coalesced
+        // buffer load of tiny events).
+        if (_pendingCapacity - (_pendingStart + _pendingLength) < ChunkSize && _pendingStart > 0)
+        {
+            _pending.AsSpan(_pendingStart, _pendingLength).CopyTo(_pending);
+            PendingShiftBytes += _pendingLength;
+            _pendingStart = 0;
+        }
+
+        if (_pendingCapacity - (_pendingStart + _pendingLength) < ChunkSize)
         {
             GrowPending();
         }
 
+        var tail = _pendingStart + _pendingLength;
         var read = await _inner
-            .ReadAsync(_pending.AsMemory(_pendingLength, _pendingCapacity - _pendingLength), cancellationToken)
+            .ReadAsync(_pending.AsMemory(tail, _pendingCapacity - tail), cancellationToken)
             .ConfigureAwait(false);
         if (read == 0)
         {
@@ -350,34 +370,34 @@ internal sealed class EventScrubbingStream : Stream
     {
         var newCapacity = _pendingLength + (2 * ChunkSize);
         var grown = _pool.Rent(newCapacity);
-        Buffer.BlockCopy(_pending, 0, grown, 0, _pendingLength);
+        Buffer.BlockCopy(_pending, _pendingStart, grown, 0, _pendingLength);
+        PendingShiftBytes += _pendingLength;
         _pool.Return(_pending, clearArray: true);
         _pending = grown;
         _pendingCapacity = newCapacity;
+        _pendingStart = 0;
     }
 
     /// <summary>
-    /// Scrubs <c>pending[0..emitLength]</c> into the output buffer — matches that are
-    /// fully present in <c>pending[0..lookAheadTo]</c> and start before the boundary
-    /// consume their tail (the cap-degradation case). The pending buffer keeps
-    /// everything past the consumed offset.
+    /// Scrubs the window's first <c>emitLength</c> bytes into the output buffer — matches
+    /// that are fully present in the window's first <c>lookAheadTo</c> bytes and start
+    /// before the boundary consume their tail (the cap-degradation case). The consumed
+    /// prefix becomes dead headroom: the window cursor advances instead of the remainder
+    /// being down-shifted, so emitting one of many whole events that share a buffer load
+    /// costs that event's work, not the whole remainder's (the fill compacts headroom at
+    /// most once per fill — never per event).
     /// </summary>
     private void EmitBatch(int emitLength, int lookAheadTo)
     {
         var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatch(
-            _pending.AsSpan(0, lookAheadTo), emitLength, _patterns, _replacement, _pool);
+            _pending.AsSpan(_pendingStart, lookAheadTo), emitLength, _patterns, _replacement, _pool);
 
         _output = batch;
         _outputPosition = 0;
         _outputLength = batchLength;
 
-        var remaining = _pendingLength - consumedThrough;
-        if (remaining > 0)
-        {
-            _pending.AsSpan(consumedThrough, remaining).CopyTo(_pending);
-        }
-
-        _pendingLength = remaining;
+        _pendingStart += consumedThrough;
+        _pendingLength -= consumedThrough;
         _searchStart = 0;
     }
 

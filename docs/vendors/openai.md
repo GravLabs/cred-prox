@@ -10,6 +10,8 @@
 CredProx resolves `secret:openai-api-key` per call, attaches `Authorization: Bearer
 <key>` to every proxied request, strips the caller's own bearer before forwarding, and
 scrubs the provider key out of anything the upstream reflects back.
+This shape, end to end against a stand-in, is
+[`samples/OpenAI`](../../samples/OpenAI/README.md).
 
 ## CredProx config
 
@@ -100,3 +102,26 @@ scrubs the provider key out of anything the upstream reflects back.
   keep the caller's own bearer stripped (CredProx's default header hygiene, per
   `docs/production.md`) so the upstream can never see a caller token next to the
   provider key (shape verified in sample AiGateway).
+- **Model names change; do not hard-code one.** Model ids are retired on short notice —
+  `gpt-4.1-nano` answered `404 model_not_found` ("has been deprecated") on the first
+  live run (2026-12-01) although it was the recommended cheap chat id when the cells
+  were written. Pick from `GET /v1/models` at run time (a handful of free models, so
+  the pick itself costs nothing) and keep any hard-coded id only as an explicit
+  override (`OPENAI_CHAT_MODEL`, see `docs/live-testing.md`).
+
+## Verified live
+
+**2026-12-01, PASS** (`scripts/live-run.sh openai`, main `35a149f`, a real
+project API key), 15/15 cells passed:
+
+- `OBSERVED openai models=200 billable_calls=0`: CredProx injected the key on
+  `GET /v1/models` and got 200.
+- `OBSERVED openai chat_model=gpt-4.1-mini chat=200 stream=200 billable_calls=2 input_tokens=16 output_tokens=16`:
+  one chat completion and one streamed chat completion, both 200. The usage meters
+  recorded 16 input and 16 output tokens.
+
+The chat model was picked at run time from the live models list. The run made
+exactly two billable calls. The runner's leak scan was clean.
+Offline the same shape is proven against an OpenAI stand-in that refuses wrong
+keys and carries the usage block (`tests/CredProx.LiveTests`: `OpenAIStandInTests`,
+`OpenAIMeteredStandInTests`).

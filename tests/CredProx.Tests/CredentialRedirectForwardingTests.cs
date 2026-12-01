@@ -197,6 +197,13 @@ public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
     }
 
     [Fact]
+    public void ResponseFromDifferentScheme_CountsAsElsewhere()
+    {
+        var response = EndedAt("https://127.0.0.1:9/t");
+        Assert.True(EndsElsewhere(response, new Uri("http://127.0.0.1:9/t")));
+    }
+
+    [Fact]
     public void ResponseFromDifferentHost_CountsAsElsewhere()
     {
         var response = EndedAt("http://localhost:9/t");

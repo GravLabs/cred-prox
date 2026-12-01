@@ -17,7 +17,8 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// M31 mutation triage of the dispatch layer: the forwarder factory's stamp sentinels keep
-/// no-connection and unknown-connection clusters reusable (each a distinct identity), a
+/// no-connection clusters reusable, a cluster renamed onto an unresolvable connection is
+/// never reused (its client build fails closed there), a
 /// reloaded certificate reaches the handler through the refresh call, the composed chain
 /// survives a host without logging, the response dispatcher fail-closes and logs, and the
 /// transform's carry/short-circuit/net rules hold when driven directly.
@@ -90,12 +91,21 @@ public sealed class YarpDispatchSurvivorTests
     }
 
     [Fact]
-    public void Reuse_UnknownConnectionCluster_KeepsItsClient()
+    public void Reuse_UnknownConnectionCluster_IsNeverReused()
     {
-        // Naming a connection the registry does not know is still a stable identity —
-        // distinct from "no connection", stable across checks.
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>())
-            .Build();
+        // A cluster renamed onto a connection the live registry cannot resolve never
+        // reuses its previous client. The unknown reference carries the distinct
+        // unknown stamp, never the recorded one — and an unknown-only cluster records
+        // no identity at all, because its handler configuration fails closed on the
+        // unresolvable reference (the throw is pinned in CredProxForwarderHttpClientFactoryTests),
+        // so the old "stable unknown identity keeps its client" state is unreachable
+        // by construction.
+        using var cert = TestCertificates.CreateSelfSigned("dispatch-unknown-reuse");
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CredProx:Connections:contoso:ClientCertificate"] = "secret:contoso-cert",
+            ["CredProx:Secrets:contoso-cert"] = TestCertificates.PfxBase64(cert),
+        }).Build();
         var secretSource = new ConfigurationSecretSource(config);
         var provider = new ConnectionRegistryProvider(
             new ConnectionBinder(config, new SecretAccessorFactory(secretSource), NullLoggerFactory.Instance),
@@ -106,11 +116,78 @@ public sealed class YarpDispatchSurvivorTests
         using var services = collection.BuildServiceProvider();
         var factory = new Probe(services);
 
-        var metadata = new Dictionary<string, string> { [CredProxMetadata.Connection] = "ghost" };
-        var oldClient = new HttpMessageInvoker(new SocketsHttpHandler());
-        factory.Configure(Context(metadata), new SocketsHttpHandler());
+        // First build against the real connection: that records the cluster's stamp.
+        factory.Configure(
+            Context(new Dictionary<string, string> { [CredProxMetadata.Connection] = "contoso" }),
+            new SocketsHttpHandler());
 
-        Assert.True(factory.Reuse(Context(metadata, oldClient)));
+        // The reload that renames the cluster onto the unknown connection holds the
+        // previous client, and the identity check refuses it.
+        var ghost = new Dictionary<string, string> { [CredProxMetadata.Connection] = "ghost" };
+        var oldClient = new HttpMessageInvoker(new SocketsHttpHandler());
+        Assert.False(factory.Reuse(Context(ghost, oldClient)));
+    }
+
+    [Fact]
+    public void Reload_UnresolvableOnOneCluster_LeavesTheOtherServing_AndRefusesTheBadBuild()
+    {
+        // Blast radius of a reload that strands one cluster's referenced
+        // connection (the connection is removed outright — a childless section
+        // would refuse the whole rebind instead): the other cluster keeps
+        // serving with its certificate, the stranded cluster's client build is
+        // refused outright (never a certificate-free build, never the previous
+        // client reused on a lost identity), and the host survives the reload.
+        // In the real stack this throw lands inside YARP's own config-apply and
+        // is absorbed there — every cluster keeps serving on the previously
+        // applied state, pinned host-level for the credential analogue by
+        // ConfigReloadIntegrationTests. Observed behaviour, pinned here.
+        using var certA = TestCertificates.CreateSelfSigned("dispatch-radius-a");
+        using var certB = TestCertificates.CreateSelfSigned("dispatch-radius-b");
+        var source = new ReloadableMemoryConfigurationSource(new Dictionary<string, string?>
+        {
+            ["CredProx:Connections:alpha:ClientCertificate"] = "secret:alpha-cert",
+            ["CredProx:Secrets:alpha-cert"] = TestCertificates.PfxBase64(certA),
+            ["CredProx:Connections:beta:ClientCertificate"] = "secret:beta-cert",
+            ["CredProx:Secrets:beta-cert"] = TestCertificates.PfxBase64(certB),
+        });
+        var config = new ConfigurationBuilder().Add(source).Build();
+        var reloadable = config.Providers.OfType<ReloadableMemoryConfigurationProvider>().Single();
+        var secretSource = new ConfigurationSecretSource(config);
+        var provider = new ConnectionRegistryProvider(
+            new ConnectionBinder(config, new SecretAccessorFactory(secretSource), NullLoggerFactory.Instance),
+            secretSource,
+            NullLogger<ConnectionRegistryProvider>.Instance);
+        var collection = new ServiceCollection();
+        collection.AddTransient(_ => provider.Current);
+        using var services = collection.BuildServiceProvider();
+        var factory = new Probe(services);
+        var alphaMeta = new Dictionary<string, string> { [CredProxMetadata.Connection] = "alpha" };
+        var betaMeta = new Dictionary<string, string> { [CredProxMetadata.Connection] = "beta" };
+
+        factory.Configure(Context(alphaMeta), new SocketsHttpHandler());
+        factory.Configure(Context(betaMeta), new SocketsHttpHandler());
+
+        reloadable.Remove("CredProx:Connections:beta:ClientCertificate");
+        reloadable.Reload();
+
+        // The served set and the healthy cluster: alpha is untouched, still
+        // presenting its certificate on the next client build.
+        Assert.True(provider.Current.TryGet("alpha", out var alpha));
+        var alphaAfter = new SocketsHttpHandler();
+        factory.Configure(Context(alphaMeta), alphaAfter);
+        Assert.Equal(certA.Thumbprint, GetClientCert(alphaAfter)!.Thumbprint);
+
+        // The stranded cluster: its referenced connection is gone from the live
+        // registry, so the client build refuses (fail closed, named), the previous
+        // client is not reused on the lost identity, and no request can go out
+        // without the certificate.
+        Assert.False(provider.Current.TryGet("beta", out _));
+        var oldBeta = new HttpMessageInvoker(new SocketsHttpHandler());
+        Assert.False(factory.Reuse(Context(betaMeta, oldBeta)));
+        var refused = Assert.Throws<InvalidOperationException>(
+            () => factory.Configure(Context(betaMeta, oldBeta), new SocketsHttpHandler()));
+        Assert.Contains("beta", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("connection registry does not contain", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -414,7 +491,8 @@ public sealed class YarpDispatchSurvivorTests
                 TimeProvider.System,
                 NullLogger<CredProxAuditRecorder>.Instance,
                 new CredProxCoreOptions(),
-                configuration: null));
+                configuration: null),
+            new CredProxScrubbingOptions());
 
     private static RequestTransform BuildTransform(CredProxTransformProvider provider)
     {

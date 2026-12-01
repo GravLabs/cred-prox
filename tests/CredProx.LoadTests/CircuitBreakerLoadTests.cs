@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using CredProx;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace CredProx.LoadTests;
@@ -28,7 +29,7 @@ public sealed class CircuitBreakerLoadTests
             FailureRatio = 0.5,
             SamplingDuration = TimeSpan.FromSeconds(10),
             BreakDuration = TimeSpan.FromMilliseconds(500),
-        });
+        }, NullLogger<ClusterResilienceRegistry>.Instance);
         using var client = new HttpClient(
             new CredProxResilienceHandler(new TailHandler(upstream), registry.GetOrCreate("load")));
 

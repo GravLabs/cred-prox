@@ -21,6 +21,8 @@ mono_crash.*
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+# docs/release/ is release documentation (M56 6), not a build output — tracked.
+!docs/release/
 x64/
 x86/
 [Ww][Ii][Nn]32/
@@ -423,3 +425,13 @@ StrykerOutput/
 
 # Nightly fuzz findings (tests/CredProx.Fuzz/nightly-fuzz.sh output dir)
 .fuzz-nightly-findings/
+
+# AgentTokens offline walkthrough minted material (samples/AgentTokens/README.md;
+# the page's own cleanup removes these, this ignores them so a skipped cleanup can
+# never commit minted key material — security pass F-5)
+samples/AgentTokens/agent-key.pem
+samples/AgentTokens/agent-pub.pem
+samples/AgentTokens/agent.jwt
+samples/AgentTokens/agent-n.bin
+samples/AgentTokens/agent-sig.bin
+samples/AgentTokens/si.bin

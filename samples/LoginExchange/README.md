@@ -34,12 +34,14 @@ curl -s -H 'X-API-Env: uat' http://localhost:5101/acme/api/v1/timeoff
 ```
 
 ```
-Acme stub received: Authorization = sess-uat-svc
+Acme stub received: Authorization = [redacted]
 ```
 
-The session token came from a login exchange CredProx ran first: `POST /acme/uat/login`
-with form user `uat-svc` (the `{partition}` template) and the secret password; the
-`sessionId` field of the response is attached raw.
+The session token is a secret, so response scrubbing redacts it from the caller's view —
+the raw value is at the stub: `curl -s 'http://localhost:8101/__admin/requests' |
+grep -A3 '"Authorization"'` shows `sess-uat-svc`. It came from a login exchange CredProx
+ran first: `POST /acme/uat/login` with form user `uat-svc` (the `{partition}` template)
+and the secret password; the `sessionId` field of the response is attached raw.
 
 **Staging** — a different partition, a different session:
 
@@ -48,8 +50,11 @@ curl -s -H 'X-API-Env: staging' http://localhost:5101/acme/api/v1/timeoff
 ```
 
 ```
-Acme stub received: Authorization = sess-staging-svc
+Acme stub received: Authorization = [redacted]
 ```
+
+The partition difference is what the journal shows: `sess-staging-svc`, and one login
+call per partition — each environment's session is cached separately.
 
 **Prod** — blocked by the allow-list, before any vendor call:
 

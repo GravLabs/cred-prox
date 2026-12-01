@@ -135,12 +135,31 @@ public class AiGatewaySmokeTests(AiGatewayFixture fixture)
 
         using var client = new HttpClient { BaseAddress = new Uri(AiGatewayFixture.HostUrl) };
         await Task.Delay(1100); // a fresh window for the burst
-        var statuses = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        // Sequential sends with one bounded transport retry. Both recorded failures of
+        // this cell were connection-level (HttpRequestException, which covers the inner
+        // HttpIOException) under load, not the limiter refusing differently — see the
+        // coverage map's timing-budget entry. Sequential sends keep the burst inside at
+        // most two 1 s windows: refusals return immediately and only the two permitted
+        // round-trips cost time. The retry only re-sends a request the transport never
+        // answered, so a limiter that stopped refusing still yields six 2xx and the
+        // assertion below stays RED.
+        var statuses = new List<int>();
+        for (var i = 0; i < 6; i++)
         {
-            using var response = await client.PostAsync(
-                "/ai/v1/chat/completions", KeyedJson(AiGatewayFixture.OpsAppKey));
-            return (int)response.StatusCode;
-        }));
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    using var response = await client.PostAsync(
+                        "/ai/v1/chat/completions", KeyedJson(AiGatewayFixture.OpsAppKey));
+                    statuses.Add((int)response.StatusCode);
+                    break;
+                }
+                catch (HttpRequestException) when (attempt == 0)
+                {
+                }
+            }
+        }
 
         Assert.True(statuses.Count(code => code == 429) >= 1,
             $"burst of 6 against 2 permits/s expected >= 1 throttled 429, got [{string.Join(",", statuses)}]\n{host.Stderr}");

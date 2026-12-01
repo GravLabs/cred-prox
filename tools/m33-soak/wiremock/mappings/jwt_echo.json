@@ -1,0 +1,10 @@
+{
+  "priority": 5,
+  "request": { "method": "GET", "urlPath": "/jwt/echo" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "body": "{\"marker\":\"jwt\",\"auth\":\"{{request.headers.Authorization}}\",\"probe\":\"{{request.query.probe}}\",\"usage\":{\"prompt_tokens\":51,\"completion_tokens\":53}}",
+    "transformers": ["response-template"]
+  }
+}

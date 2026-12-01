@@ -1,10 +1,14 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Net.Sockets;
 using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Security.KeyVault.Secrets;
 using CredProx;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 // M33 soak host (plan §5.5): the proxy under test, configured entirely from appsettings.json
 // (mounted read-write in the container so fault 5/6 can rotate config live). The only code is
@@ -78,7 +82,27 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StatsCollector>())
 
 builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
+// 4b unit 3 (the README "Seeing a bad config save" shape): a malformed config save is
+// silent by default, so the badconfig drill had no operator line. Log only — never
+// context.Ignore: the provider has already cleared the file's data, and letting the
+// reload through would rebind a gutted registry. Leaving the exception to propagate
+// keeps today's behavior (token does not fire, registries untouched along with
+// the secret values they resolve: on a failed load, the previous registries AND
+// their secrets are kept). From unit two CredProx also chains its own observer onto
+// this same source (this handler keeps running, called first) and holds rebinds and the
+// secret snapshot until the file loads cleanly again - the completeness hold.
+ILogger? configLoadLogger = null;
+foreach (var source in builder.Configuration.Sources.OfType<FileConfigurationSource>())
+{
+    var path = source.Path;
+    source.OnLoadException = context =>
+        configLoadLogger?.LogWarning(
+            "Config file '{File}' failed to reload with {Error}; keeping the running configuration.",
+            path, context.Exception.GetType().Name);
+}
+
 var app = builder.Build();
+configLoadLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CredProx.ConfigLoad");
 
 app.MapGet("/healthz", () => Results.Ok(new { ok = true }));
 app.MapGet("/soak/stats", (StatsCollector stats) => Results.Text(stats.LatestCsvLine(), "text/plain"));
@@ -89,8 +113,10 @@ return 0;
 
 /// <summary>
 /// Per-interval row of the soak metrics (§5.5 "Steady soak"): RSS, GC heap, gen2/LOH sizes,
-/// managed thread count, established TCP sockets. Written to SOAK_STATS_PATH so the collector
+/// managed thread count, established TCP sockets, handle count, and the cumulative sums of
+/// the shipped "CredProx" meter's instruments. Written to SOAK_STATS_PATH so the collector
 /// survives container restarts within a run; the runner collects the file into the run dir.
+/// A final row is flushed at shutdown so the sums the run ended on are on disk.
 /// </summary>
 internal sealed class StatsCollector : BackgroundService
 {
@@ -100,6 +126,19 @@ internal sealed class StatsCollector : BackgroundService
         double.TryParse(Environment.GetEnvironmentVariable("SOAK_STATS_INTERVAL_S"), out var s) ? s : 30);
     private volatile string _latest = string.Empty;
 
+    // Slice 4 metering witness: cumulative sums by instrument name of the library's own
+    // "CredProx" meter, read through a MeterListener the way an outside operator reads it —
+    // no parallel counter. The end-of-run pass requires the usage sums to equal the
+    // stub-reported totals EXACTLY, so the sums ride every interval row.
+    private readonly ConcurrentDictionary<string, long> _counterSums = new(StringComparer.Ordinal);
+
+    // Lead ruling 2026-11-27 09:46Z + 09:47Z cap experiment: the whole-run token-refresh
+    // witness must not come from WireMock (its count endpoint reads the SAME capped
+    // journal - proven: 60 posts, ring 50, count 50). The product's own token counters,
+    // summed by (credential, outcome|result), are cumulative and native; the gate reads
+    // their end-of-run METRIC flush.
+    private readonly ConcurrentDictionary<string, long> _tokenTagSums = new(StringComparer.Ordinal);
+
     public string LatestCsvLine() => _latest;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -108,40 +147,146 @@ internal sealed class StatsCollector : BackgroundService
         using var writer = new StreamWriter(_path, append: true) { AutoFlush = true };
         if (fresh)
         {
-            await writer.WriteLineAsync("unix_s,rss_bytes,heap_bytes,gen2_bytes,loh_bytes,threads,tcp_established");
+            await writer.WriteLineAsync(
+                "unix_s,rss_bytes,heap_bytes,gen2_bytes,loh_bytes,threads,tcp_established,handles," +
+                "prox_requests,prox_request_bytes,prox_response_bytes,prox_in_tokens,prox_out_tokens," +
+                "prox_rejected_reports,prox_read_failures");
         }
+
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == "CredProx")
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        // net10 surface: one instance method SetMeasurementEventCallback<T> taking the
+        // named MeasurementCallback<T> delegate (instrument, measurement, tags, state) —
+        // the older SetMeasurementCallback extension overloads do not exist here.
+        listener.SetMeasurementEventCallback<long>(
+            (instrument, measurement, tags, state) =>
+            {
+                _counterSums.AddOrUpdate(instrument.Name, measurement, (_, v) => v + measurement);
+                AddTokenTag(instrument.Name, measurement, tags);
+            });
+        // A double counter would fire only this callback; rounding keeps the exact-total
+        // comparison meaningful (library counters are long — this is belt, not expected path).
+        listener.SetMeasurementEventCallback<double>(
+            (instrument, measurement, tags, state) =>
+            {
+                _counterSums.AddOrUpdate(instrument.Name, (long)Math.Round(measurement), (_, v) => v + (long)Math.Round(measurement));
+                AddTokenTag(instrument.Name, (long)Math.Round(measurement), tags);
+            });
+        listener.Start();
 
         while (!ct.IsCancellationRequested)
         {
-            var process = Process.GetCurrentProcess();
-            process.Refresh();
-            var heap = GC.GetGCMemoryInfo();
-            var gen2 = heap.GenerationInfo.Length > 2 ? heap.GenerationInfo[2].SizeAfterBytes : 0L;
-            var loh = heap.GenerationInfo.Length > 3 ? heap.GenerationInfo[3].SizeAfterBytes : 0L;
-            var tcp = CountEstablishedTcp();
-            var line = string.Format(
-                System.Globalization.CultureInfo.InvariantCulture,
-                "{0:0},{1},{2},{3},{4},{5},{6}",
-                DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                process.WorkingSet64,
-                heap.TotalCommittedBytes,
-                gen2,
-                loh,
-                process.Threads.Count,
-                tcp);
-            _latest = line;
-            await writer.WriteLineAsync(line);
-            process.Dispose();
-
+            await writer.WriteLineAsync(Row());
             try
             {
                 await Task.Delay(_interval, ct);
             }
             catch (OperationCanceledException)
             {
-                return;
+                break;
             }
         }
+
+        // Final row after the loop: the runner has stopped the load AND issues a graceful
+        // `compose stop` before collecting evidence (2026-11-27 ordering fix), so in-flight
+        // requests are metered by the time this shutdown row is written, and this row plus
+        // the FINAL-GC/METRIC lines below are in the collected log before the scan runs.
+        await writer.WriteLineAsync(Row());
+
+        // End-of-run live-heap witness (lead ruling 2026-11-27 09:46Z): the interval gen2
+        // series rose 2.8->4.9 MB over 2 h - small, but only a heap measured AFTER a forced
+        // full compacting GC separates warm-up retention from a leak. The line rides the
+        // host log, which the same secret scan covers, and runs once at the runner's
+        // graceful stop, with the workload already stopped, so nothing allocates behind it.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        var fin = GC.GetGCMemoryInfo();
+        Console.WriteLine(
+            $"FINAL-GC heap_bytes={fin.TotalCommittedBytes} " +
+            $"gen2_bytes={(fin.GenerationInfo.Length > 2 ? fin.GenerationInfo[2].SizeAfterBytes : 0L)} " +
+            $"loh_bytes={(fin.GenerationInfo.Length > 3 ? fin.GenerationInfo[3].SizeAfterBytes : 0L)} " +
+            $"pinned_objects={fin.PinnedObjectsCount}");
+
+        // The product-native refresh witness: one METRIC line per (instrument, credential,
+        // outcome|result) cumulative sum — tag NAMES only, never a value. The gate's term 2e
+        // reads these (and the cumulative host-log fetch greps) instead of WireMock, whose
+        // count endpoint is capped-journal-bound (proven 2026-11-27).
+        foreach (var kv in _tokenTagSums)
+        {
+            Console.WriteLine($"METRIC {kv.Key} count={kv.Value}");
+        }
+        // 4b (drills d1-d3): every CredProx instrument is summed in _counterSums, but the
+        // METRIC loop above prints only the token counters (AddTokenTag keeps just
+        // token.fetches and token.cache) — so a circuit that opened during a soak or drill
+        // was collected and never printed. One line at the same witness point closes it.
+        Console.WriteLine(
+            $"CIRCUIT opened={Sum("credprox.resilience.circuit_opened")} " +
+            $"half_opened={Sum("credprox.resilience.circuit_half_opened")} " +
+            $"closed={Sum("credprox.resilience.circuit_closed")}");
+    }
+
+    private string Row()
+    {
+        var process = Process.GetCurrentProcess();
+        process.Refresh();
+        var heap = GC.GetGCMemoryInfo();
+        var gen2 = heap.GenerationInfo.Length > 2 ? heap.GenerationInfo[2].SizeAfterBytes : 0L;
+        var loh = heap.GenerationInfo.Length > 3 ? heap.GenerationInfo[3].SizeAfterBytes : 0L;
+        var tcp = CountEstablishedTcp();
+        var line = string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "{0:0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14}",
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            process.WorkingSet64,
+            heap.TotalCommittedBytes,
+            gen2,
+            loh,
+            process.Threads.Count,
+            tcp,
+            process.HandleCount,
+            Sum("credprox.requests"),
+            Sum("credprox.request.bytes"),
+            Sum("credprox.response.bytes"),
+            Sum("credprox.usage.input_tokens"),
+            Sum("credprox.usage.output_tokens"),
+            Sum("credprox.usage.rejected_reports"),
+            Sum("credprox.usage.read_failures"));
+        _latest = line;
+        process.Dispose();
+        return line;
+    }
+
+    private long Sum(string instrument) => _counterSums.TryGetValue(instrument, out var v) ? v : 0L;
+
+    // Accumulates only the two token witnesses, keyed name|credential|outcome|result.
+    // Every other instrument is value-free here and rides Sum() unchanged.
+    private void AddTokenTag(string name, long delta, ReadOnlySpan<KeyValuePair<string, object?>> tags)
+    {
+        if (name != "credprox.token.fetches" && name != "credprox.token.cache")
+        {
+            return;
+        }
+        var credential = "?";
+        var detail = "?";
+        foreach (var t in tags)
+        {
+            if (t.Key == "credprox.credential")
+            {
+                credential = t.Value?.ToString() ?? "?";
+            }
+            else if (t.Key is "outcome" or "result")
+            {
+                detail = t.Value?.ToString() ?? "?";
+            }
+        }
+        _tokenTagSums.AddOrUpdate($"{name}|{credential}|{detail}", delta, (_, v) => v + delta);
     }
 
     private static int CountEstablishedTcp()

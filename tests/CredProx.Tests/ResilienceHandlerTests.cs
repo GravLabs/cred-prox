@@ -1,7 +1,11 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using CredProx;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace CredProx.Tests;
@@ -38,7 +42,7 @@ public sealed class ResilienceHandlerTests
         HttpMessageHandler tail,
         string clusterId = "cluster-a")
     {
-        var registry = new ClusterResilienceRegistry(options);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
         return new CredProxResilienceHandler(new TailHandler(tail), registry.GetOrCreate(clusterId));
     }
 
@@ -269,7 +273,7 @@ public sealed class ResilienceHandlerTests
     public async Task Circuit_IsPerCluster()
     {
         var options = BreakerOptions(breakDuration: "00:00:30");
-        var registry = new ClusterResilienceRegistry(options);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
 
         var failing = new StubHttpHandler(HttpStatusCode.InternalServerError, "boom");
         using var clientA = new HttpClient(MakeHandler(options, failing, registry, "cluster-a"));
@@ -299,5 +303,200 @@ public sealed class ResilienceHandlerTests
         {
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("https://vendor.example/api")).StatusCode);
         }
+    }
+
+    // ---- 4b (drill d1): attempt timeouts are breaker failures ----
+
+    /// <summary>A vendor that accepts the request and never answers: every attempt times out.</summary>
+    private sealed class SlowVendorTail : HttpMessageHandler
+    {
+        private int _reached;
+
+        public int Reached => Volatile.Read(ref _reached);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _reached);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            return new HttpResponseMessage(HttpStatusCode.OK); // unreachable: the attempt timeout always wins
+        }
+    }
+
+    [Fact]
+    public async Task CircuitOpens_AttemptTimeoutsCountAsFailures()
+    {
+        var options = BreakerOptions(breakDuration: "00:00:30");
+        options.AttemptTimeout = TimeSpan.FromMilliseconds(150);
+        var inner = new SlowVendorTail();
+        using var client = new HttpClient(MakeHandler(options, inner));
+
+        Assert.Equal(HttpStatusCode.GatewayTimeout, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+        Assert.Equal(HttpStatusCode.GatewayTimeout, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+
+        var rejected = await client.GetAsync("https://vendor.example/api");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, rejected.StatusCode);
+        Assert.Equal("credprox.upstream_unavailable", await ReadProblemCodeAsync(rejected));
+        Assert.Equal(2, inner.Reached); // the sustained slow vendor opened the circuit
+    }
+
+    [Fact]
+    public async Task AttemptTimeoutsWithRetry_CountsPerAttempt_NeverHammersOpenCircuit()
+    {
+        var options = BreakerOptions(breakDuration: "00:00:30");
+        options.AttemptTimeout = TimeSpan.FromMilliseconds(150);
+        options.MaxRetries = 1; // RetryBaseDelay is already Zero from Fast()
+        options.MinimumThroughput = 3;
+        var inner = new SlowVendorTail();
+        using var client = new HttpClient(MakeHandler(options, inner));
+
+        // Request 1: two attempts, both timed out — two breaker failures, threshold not met.
+        Assert.Equal(HttpStatusCode.GatewayTimeout, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+        Assert.Equal(2, inner.Reached);
+
+        // Request 2: the third timed-out attempt opens the breaker mid-request; the retry that
+        // follows is rejected by the open circuit without reaching the upstream → 503.
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+        Assert.Equal(3, inner.Reached);
+
+        // Request 3: the circuit is open for 30 s — no attempt, the vendor stays untouched.
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+        Assert.Equal(3, inner.Reached);
+    }
+
+    [Fact]
+    public async Task CallerCancellationMidAttempt_IsNotCountedOrRetried()
+    {
+        // Two walk-aways, each on its own token (reusing one cancelled token would short-circuit
+        // HttpClient before the handler ran). The third caller must be served: if a walk-away
+        // had counted as a breaker failure, MinimumThroughput=2 would already have opened the
+        // circuit and this would answer 503.
+        using var cts1 = new CancellationTokenSource();
+        using var cts2 = new CancellationTokenSource();
+        var index = 0;
+        var inner = new StubHttpHandler((_, _) =>
+        {
+            switch (Interlocked.Increment(ref index))
+            {
+                case 1:
+                    cts1.Cancel();
+                    throw new OperationCanceledException(cts1.Token);
+                case 2:
+                    cts2.Cancel();
+                    throw new OperationCanceledException(cts2.Token);
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+        });
+        var options = BreakerOptions(breakDuration: "00:00:30");
+        options.AttemptTimeout = TimeSpan.FromSeconds(5); // the timeout is never the reason here
+        using var client = new HttpClient(MakeHandler(options, inner));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.GetAsync("https://vendor.example/api", cts1.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.GetAsync("https://vendor.example/api", cts2.Token));
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync("https://vendor.example/api", CancellationToken.None)).StatusCode);
+        Assert.Equal(3, inner.Requests.Count); // one attempt each; cancellation is never retried
+    }
+
+    // ---- 4b (drills d1-d3): breaker transitions are operator-visible ----
+
+    [Fact]
+    public async Task CircuitBreakerTransitions_AreLoggedWithClusterAndDuration()
+    {
+        var factory = new CapturingLoggerFactory();
+        var options = BreakerOptions(); // 500 ms break, MinimumThroughput 2
+        var registry = new ClusterResilienceRegistry(
+            options, factory.CreateLogger<ClusterResilienceRegistry>());
+        var index = 0;
+        var inner = new StubHttpHandler((_, _) =>
+            new HttpResponseMessage(Interlocked.Increment(ref index) <= 2
+                ? HttpStatusCode.InternalServerError
+                : HttpStatusCode.OK));
+        using var client = new HttpClient(MakeHandler(options, inner, registry, "cluster-a"));
+
+        await client.GetAsync("https://vendor.example/api");
+        await client.GetAsync("https://vendor.example/api");
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await client.GetAsync("https://vendor.example/api")).StatusCode); // open
+
+        await Task.Delay(TimeSpan.FromSeconds(1.2)); // past the 500 ms break: half-open probe
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("https://vendor.example/api")).StatusCode);
+
+        // Opened: the one line an operator alerts on — Warning, names the cluster and
+        // the break duration. Half-open and close: Information, same cluster naming.
+        Assert.Contains(factory.Entries, e =>
+            e.Level == LogLevel.Warning
+            && e.Message.Contains("OPENED", StringComparison.Ordinal)
+            && e.Message.Contains("cluster-a", StringComparison.Ordinal)
+            && e.Message.Contains("00:00:00.5", StringComparison.Ordinal));
+        // F-5 (4c) full-message pin: the second fragment is the operator guidance ("one
+        // probe attempt may reach the upstream") - a fragment-only Contains stays green
+        // while the mutation empties it, which is how the fold's String class survived.
+        Assert.Contains(factory.Entries, e =>
+            e.Level == LogLevel.Information
+            && e.Message == "CredProx circuit breaker HALF-OPENED for cluster 'cluster-a': one probe attempt may reach the upstream.");
+        Assert.Contains(factory.Entries, e =>
+            e.Level == LogLevel.Information
+            && e.Message.Contains("CLOSED", StringComparison.Ordinal)
+            && e.Message.Contains("cluster-a", StringComparison.Ordinal)
+            && e.Message.Contains("broken for", StringComparison.Ordinal));
+        // Exactly the three transition lines — successes while closed are not events
+        // ("breaker OPENED" excludes the HALF-OPENED line by its prefix).
+        Assert.Single(factory.Entries, e => e.Message.Contains("breaker OPENED", StringComparison.Ordinal));
+        Assert.Single(factory.Entries, e => e.Message.Contains("breaker HALF-OPENED", StringComparison.Ordinal));
+        Assert.Single(factory.Entries, e => e.Message.Contains("breaker CLOSED", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CircuitBreakerTransitions_IncrementClusterTaggedCounters()
+    {
+        const string Cluster = "cluster-counters"; // unique: only this cell's measurements carry it
+        var sums = new ConcurrentDictionary<string, long>();
+        using var listener = new MeterListener();
+        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, state) =>
+        {
+            var tagged = false;
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "credprox.cluster" && Equals(tag.Value, Cluster))
+                {
+                    tagged = true;
+                }
+            }
+
+            if (tagged && instrument.Name.StartsWith("credprox.resilience.circuit", StringComparison.Ordinal))
+            {
+                sums.AddOrUpdate(instrument.Name, measurement, (_, v) => v + measurement);
+            }
+        });
+        listener.EnableMeasurementEvents(OperationsDiagnostics.CircuitOpened);
+        listener.EnableMeasurementEvents(OperationsDiagnostics.CircuitHalfOpened);
+        listener.EnableMeasurementEvents(OperationsDiagnostics.CircuitClosed);
+
+        var options = BreakerOptions(breakDuration: "00:00:30"); // 30 s: open and stay open
+        var inner = new StubHttpHandler(HttpStatusCode.InternalServerError, "boom");
+        var registry = new ClusterResilienceRegistry(
+            options, NullLogger<ClusterResilienceRegistry>.Instance);
+        using var client = new HttpClient(MakeHandler(options, inner, registry, Cluster));
+
+        await client.GetAsync("https://vendor.example/api");
+        await client.GetAsync("https://vendor.example/api");
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await client.GetAsync("https://vendor.example/api")).StatusCode);
+
+        Assert.Equal(1L, sums.GetValueOrDefault("credprox.resilience.circuit_opened"));
+        Assert.Equal(0L, sums.GetValueOrDefault("credprox.resilience.circuit_half_opened")); // no probe within 30 s
+        Assert.Equal(0L, sums.GetValueOrDefault("credprox.resilience.circuit_closed"));
+        // The two new instruments exist under their committed names (soak/gates read these):
+        Assert.Equal("credprox.resilience.circuit_half_opened", OperationsDiagnostics.CircuitHalfOpened.Name);
+        Assert.Equal("credprox.resilience.circuit_closed", OperationsDiagnostics.CircuitClosed.Name);
     }
 }

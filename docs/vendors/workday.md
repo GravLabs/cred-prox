@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Auth model** | Per-tenant OAuth 2.0 for integration clients. A Workday API client is configured with a client grant type of **JWT Bearer Grant** (recommended; an X.509 public key is registered on the client) or **Authorization Code + PKCE** — client_credentials is **not offered** (cited: doc.workday.com, "Register API Client" pages; verified 2026-11-05 — the portal is not reachable from this build environment). The CredProx path is `JwtAssertion` in RFC 7523 jwt-bearer-grant mode. |
+| **Auth model** | Per-tenant OAuth 2.0 for integration clients. A Workday API client is configured with a client grant type of **JWT Bearer Grant** (recommended; an X.509 public key is registered on the client) or **Authorization Code + PKCE** — client_credentials is **not offered** (reported from doc.workday.com, "Register API Client" pages, 2026-11-05 — the portal was not reachable from this build environment then and still refuses automated reads today (HTTP 406, checked 2026-11-26; a search index does list a "Register API Client for Data Lake (JWT Bearer Grant)" page under doc.workday.com/admin-guide, which corroborates the JWT Bearer Grant but not the rest). The grant list, including client_credentials not being offered, is **UNVERIFIED**: confirm in your tenant's docs). The CredProx path is `JwtAssertion` in RFC 7523 jwt-bearer-grant mode. |
 | **CredProx credential** | `JwtAssertion` + `Exchange: JwtBearerGrant` — the library signs a JWT assertion and posts `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` + `assertion` to the token endpoint |
 | **Sample** | None — closest verified mechanics: [`samples/GitHubApp`](../../samples/GitHubApp/README.md) (same `JwtAssertion` config shape, different exchange) |
-| **Verification** | The config block is CredProx-valid (CI binds and validates it through the real startup path); the grant-type facts are cited; the token-endpoint path, expected `Audience` value, scope strings and token lifetimes remain `UNVERIFIED`. |
+| **Verification** | The config block is CredProx-valid (CI binds and validates it through the real startup path); the grant-type facts are reported from portal docs this environment could not open; the token-endpoint path, expected `Audience` value, scope strings and token lifetimes remain `UNVERIFIED`. |
 
 ## CredProx config
 
@@ -59,7 +59,7 @@ Client") — the block is complete CredProx config once the `<...>` values are r
 
 `Issuer` is the API Client ID; the assertion is signed with `SigningKey`. No
 `ClientSecret` is configured — Workday API clients authenticate with the registered
-public key, not a client secret (cited: doc.workday.com, "Register API Client").
+public key, not a client secret (reported from doc.workday.com, "Register API Client" — portal not reachable from here, **UNVERIFIED**).
 The assertion must carry a `sub` claim (cited: RFC 7523 §3, fetched 2026-11-05:
 <https://datatracker.ietf.org/doc/html/rfc7523>) — set `Subject` to the Integration
 System User selected on the API client; the exact value format is **UNVERIFIED**,
@@ -84,7 +84,7 @@ confirm it for your tenant.
   Grant is the CredProx path here.**
 - **The token exchange is bound to Integration System Users (ISUs):** the API
   client's registration selects which ISUs may receive tokens through the
-  jwt-bearer grant (cited: doc.workday.com, "Register API Client") — pick the ISU
+  jwt-bearer grant (reported from doc.workday.com, "Register API Client" — portal not reachable from here, **UNVERIFIED**) — pick the ISU
   whose security policy should govern the proxied calls.
 - **Tenant hosts are deliberately unnamed here** (`<workday-api-host>`,
   `<workday-token-endpoint>`): Workday tenants live on tenant/pod-specific hosts and

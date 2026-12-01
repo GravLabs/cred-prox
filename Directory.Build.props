@@ -3,7 +3,7 @@
   <!-- Shared build settings for all CredProx projects. -->
 
   <PropertyGroup>
-    <!-- Libraries target .NET 10 only (person's decision at the M5 gate, 2026-10-14;
+    <!-- Libraries target .NET 10 only (owner decision at the M5 gate, 2026-10-14;
          plan §7). Projects that are not libraries (tests) override TargetFramework
          and clear TargetFrameworks. -->
     <TargetFrameworks>net10.0</TargetFrameworks>
@@ -77,33 +77,27 @@
   </PropertyGroup>
 
   <!-- Package quality (plan §7): SourceLink for GitHub, package README, and API
-       compatibility validation. The PackageValidation baseline is the published 0.14.0
-       bytes (rotated in the M49 package regroup, 2026-11-21 - ADR-0001; earlier
-       generations are in git history, and the internal-URL nuspec residue the 0.7.0
-       baselines carried has been out of every generation since). Every pack compares
-       the public surface against the published 0.14.0. The baseline
+       compatibility validation. The PackageValidation baseline is the previously
+       published release's bytes - PackageValidationBaselineVersion below names it
+       (rotated at each release prep - ADR-0001; earlier generations are in git
+       history, and the internal-URL nuspec residue the 0.7.0 baselines carried has
+       been out of every generation since). Every pack compares the public surface
+       against that release. The baseline
        packages are the published bytes, committed under
        build/baselines (docs/adr/0001), so validation needs no network or LAN feed —
-       this machine and a GitHub-hosted runner compare against identical bytes. Only
-       the four ids that survive the regroup carry baseline files; CredProx.Identity
-       and CredProx.Azure are new ids at 0.15 and override the baseline path to empty
-       (nothing published to compare against).
+       this machine and a GitHub-hosted runner compare against identical bytes. All
+       six ids carry a baseline file and none overrides the baseline path; the
+       empty-path override that CredProx.Identity and CredProx.Azure carried as new
+       ids at 0.15.0 ended at the 0.15.1 prep rotation.
        SDK 10.0's APICompat has no [Experimental] awareness: every baseline removal is
        CP0001, experimental or not (the experimental-stability downgrade landed in
        ApiCompat only after .NET 10 — dotnet/sdk main ApiStabilityClassifier, absent
        from release/10.0 and from the 10.0.112 task assembly). ApiCompatExcludeAttributes-
        File is NOT the lever: it feeds attribute-data comparison only, and on newer SDKs
-       listing ExperimentalAttribute there would disable the native skip. Removals through
-       0.14.0 are absorbed by the baseline. The 31 suppression entries the 0.14.0 prep
-       carried — src/CredProx/ 22, src/CredProx.CallerKeys/ 5, and 2 each in
-       src/CredProx.OAuth/ and src/CredProx.LoginExchange/ — were deleted at this
-       rotation: the removals they describe are inside the published 0.14.0 bytes, and
-       the CallerKeys, OAuth and LoginExchange projects no longer exist. The setup
-       collapse adds the current set: src/CredProx/ 12 CP0002 (the ten collapsed core
-       registration extensions, the entry's builder-typed return value, and the
-       reverse-proxy leg's two-argument overload) and src/CredProx.Operations/ 3 (the
-       throttle, resilience and health-probe registrations now ride the chained call) —
-       all named removals from the CHANGELOG Breaking (experimental API) table.
+       listing ExperimentalAttribute there would disable the native skip. Removals up to
+       the baseline release are absorbed by the baseline, so no
+       CompatibilitySuppressions.xml is committed today (the 0.15.1 prep deleted the
+       last two; their history is in git and PUBLISHING.md's release history).
        A fresh-obj pack must show zero diagnostics and
        zero unnecessary-suppression warnings; future intentional
        removals regenerate them
@@ -120,7 +114,7 @@
     <EnableSourceControlManagerQueries>true</EnableSourceControlManagerQueries>
     <EnableSourceLink>true</EnableSourceLink>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.15.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.15.2</PackageValidationBaselineVersion>
     <!-- A non-empty BaselinePath makes the SDK skip the feed-based baseline restore
          entirely (Microsoft.NET.ApiCompat.targets) and validate against this file.
          $(MSBuildProjectName) equals $(PackageId) for all six packable projects;

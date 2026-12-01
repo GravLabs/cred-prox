@@ -104,10 +104,9 @@ public sealed class CallerTokenClaimMappingTests : IAsyncLifetime
 
     private sealed class CapturingCallerTokenMapper(
         CallerRegistryProvider registryProvider,
-        CallerTokenOptions options,
-        IConfiguration configuration) : ICallerTokenMapper
+        CallerTokenOptions options) : ICallerTokenMapper
     {
-        private readonly DefaultCallerTokenMapper _inner = new(registryProvider, options, configuration);
+        private readonly DefaultCallerTokenMapper _inner = new(registryProvider, options);
 
         public ClaimsPrincipal? Captured { get; private set; }
 
@@ -138,8 +137,7 @@ public sealed class CallerTokenClaimMappingTests : IAsyncLifetime
                 // and the extension's TryAddSingleton leaves both in place.
                 services.AddSingleton<ICallerTokenMapper>(sp => new CapturingCallerTokenMapper(
                     sp.GetRequiredService<CallerRegistryProvider>(),
-                    sp.GetRequiredService<CallerTokenOptions>(),
-                    sp.GetRequiredService<IConfiguration>()));
+                    sp.GetRequiredService<CallerTokenOptions>()));
 
                 // Offline validation only: null the Authority, hand over the RSA key. The
                 // production claim-shape settings (MapInboundClaims, RoleClaimType) stay as

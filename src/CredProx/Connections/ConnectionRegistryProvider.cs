@@ -14,8 +14,11 @@ namespace CredProx;
 /// <see cref="ClientCertificateConnection"/> object, so its <see cref="ClientCertificateConnection.Version"/>
 /// stays monotonic (the client factory's reuse stamp depends on it) and a rotated secret
 /// value is picked up by <see cref="ClientCertificateConnection.Refresh"/> on the same
-/// object. A rebind that fails keeps the previous registry and logs: a bad reload must not
-/// take down a running proxy.
+/// object. The config-backed secret source refreshes its snapshot only from a
+/// completely-loaded configuration (see
+/// <see cref="IConfigurationBackedSecretSource.CaptureConfigurationValues"/>): on a failed
+/// load, the previous registry AND its secrets are kept - a bad reload must not take down
+/// a running proxy, and the kept certificate keeps serving with the values that built it.
 /// </summary>
 /// <remarks>
 /// The initial bind happens in the constructor — the startup validator resolves this
@@ -51,7 +54,17 @@ public sealed class ConnectionRegistryProvider
 
         // ChangeToken.OnChange re-arms, so this keeps firing across reloads; the
         // registration lives as long as this singleton.
-        ChangeToken.OnChange(secretSource.GetChangeToken, Rebind);
+        // The completeness hold skips the rebind while a watched config file failed to load;
+        // binding against that partial configuration would drop its connections (18:03Z).
+        ChangeToken.OnChange(secretSource.GetChangeToken, () =>
+        {
+            if (secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
+            {
+                return;
+            }
+
+            Rebind();
+        });
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>

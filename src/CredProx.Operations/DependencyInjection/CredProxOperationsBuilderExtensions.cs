@@ -18,7 +18,10 @@ public static class CredProxOperationsBuilderExtensions
     /// probes from <c>CredProx:Health</c>, and usage metering from
     /// <c>CredProx:Metering</c>. A section that is absent registers nothing for
     /// that leg; a section that is configured without this call refuses startup naming the
-    /// package and this method.
+    /// package and this method. A section written without settings under it — a single
+    /// value, a null, or an empty object — registers nothing either, and startup refuses
+    /// it naming the shape: that shape carries intent the leg can never read, so it must
+    /// not sit inert.
     /// </summary>
     /// <param name="builder">The CredProx builder from <c>AddCredProx(configuration)</c>.</param>
     /// <returns>The same <paramref name="builder"/>, for chaining.</returns>

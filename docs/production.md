@@ -24,10 +24,27 @@ steps see [docs/upgrading.md](upgrading.md).
   pipeline streams and scrubs in rented buffers, so proxying large bodies does not scale
   allocation with body size — the exception is error normalisation, bounded by
   `CredProx:Errors:MaxNormalisedBodyBytes` (default 8192).
+- **Inbound width and slow clients are host controls, not library gaps.** What CredProx
+  bounds is per request: the pipeline streams and scrubs in rented buffers; an HMAC route
+  with `BufferBody` holds the body at most `MaxBodyBytes` (default 1 MiB) and refuses more;
+  caller budgets and `CredProx:Throttling` limit rates, and `MaxConcurrency`/`QueueLimit`
+  bound outbound dispatch per cluster once a request reaches it. None of these is a bound
+  on how many requests callers can hold open at your edge at once: a client dribbling a
+  signed body holds its buffer for the whole dribble, and a request waiting out a vendor
+  `429` cluster pause is time-bounded by the queue-wait bound but unlimited in count —
+  the pause branch in `ThrottleHandler` waits before any dispatch queue exists. Set the
+  width and the slow-client floor on the host: Kestrel's `MinDataRate` ends a dribble,
+  `MaxConcurrentConnections` and the HTTP/2 `MaxStreams` cap the width, and
+  `MaxRequestBodySize` caps size. (Audit NV3/NV13/NV14 settled exactly these as
+  deployment facts: no library control replaces them.)
 - **The Azure Container Apps shape** is `samples/AzureContainerApps`: `KeyVault__Uri` from
   the environment, the stock Key Vault provider at an explicit 30-second `ReloadInterval`
   (the provider's own default never polls a rotated value), `MapHealthChecks("/health")`,
   caller keys on every route.
+- **Key Vault reload-poll failures are silent**: the configuration provider assembly has no
+  logging dependency, so an unreachable vault or a refused secret after startup logs nothing —
+  the last cached values keep serving. The only visible signal is a rotation that never lands;
+  alert on staleness, and keep the explicit `ReloadInterval`.
 
 ## 2. Secrets
 
@@ -52,9 +69,10 @@ steps see [docs/upgrading.md](upgrading.md).
 
 - The config topology under `CredProx:` is fixed: `Audit`, `CallerAuth`, `CallerToken`,
   `Callers`, `Connections`, `Credentials`, `Destinations`, `Errors`, `Health`,
-  `KillSwitch`, `Presets`, `Resilience`, `Scrubbing`, `Secrets`, `Throttling` — plus the
-  root-level `InboundKeyHeader`. Anything else under `CredProx:` refuses startup
-  (`ConfigKeyValidator.RejectUnknownKeysAtStartup`); each section then validates its own
+  `KillSwitch`, `Metering`, `Presets`, `Resilience`, `Scrubbing`, `Secrets`,
+  `Throttling` — plus the root-level `InboundKeyHeader`. Anything else under `CredProx:`
+  refuses startup (`ConfigKeyValidator.RejectUnknownKeysAtStartup`); each section then
+  validates its own
   contents, and the credential binders refuse a credential `Type` whose package is not
   registered, naming the package to add (the credential binder).
 - Consequences to plan for: a typo or an inert section **fails the container at startup**,
@@ -190,6 +208,14 @@ steps see [docs/upgrading.md](upgrading.md).
   keeps refreshing minutes apart; that burst is the vendor's problem only if it is
   rate-limited, and a broken credential makes every instance retry within seconds
   because of the short negative TTL.
+- **The tracked-key table is capped.** Every `(credential, partition)` entry is tracked
+  only while it holds something servable: once the table passes
+  `TokenCacheOptions.MaxTrackedKeys` (default 10 000, code-only knob like the others
+  here), entries that hold nothing servable — expired token, expired negative entry,
+  cleared by `Invalidate` with no fetch in flight — are swept on the next fetch. Keys
+  that are actually serving are never dropped, so the table exceeds the cap only by the
+  keys live at that moment; `0` disables sweeping, for hosts that bound key cardinality
+  themselves.
 - **The health probe adds its own per-instance traffic.** With `CredProx:Health:Enabled`
   (default `true`) the `TokenObtainableProbe` obtains tokens through the same cache
   path on every `CredProx:Health:ProbeInterval` tick (default 5 min), per instance.
@@ -209,7 +235,31 @@ steps see [docs/upgrading.md](upgrading.md).
   source's change token and keeps the last good one serving when a rebind is
   refused, and the caller key table reloads with the caller registry
   (`CredProx:Callers:<callerId>:Keys`). That source is the configuration by
-  default, so reloads land. Callers additionally watch the configuration reload
+  default, so reloads land. `secret:` values resolve from a snapshot the secret
+  source keeps current itself - re-captured when a configuration load completes,
+  refreshed on reads, never from live configuration - so on a failed load (no
+  signal fires) the previous registry AND its secrets are kept (minting
+  included); a good reload's rotation and removal land at its rebind. On top of
+  that, the **completeness hold** (`ConfigurationCompleteness`) covers the shape a
+  failed file load only half-signals: while a watched config file fails to load, any
+  *other* provider's reload still fires the root token, and a rebind then would rebuild
+  the registries without the broken file's entries. CredProx observes each file source's
+  load failure (host handlers kept and called), logs one Error, freezes rebinds and the
+  snapshot together while the file stays broken (one Warning for the episode), and when
+  every file has loaded cleanly again - detected through each provider's own reload token,
+  checked lazily - logs one Information line and resumes normally. Out of scope: non-file
+  providers, whose failures keep their data (the Key Vault provider serves last-polled
+  values through a failed poll, so there is nothing to hold), and non-root configurations,
+  where the hold is inactive and says so once at startup (README "Seeing a bad config
+  save"). The hold reaches the **YARP route table** too: `AddCredProx` wraps the proxy
+  configuration providers registered before it, so while a watched file stays broken YARP keeps
+  serving the last complete route table and fires exactly one reload when every file loads
+  cleanly again - route edits made in the fix land with it; two Information lines mark each
+  episode (hold inception naming the held route count, and release), an initial load is never
+  held, and a provider registered after `AddCredProx` is named at startup as not protected. What the hold does **not** cover: other
+  consumers of the same file - the host's own `IOptionsMonitor` bindings and any other library
+  reading it rebind from the cleared data. Keep host settings that must survive a broken file
+  out of that file, or apply the same hold pattern there. Callers additionally watch the configuration reload
   token when their secret source does not already cover the configuration
   (`CallerRegistryProvider`): a host that replaces the secret source with one
   that does not fire on configuration reload therefore still sees config-only
@@ -220,3 +270,9 @@ steps see [docs/upgrading.md](upgrading.md).
   `CredProx:Audit`, `CredProx:Health`, `CredProx:Throttling`, `CredProx:Resilience`,
   `CredProx:CallerAuth` and `CredProx:CallerToken` — changing those across a fleet
   needs a rolling restart (reload tests: `tests/CredProx.Tests/ConfigReloadIntegrationTests.cs`).
+- **In containers the mount shape decides whether reloads arrive at all.** A single-file bind
+  mount or a ConfigMap `subPath` mount replaces the file behind the watcher's back: the watched
+  inode is swapped, no change event reaches the .NET file watcher, and live reload is silently
+  dead while everything works on the host. Mount the **directory** containing the file, or set
+  `DOTNET_USE_POLLING_FILE_WATCHER=1` (both verified on Docker with .NET 10). A reload that
+  "never fires" in a container is a mount problem before it is a provider problem.

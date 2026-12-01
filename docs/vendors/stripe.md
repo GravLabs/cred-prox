@@ -64,8 +64,11 @@ account default) in place of the placeholder.
 ```
 
 If you prefer Stripe's headline **Basic** shape, keep the same route and change only the
-credential: `Prefix: "Basic "` and store the username-encoded value — `key:` in base64,
-empty password (username and encoding rule cited: the authentication page above):
+credential: `Prefix: "Basic "` and store the username-encoded value — your secret
+key followed by a colon, base64-encoded, i.e. `<your-secret-key>:` in base64
+(username and encoding rule cited: the authentication page above). Put the key in
+the shell first — an unset variable would silently encode the bare `:` and produce
+a credential Stripe refuses:
 
 ```bash
 printf '%s:' "$STRIPE_SECRET_KEY" | base64 -w0
@@ -75,7 +78,7 @@ printf '%s:' "$STRIPE_SECRET_KEY" | base64 -w0
 
 | Secret | Holds |
 |---|---|
-| `stripe-secret-key` | the `sk_test_…` / `sk_live_…` secret key, or better a `rk_live_…` **restricted** key; for the Basic form, its `key:`-in-base64 encoding instead |
+| `stripe-secret-key` | the `sk_test_…` / `sk_live_…` secret key, or better a `rk_live_…` **restricted** key; for the Basic form, its `<your-secret-key>:`-in-base64 encoding instead |
 
 ## Scopes and audiences
 

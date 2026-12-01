@@ -716,6 +716,90 @@ public sealed class CredentialAttachFeatureTests
         Assert.DoesNotContain("user:pass", M4Contexts.ResponseBody(context), StringComparison.Ordinal);
     }
 
+    // Audit witness: the browser-safety check evaluates the .NET-parsed Uri, but the
+    // member is emitted as the provider's raw string (the sanitizer returns the
+    // original on pass). The promise (§8.3 / ConsentRequiredException) is that a
+    // provider cannot smuggle credentials or script URLs into the response body.
+    // Each row is a documented browser-vs-.NET parsing difference (WHATWG strips
+    // tab/LF/CR before parsing and treats '\' as a path separator in http(s), among
+    // others). A row is safe when the member is dropped, or when the bytes a browser
+    // would actually navigate still resolve to http(s) with no embedded credentials.
+    // A red cell is a provider string whose raw form smuggles past the parsed-form
+    // check, and the fix then belongs at the sanitizer's return.
+    [Theory]
+    [InlineData("https://id.example\t/authorize?client_id=demo")]
+    [InlineData("https://id.example/authorize\t?client_id=demo")]
+    [InlineData("https://good.example\t@evil.example/authorize")] // stripped, a browser sees userinfo
+    [InlineData("https://id.example\r\n/authorize")]
+    [InlineData("https://evil.com\\@good.example/authorize")]
+    [InlineData("https://good.example\\@evil.example/authorize")]
+    [InlineData("  https://id.example/authorize?client_id=demo  ")]
+    [InlineData("\thttps://id.example/authorize")]
+    [InlineData("\tjavascript:alert(1)")]
+    [InlineData("HTTPS://USER:PASS@id.example/authorize")]
+    [InlineData("https://id.example%2fevil.example/authorize")]
+    [InlineData("https://id.example/authorize?client_id=demo\t&state=xyz")]
+    [InlineData("https://id.example/authorize?client_id=demo\0")] // NUL: a browser refuses the URL outright
+    [InlineData("https://id.example\u0001/authorize")] // a C0 that WHATWG does not strip: refused, not stripped
+    public async Task ConsentProblem_AuthorizeUrl_WhenEmittedIsNeverABrowserUnsafeUrl(string url)
+    {
+        var (_, feature, recording) = Build(("Credentials:contoso:Type", "Recording"));
+        recording.FailWith = new ConsentRequiredException(url, "consent");
+        var context = M4Contexts.Create(out _, AttachRoute);
+        await feature.ApplyAsync(context, default);
+        Assert.Equal(401, context.Response.StatusCode);
+        using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
+        var extensions = problem.RootElement.GetProperty("extensions");
+        Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
+        if (!extensions.TryGetProperty("authorize_url", out var member))
+        {
+            // Dropped: admissible only because the sanitizer's own .NET parse of the
+            // raw bytes refused them. A url whose raw parse is a credential-free
+            // http(s) URL sits on the emit-verbatim path — seeing it dropped here
+            // would mean the row passes without exercising the browser-view check.
+            Assert.False(
+                Uri.TryCreate(url, UriKind.Absolute, out var droppedRaw)
+                && droppedRaw!.Scheme is "http" or "https"
+                && string.IsNullOrEmpty(droppedRaw.UserInfo),
+                "the pass path dropped a url the emit rule admits: the row would pass trivially");
+            return;
+        }
+
+        var emitted = member.GetString()!;
+        // Witness the emission contract itself: the sanitizer relays the raw provider
+        // string, which is exactly why the browser-view check below decides safety.
+        Assert.Equal(url, emitted);
+
+        // The browser's view for every row above: tab/LF/CR are stripped before
+        // parsing and leading/trailing whitespace is removed; '\' acts as a separator
+        // only in special schemes, where .NET agrees. Re-parsing the stripped form
+        // with .NET therefore reproduces the browser's scheme/userinfo view for
+        // these probe classes.
+        var navigated = emitted
+            .Replace("\t", string.Empty)
+            .Replace("\n", string.Empty)
+            .Replace("\r", string.Empty)
+            .Trim();
+        if (Uri.TryCreate(navigated, UriKind.Absolute, out var browser))
+        {
+            Assert.True(browser!.Scheme is "https" or "http",
+                $"a browser navigates this to a non-browser scheme: {navigated}");
+            Assert.True(string.IsNullOrEmpty(browser.UserInfo),
+                $"a browser navigates this with embedded credentials: {browser.UserInfo}");
+        }
+        else
+        {
+            // Nothing re-parses: admissible only because a control character the
+            // browser does not strip (NUL or a C0 outside tab/LF/CR) still sits in
+            // the bytes — WHATWG refuses such a URL outright, so no navigation
+            // happens and the promise holds on refusal. Any other row reaching
+            // this branch means the browser-view check silently stopped testing.
+            Assert.True(
+                navigated.Any(static c => c < ' ' && c != '\t' && c != '\n' && c != '\r'),
+                $"the browser-view parse was skipped without a non-strippable control character: {navigated}");
+        }
+    }
+
     // ---- M47 finding F-9: the query rides, a query that carries a secret does not ----
 
     [Theory]

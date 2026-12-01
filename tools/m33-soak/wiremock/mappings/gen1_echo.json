@@ -5,7 +5,7 @@
   "response": {
     "status": 200,
     "headers": { "Content-Type": "application/json" },
-    "body": "{\"marker\":\"gen1\",\"vendor_key\":\"{{request.headers.X-Vendor-Key}}\",\"auth\":\"{{request.headers.Authorization}}\",\"session\":\"{{request.headers.X-Session}}\",\"probe\":\"{{request.query.probe}}\"}",
+    "body": "{\"marker\":\"gen1\",\"vendor_key\":\"{{request.headers.X-Vendor-Key}}\",\"auth\":\"{{request.headers.Authorization}}\",\"session\":\"{{request.headers.X-Session}}\",\"probe\":\"{{request.query.probe}}\",\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":9}}",
     "transformers": ["response-template"]
   }
 }

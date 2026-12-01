@@ -1,8 +1,12 @@
 #!/bin/bash
 # M31 spike + Phase B runner (plan 5.4): instrument the published harness inside the pinned
 # AFL++ container and run afl-fuzz against ONE target (argv: pathpatterns | headerattach |
-# scrub | sse | configkeys | parsers | media; default pathpatterns; legacy `canary` = pathpatterns
-# seeded-violation mode). Quick rot check without any fuzzing (the nightly fuzz-build job
+# scrub | sse | configkeys | parsers | media | usageopenai | usageanthropic |
+# sseusageopenai | sseusageanthropic; default pathpatterns; legacy `canary` = pathpatterns
+# seeded-violation mode; a SECOND argument `canary` puts any target into that bench mode —
+# the seeded violation fires on a corpus marker seed and AFL_BENCH_UNTIL_CRASH=1 then
+# proves the forkserver + crash-detection pipeline end to end). Quick rot check without any
+# fuzzing (the nightly fuzz-build job
 # runs exactly this; the project is outside CredProx.slnx so the solution build never sees it):
 #   dotnet build tests/CredProx.Fuzz/CredProx.Fuzz.csproj -c Release
 # Host side publish before the container steps:
@@ -28,7 +32,7 @@
 set -e
 cd /work
 TARGET="${1:-pathpatterns}"
-CANARY=""
+CANARY="${2:-}"
 if [ "$TARGET" = canary ]; then
   TARGET=pathpatterns
   CANARY=canary

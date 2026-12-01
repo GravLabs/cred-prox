@@ -19,6 +19,15 @@ public sealed class InMemoryTokenCache : ITokenCache
     private readonly ConcurrentDictionary<TokenCacheKey, KeyState> _states = new();
     private readonly TokenCacheOptions _options;
     private readonly TimeProvider _time;
+    private int _nextSweepAt;
+
+    /// <summary>
+    /// Keys the cache currently tracks. Witness for the tracked-key bound test (the
+    /// <c>PendingShiftBytes</c>/<c>FrameCopyBytes</c> house pattern): the bound sweeps
+    /// content-free entries once the table passes <see cref="TokenCacheOptions.MaxTrackedKeys"/>,
+    /// so live keys may hold the count above the option.
+    /// </summary>
+    internal int TrackedKeyCount => _states.Count;
 
     /// <summary>
     /// Creates the cache.
@@ -115,6 +124,10 @@ public sealed class InMemoryTokenCache : ITokenCache
                 }
             }
 
+            // A store is where the table grew, so the bound check rides here — amortized,
+            // never on a cache hit.
+            SweepIfNeeded();
+
             // This waiter asked to be cancelled: hand back its cancellation, but the result
             // above is already stored for the waiters that stayed.
             cancellationToken.ThrowIfCancellationRequested();
@@ -144,6 +157,53 @@ public sealed class InMemoryTokenCache : ITokenCache
                 state.Generation++;
                 state.Token = null;
                 state.Failure = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Drops entries that hold nothing servable once the table passes
+    /// <see cref="TokenCacheOptions.MaxTrackedKeys"/> (audit NV8: the partition dimension
+    /// is caller-influenced, and an entry lived forever once created). Amortized: the
+    /// next sweep is armed a fraction of the cap ahead, so serving never pays a per-fetch
+    /// scan. An entry is kept when it still answers a caller without a fetch — a token
+    /// before its refresh point, a failure inside the negative TTL — or when a fetch for
+    /// it is in flight (its gate held); so the sweep changes what the cache can serve by
+    /// nothing at all: everything dropped would have refetched anyway. A caller that
+    /// already holds a removed KeyState races harmlessly — it serves or stores into a
+    /// detached state whose result is still a valid token for its own waiters, and a
+    /// fresh <c>GetOrAdd</c> starts a clean miss; a generation is only protective while a
+    /// fetch is in flight, and those are never dropped. <c>MaxTrackedKeys = 0</c>
+    /// disables the sweep entirely.
+    /// </summary>
+    private void SweepIfNeeded()
+    {
+        var cap = _options.MaxTrackedKeys;
+        var count = _states.Count;
+        if (cap == 0 || count <= cap || count < Volatile.Read(ref _nextSweepAt))
+        {
+            return;
+        }
+
+        Volatile.Write(ref _nextSweepAt, count + Math.Max(16, cap / 16));
+        var now = _time.GetUtcNow();
+        foreach (var (key, state) in _states)
+        {
+            if (state.Gate.CurrentCount == 0)
+            {
+                continue; // a fetch in flight: its result belongs to this key's waiters
+            }
+
+            lock (state.Sync)
+            {
+                if (state.Gate.CurrentCount == 0
+                    || state.Token is { } token && now < token.RefreshAt
+                    || state.Failure is { } failure && now < failure.Until)
+                {
+                    continue; // still serving, still negatively caching, or just refetched
+                }
+
+                _states.TryRemove(key, out _);
             }
         }
     }

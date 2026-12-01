@@ -16,9 +16,9 @@ can never rot into a config that fails at someone's deploy.
 |---|---|---|---|---|
 | [Microsoft Graph](graph.md) | Entra client credentials or managed identity | `OAuthClientCredentials` / `TokenCredential` | [`samples/MicrosoftGraph`](../../samples/MicrosoftGraph/README.md) | sample + live M26 tenant-verified |
 | [ADP](adp.md) | client credentials + mTLS on both hops | `OAuthClientCredentials` + `Connections` | [`samples/ADP`](../../samples/ADP/README.md) | sample-verified endpoints; portal facts UNVERIFIED |
-| [Workday](workday.md) | JWT Bearer Grant (RFC 7523) to a tenant API client; PKCE is the user flow | `JwtAssertion` + `JwtBearerGrant` | — | grant type cited (doc.workday.com); endpoint/scopes **UNVERIFIED** |
+| [Workday](workday.md) | JWT Bearer Grant (RFC 7523) to a tenant API client; PKCE is the user flow | `JwtAssertion` + `JwtBearerGrant` | — | grant type reported (doc.workday.com — portal not openable from here); endpoint/scopes **UNVERIFIED** |
 | [Salesforce](salesforce.md) | Connected App OAuth 2.0 | `OAuthClientCredentials` (`FormPost`) | [`samples/AgentEgress`](../../samples/AgentEgress/README.md) | org metadata cited; flow enablement UNVERIFIED |
-| [ServiceNow](servicenow.md) | per-instance OAuth 2.0 API client (client credentials) | `OAuthClientCredentials` | — | endpoint + grant cited; enablement property cited (KB1645212); scopes/lifetimes UNVERIFIED |
+| [ServiceNow](servicenow.md) | per-instance OAuth 2.0 API client (client credentials) | `OAuthClientCredentials` | — | endpoint + grant cited; enablement property reported (KB1645212, support-portal-gated); scopes/lifetimes UNVERIFIED |
 | [GitHub Apps](github-apps.md) | app JWT → installation token | `JwtAssertion` + `BearerExchange` | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) | sample + vendor docs cited |
 | [OpenAI](openai.md) | API key as bearer | `StaticKey` | [`samples/AiGateway`](../../samples/AiGateway/README.md) | vendor docs cited (2026-11-24); credential shape sample-verified |
 | [Slack](slack.md) | bot token (`xoxb-…`) as bearer | `StaticKey` | — | vendor docs cited (2026-11-24); credential shape sample-verified |

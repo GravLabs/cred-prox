@@ -120,6 +120,62 @@ fails the build, not your deploy. Facts are sample-traceable, cited to vendor do
 or explicitly marked unverified. These are docs, not built-ins — the library still
 ships no vendor presets.
 
+## Seeing a bad config save (what the library does)
+
+A malformed save to a JSON config file is silent by default: the file provider
+clears that file's data, calls its `OnLoadException` hook, and rethrows — with
+no subscriber the operator sees nothing. And silence used to be the smaller
+half: while the file stayed broken, the *next unrelated* configuration reload
+(a Key Vault poll tick, any other provider) fired the change token, and
+CredProx rebinds then would rebuild the registries from the configuration
+missing that whole file — silently dropping the credentials defined in it,
+whose `secret:` references then resolved to null.
+
+CredProx now detects an incomplete configuration itself and holds its last
+good state until it is complete again (`ConfigurationCompleteness`). It chains
+an observer onto every file source's `OnLoadException` — a handler the host
+already set is kept and called — and walks chained roots and picks up files
+added after `AddCredProx`. On a failed load: one Error line naming the file and
+the error type. While the file is broken: every registry rebind is skipped and
+the `secret:` snapshot is frozen — the previous registries AND the secrets they
+resolve keep serving — announced once at Warning, not once per reload. A file
+counts as complete again only when its own reload token has fired, which
+happens only after a successful load; recovery is checked lazily, so change
+callback order proves nothing. When the last broken file recovers: one
+Information line, then rebinds and recapture resume normally. Two edges are
+stated rather than hidden: a configuration that is not a root cannot surface a
+file failure, so the hold is inactive there and says so once at startup; and
+non-file providers are out of scope because their failures keep their data (a
+Key Vault provider serves its last polled values through a failed poll).
+
+The hold extends to the YARP route table when the proxy configuration comes
+from a watched file: `AddCredProx(IReverseProxyBuilder)` wraps the proxy
+configuration providers registered before it, so while a file stays broken YARP
+keeps serving the last complete route table, and recovery fires exactly one
+reload that applies it — route edits made in the fix land with it. Two
+Information lines mark each episode, naming the held route count: one when the
+hold begins, one when it releases. A provider
+registered after `AddCredProx` is named at startup as not protected. What the
+hold does not cover: other consumers of the same file — the host's own
+`IOptionsMonitor` bindings and any other library reading it — rebind from the
+cleared data; keep host settings that must survive a broken file in another
+file.
+
+You can still add your own `OnLoadException` handler — CredProx keeps and
+calls yours. Never set `context.Ignore`: by the time the callback runs the
+provider has ALREADY cleared the file's data, and letting the reload through
+fires the change token against a configuration missing the whole file. If your
+handler does set `Ignore`, that is your call and CredProx steps back from the
+hold for it. `tests/CredProx.Tests/ConfigurationCompletenessHoldTests.cs`
+asserts all of it — hold, recovery, two files recovering one at a time, host
+handlers, callback order, chained roots, late-added files;
+`tests/CredProx.Tests/YarpRouteTableCompletenessHoldTests.cs` covers the route
+table — routes keep serving through the tick, recovery reloads once and applies
+the fix's edits, good edits apply as before, a late-registered provider is
+warned as unprotected, and hosts without a file source pass through unchanged;
+`tests/CredProx.Tests/ConfigLoadFailureRecipeTests.cs` keeps the host-handler
+shape and the `Ignore = true` negative control.
+
 ## Packages
 
 | Package | What it does | You need it when… |
@@ -143,6 +199,10 @@ the feed is machine-local; publishing machines declare it in their user-level Nu
 config. Each package's own README carries its install line, its one registration call
 and the config it reads; the core's README is also the package map that ships inside
 the nupkg. See [CHANGELOG.md](CHANGELOG.md).
+
+Before deploying: [docs/production.md](docs/production.md) — the fixed config
+topology, what fail-closed startup validates, and the kill switch. Upgrading an
+existing host: [docs/upgrading.md](docs/upgrading.md) — per-version steps.
 
 ## Requirements and compatibility
 
@@ -197,6 +257,10 @@ points.
   body except on a `HEAD`, where the method alone decides), so redirects keep working with the option on. `FailClosed` requires
   `CredProx:Scrubbing:Enabled=true`; the combination with scrubbing off is rejected
   at startup.
+- **Header and trailer names are not scrubbed — values are.** Response scrubbing replaces
+  a secret found inside a response header or trailer value; the names themselves are not
+  matched against the secret set. A secret that a vendor puts in a header or trailer
+  *name* is forwarded as it arrived; name coverage is outside the current scrubber.
 - **The caller's own `Authorization` and `Cookie` do not ride to the vendor.** Header
   hygiene removes them — alongside the presented credential, the caller-auth key and
   the partition header — on every route; the credential CredProx itself attaches fills

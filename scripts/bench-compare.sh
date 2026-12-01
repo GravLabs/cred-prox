@@ -102,8 +102,11 @@ if ratio_warn >= ratio_fail:
 # Timing policy per suite, from measured unchanged-rerun noise (docs/benchmarks.md):
 # the loopback-HTTP overhead suite's same-run ratio drifts by factors of 1.6-2.8 on a
 # shared machine, so timing there can only warn; the in-process suites are stable
-# enough to fail on. TIMING_MODE=fail|warn overrides for all suites.
-TIMING_BY_SUITE = {"OverheadBenchmarks": "warn"}
+# enough to fail on. The metering suite's arms are the same loopback-HTTP shape as
+# the overhead suite's — one live proxy per arm — so its timing warns too; its
+# allocation stays gated (the allocation gate reads no mode). TIMING_MODE=fail|warn
+# overrides for all suites.
+TIMING_BY_SUITE = {"OverheadBenchmarks": "warn", "MeteringOverheadBenchmarks": "warn"}
 
 # Methods whose per-op allocation is timing-dependent, with the allowance FRACTION
 # applied to the BASELINE value (never the new run's). Keys are exact (suite, method)
@@ -156,6 +159,7 @@ BASELINES = {
     "PresetBenchmarks": "NoPresets",
     "TokenCacheBenchmarks": "CacheHit",
     "AuditRedactorBenchmarks": "Redact",
+    "MeteringOverheadBenchmarks": "PlainYarp",
 }
 
 def load(path):

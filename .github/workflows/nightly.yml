@@ -86,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pathpatterns, headerattach, scrub, sse, configkeys, parsers, media]
+        target: [pathpatterns, headerattach, scrub, sse, configkeys, parsers, media, usageopenai, usageanthropic, sseusageopenai, sseusageanthropic]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

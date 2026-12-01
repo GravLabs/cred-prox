@@ -34,6 +34,16 @@ public sealed class RunnerLoadedSecretScanTests : ExecutesLiveRunner, IDisposabl
     // never from the shape arm, for this cell to name the arm:
     private const string LoadedApiKey = "loaded-canary-key-0123456789abcdefg";
 
+    // the google service-account canary: the central file carries the base64, the
+    // decoded bytes are the "pem" form the arm folds and greps:
+    private const string LoadedGoogleB64 =
+        "RkFLRSBHb29nbGUgQ0FOQVJZIFBFTSwgbmV2ZXIgYSByZWFsIGtleQ==";
+
+    private const string LoadedGooglePem = "FAKE Google CANARY PEM, never a real key";
+
+    // likewise deliberately NOT an sk- shape: only the loaded-arm can fire:
+    private const string LoadedOpenAiKey = "loaded-canary-openai-do-not-echo";
+
     private readonly string _stubBin;
     private readonly string _home;
     private readonly string _scratch;
@@ -98,6 +108,137 @@ public sealed class RunnerLoadedSecretScanTests : ExecutesLiveRunner, IDisposabl
         Assert.Contains(LoadedApiKey, flatLog, StringComparison.Ordinal);
         // the wrapped form alone was in the log (folding, not luck, made it match):
         Assert.Contains(WrappedPrivateKey, File.ReadAllText(_runnerLog), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoadedArms_GoogleBase64AndOpenAi_NamedBothKinds_Fail_AndNeverEcho()
+    {
+        // the two arms the openai/google live legs rely on: planting the
+        // base64 service-account value and the openai key into the log must
+        // name both kinds, name NOT the pem kind (its bytes are nowhere),
+        // fail the run, and never echo either value:
+        var run = Run(new()
+        {
+            ["STUB_CREATE_FAIL"] = "1",
+            ["STUB_PLANT"] = LoadedGoogleB64,
+            ["STUB_DESTROY_PLANT"] = LoadedOpenAiKey,
+        });
+        Assert.Equal(1, run.Exit);
+        Assert.Contains("loaded-google-key(base64)", run.Out, StringComparison.Ordinal);
+        Assert.Contains("loaded-openai-key", run.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("loaded-google-key(pem)", run.Out, StringComparison.Ordinal);
+        var lines = run.Out.Split('\n');
+        var leakLine = Assert.Single(
+            lines, l => l.Contains("secret material appears", StringComparison.Ordinal));
+        var at = Array.IndexOf(lines, leakLine);
+        Assert.Contains("loaded-google-key(base64)", lines[at], StringComparison.Ordinal);
+        Assert.Contains("loaded-openai-key", lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedGoogleB64, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedOpenAiKey, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedGoogleB64, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedOpenAiKey, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedOpenAiKey, run.Err, StringComparison.Ordinal);
+        _runnerLog = ExtractRunnerLogPath(run.Out);
+        var flatLog = File.ReadAllText(_runnerLog)
+            .Replace("\n", string.Empty, StringComparison.Ordinal);
+        Assert.Contains(LoadedGoogleB64, flatLog, StringComparison.Ordinal);
+        Assert.Contains(LoadedOpenAiKey, flatLog, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoadedArms_GoogleDecodedPem_Named_Base64KindStaysSilent()
+    {
+        // the mirror plant: the decoded service-account bytes in the log name
+        // the pem kind alone — proof the two google arms read different strings,
+        // not one shared substring (a single-line PEM is what the folded log
+        // comparison sees):
+        var run = Run(new()
+        {
+            ["STUB_CREATE_FAIL"] = "1",
+            ["STUB_PLANT"] = LoadedGooglePem,
+        });
+        Assert.Equal(1, run.Exit);
+        Assert.Contains("loaded-google-key(pem)", run.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("loaded-google-key(base64)", run.Out, StringComparison.Ordinal);
+        var lines = run.Out.Split('\n');
+        var leakLine = Assert.Single(
+            lines, l => l.Contains("secret material appears", StringComparison.Ordinal));
+        var at = Array.IndexOf(lines, leakLine);
+        Assert.Contains("loaded-google-key(pem)", lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedGooglePem, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedGooglePem, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(LoadedGooglePem, run.Err, StringComparison.Ordinal);
+        _runnerLog = ExtractRunnerLogPath(run.Out);
+        Assert.Contains(LoadedGooglePem, File.ReadAllText(_runnerLog), StringComparison.Ordinal);
+    }
+    [Fact]
+    public void ShapeArms_OpenAiKeyAndMintedGoogleToken_ShapedPlants_Named_NeverEchoed()
+    {
+        // the shape arms fire on values the scan never loaded: an openai-shaped
+        // key and a minted-google-access-token shape. Both plants are fake
+        // strings matching their shape and no other arm (the stub's canned
+        // token is far too short to match the token arm):
+        const string SkPlant = "sk-CREDPROXSHAPEWITNESS0123456789";
+        const string YaPlant = "ya29.CREDPROXSHAPETOKENWITNESS0123456789";
+        var run = Run(new()
+        {
+            ["STUB_CREATE_FAIL"] = "1",
+            ["STUB_PLANT"] = SkPlant,
+            ["STUB_DESTROY_PLANT"] = YaPlant,
+        });
+        Assert.Equal(1, run.Exit);
+        var lines = run.Out.Split('\n');
+        var leakLine = Assert.Single(
+            lines, l => l.Contains("secret material appears", StringComparison.Ordinal));
+        var at = Array.IndexOf(lines, leakLine);
+        Assert.Contains("openai-key-shape", lines[at], StringComparison.Ordinal);
+        Assert.Contains("google-access-token-shape", lines[at], StringComparison.Ordinal);
+        // the loaded-value kinds stay silent: neither plant is a loaded value:
+        Assert.DoesNotContain("loaded-openai-key", lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(SkPlant, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(YaPlant, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(SkPlant, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(YaPlant, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(SkPlant, run.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(YaPlant, run.Err, StringComparison.Ordinal);
+        _runnerLog = ExtractRunnerLogPath(run.Out);
+        var shapeFlatLog = File.ReadAllText(_runnerLog)
+            .Replace("\n", string.Empty, StringComparison.Ordinal);
+        Assert.Contains(SkPlant, shapeFlatLog, StringComparison.Ordinal);
+        Assert.Contains(YaPlant, shapeFlatLog, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShapeArms_ProjKey_ShapedPlant_NamedOnce_NeverEchoed()
+    {
+        // the sk-proj- arm is a separate pattern: the plain sk- arm cannot match
+        // it (the hyphen after sk-proj breaks the alnum run), so this plant
+        // fires the sk-proj- arm alone. Both arms report the same kind string,
+        // so the proof that only one of them fired is that the kind is named
+        // exactly once on the leak line:
+        const string ProjPlant = "sk-proj-CREDPROXPROJWITNESS0123456789";
+        var run = Run(new()
+        {
+            ["STUB_CREATE_FAIL"] = "1",
+            ["STUB_PLANT"] = ProjPlant,
+        });
+        Assert.Equal(1, run.Exit);
+        var lines = run.Out.Split('\n');
+        var leakLine = Assert.Single(
+            lines, l => l.Contains("secret material appears", StringComparison.Ordinal));
+        var at = Array.IndexOf(lines, leakLine);
+        Assert.Equal(
+            2,
+            lines[at].Split("openai-key-shape", StringSplitOptions.None).Length);
+        // the loaded-value kind stays silent: the plant is no loaded key:
+        Assert.DoesNotContain("loaded-openai-key", lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(ProjPlant, lines[at], StringComparison.Ordinal);
+        Assert.DoesNotContain(ProjPlant, lines[at + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(ProjPlant, run.Err, StringComparison.Ordinal);
+        _runnerLog = ExtractRunnerLogPath(run.Out);
+        var projFlatLog = File.ReadAllText(_runnerLog)
+            .Replace("\n", string.Empty, StringComparison.Ordinal);
+        Assert.Contains(ProjPlant, projFlatLog, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -209,7 +350,10 @@ public sealed class RunnerLoadedSecretScanTests : ExecutesLiveRunner, IDisposabl
             + "APP_ID=11111111-0000-0000-0000-000000000001\n"
             + "INSTALLATION_ID=999001\n"
             + "PRIVATE_KEY_BASE64=RkFLRVBBVkVBTE5PQVJFQUxLRVk=\n"
-            + "ANTHROPIC_API_KEY=loaded-canary-key-0123456789abcdefg\n");
+            + "ANTHROPIC_API_KEY=loaded-canary-key-0123456789abcdefg\n"
+            + "OPENAI_API_KEY=loaded-canary-openai-do-not-echo\n"
+            + "GOOGLE_SA_PRIVATE_KEY_BASE64=RkFLRSBHb29nbGUgQ0FOQVJZIFBFTSwg"
+            + "bmV2ZXIgYSByZWFsIGtleQ==\n");
         File.SetUnixFileMode(envFile, UnixFileMode.UserRead | UnixFileMode.UserWrite); // exactly 600
         return home;
     }

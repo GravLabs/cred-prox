@@ -16,6 +16,13 @@ public sealed class ScrubbingStreamFramingTests
     private const string Secret = "tok-abc";
     private const string Redacted = "[redacted]";
 
+    // Deterministic framing payload (M56 follow-up): the payload needs a local seeded
+    // Random because Random.Shared is process-wide and unseedable, and the decoded
+    // marker check below is ordinal because Assert.Contains(string, string) collates
+    // under the current culture — a U+FFFD run left by decoding random bytes can make
+    // a literally-present marker go unfound (merge-battery flake, 2026-11-28).
+    private const int FramingPayloadSeed = 42;
+
     [Fact]
     public void Ctor_NullInner_Throws_NamingInner()
     {
@@ -82,7 +89,7 @@ public sealed class ScrubbingStreamFramingTests
     public void PayloadBeyondPendingGrowth_ResizesAndScrubsAcrossBoundary()
     {
         const int Total = 100 * 1024;
-        var data = NonLineBytes(Total);
+        var data = NonLineBytes(Total, new Random(FramingPayloadSeed));
         var secretBytes = Encoding.UTF8.GetBytes(Secret);
         var at = 65_530; // straddles the second 16 KiB chunk edge inside the grown buffer
         for (var i = 0; i < secretBytes.Length; i++)
@@ -95,7 +102,7 @@ public sealed class ScrubbingStreamFramingTests
         stream.CopyTo(output);
 
         Assert.Equal(ExpectedWithRedaction(data, at, secretBytes.Length), output.ToArray());
-        Assert.Contains(Redacted, Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Contains(Redacted, Encoding.UTF8.GetString(output.ToArray()), StringComparison.Ordinal);
     }
 
     // A secret sitting at the very end of the stream: only the EOF flush (hold-back 0)
@@ -144,7 +151,9 @@ public sealed class ScrubbingStreamFramingTests
         return expected.ToArray();
     }
 
-    private static byte[] NonLineBytes(int length)
+    private static byte[] NonLineBytes(int length) => NonLineBytes(length, Random.Shared);
+
+    private static byte[] NonLineBytes(int length, Random rng)
     {
         var data = new byte[length];
         for (var i = 0; i < length; i++)
@@ -152,7 +161,7 @@ public sealed class ScrubbingStreamFramingTests
             byte b;
             do
             {
-                b = (byte)Random.Shared.Next(256);
+                b = (byte)rng.Next(256);
             }
             while (b is (byte)'\n' or (byte)'\r');
 

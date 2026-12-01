@@ -35,4 +35,12 @@ internal sealed class ReloadableMemoryConfigurationProvider : MemoryConfiguratio
     /// <c>Set(key, null)</c> would leave the configuration child present.
     /// </summary>
     public void Remove(string key) => Data.Remove(key);
+
+    /// <summary>
+    /// Simulates a reload that FAILS to parse: the provider loses its data and no reload
+    /// token ever fires — the shape JsonConfigurationProvider leaves behind when a watched
+    /// file truncates mid-write (Data cleared, the parse throws, ConfigurationRoot never
+    /// reaches OnReload). The d6 lever-2 witness: live readers starve with no signal.
+    /// </summary>
+    public void FailReload() => Data.Clear();
 }

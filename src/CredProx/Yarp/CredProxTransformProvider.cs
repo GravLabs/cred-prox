@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
@@ -21,6 +22,10 @@ namespace CredProx;
 /// those run, YARP has already copied the upstream headers to the caller. The state this
 /// transform publishes travels on the outbound message so the response dispatcher in
 /// <see cref="CredProxForwarderHttpClientFactory"/> runs the features pre-copy.
+/// Trailer fields are the one response direction that does run as a YARP response
+/// transform: their values only arrive with the body's final bytes, and YARP copies
+/// them onto the caller-facing trailer set after the body copy, just before the
+/// trailer frame is written (M56 slice 7, lead 5).
 /// </remarks>
 [Experimental("CREDPROX001")]
 public sealed class CredProxTransformProvider : ITransformProvider
@@ -28,6 +33,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
     private readonly CredProxPipeline _pipeline;
     private readonly ILogger<CredProxTransformProvider> _logger;
     private readonly CredProxAuditRecorder _audit;
+    private readonly CredProxScrubbingOptions _scrubbing;
 
     /// <summary>Creates the provider over the stage-ordered pipeline.</summary>
     /// <param name="pipeline">The registered request pipeline.</param>
@@ -36,14 +42,20 @@ public sealed class CredProxTransformProvider : ITransformProvider
     /// The audit recorder; started before the pipeline so every processed request —
     /// including one a feature short-circuits — gets its record.
     /// </param>
+    /// <param name="scrubbing">
+    /// The scrubbing options; the trailer-field scrub respects the global
+    /// <c>CredProx:Scrubbing:Enabled</c> opt-out like every other scrub.
+    /// </param>
     internal CredProxTransformProvider(
         CredProxPipeline pipeline,
         ILogger<CredProxTransformProvider> logger,
-        CredProxAuditRecorder audit)
+        CredProxAuditRecorder audit,
+        CredProxScrubbingOptions scrubbing)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
+        _scrubbing = scrubbing ?? throw new ArgumentNullException(nameof(scrubbing));
     }
 
     /// <inheritdoc />
@@ -119,6 +131,31 @@ public sealed class CredProxTransformProvider : ITransformProvider
             {
                 transformContext.DestinationPrefix = prefix;
             }
+        });
+
+        // Trailer-field scrubbing (M56 slice 7, lead 5): a trailer's values only
+        // arrive with the body's final bytes — the message-side scrubber above
+        // sees an empty trailer set at the response-shape moment. YARP's final
+        // response step copies the upstream trailer fields onto the
+        // caller-facing trailer set and then runs response-trailer transforms:
+        // this one point is after the values exist and before the caller is
+        // handed the trailer frame. It rewrites the caller-facing set in place;
+        // a host transform registered after this one can deliberately re-add a
+        // value it read from the upstream message, which is the host speaking,
+        // not the proxy leaking.
+        context.AddResponseTrailersTransform(transformContext =>
+        {
+            if (_scrubbing.Enabled
+                && transformContext.HttpContext.Features.Get<CredProxInjectedSecrets>() is { HasAny: true } secrets
+                && transformContext.HttpContext.Features.Get<IHttpResponseTrailersFeature>()?.Trailers is { } outgoing
+                && ResponseScrubFeature.ScrubTrailers(outgoing, secrets.Values))
+            {
+                _logger.LogWarning(
+                    "The upstream response carried the request's injected credential in a response trailer; "
+                    + "the caller received a scrubbed copy.");
+            }
+
+            return ValueTask.CompletedTask;
         });
     }
 }

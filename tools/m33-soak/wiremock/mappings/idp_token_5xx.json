@@ -1,0 +1,12 @@
+{
+  "priority": 5,
+  "scenarioName": "idp",
+  "requiredScenarioState": "5xxon",
+  "newScenarioState": "5xxon",
+  "request": { "method": "POST", "urlPath": "/idp/token" },
+  "response": {
+    "status": 500,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "error": "upstream_internal_error" }
+  }
+}

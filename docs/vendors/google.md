@@ -3,9 +3,15 @@
 | | |
 |---|---|
 | **Auth model** | Service-account OAuth 2.0: the application mints an **RS256 JWT assertion** whose required claims are `iss` (the service-account email), `scope` (space-delimited), `aud` (**always** `https://oauth2.googleapis.com/token` for a token request), `exp` (max 1 hour after `iat`) and `iat`, then POSTs `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` + `assertion` to that endpoint, which answers `access_token` / `token_type: Bearer` / `expires_in: 3600`. Vendor docs: [service account docs](https://developers.google.com/identity/protocols/oauth2/service-account) (fetched 2026-11-24) |
-| **CredProx credential** | `JwtAssertion` + `Exchange: JwtBearerGrant` + **`ScopeInAssertion: true`**. The built-in mints the required claim set — `iss`, `scope`, `aud`, `exp`, `iat` (`jti` is minted beyond the required set and the cited page is silent about it, so Google's tolerance of that extra claim is UNVERIFIED here — offline milestone, no live run; `sub` appears only when domain-wide delegation sets `Subject`) — and its token POST carries only `grant_type` + `assertion`, matching Google's documented shape (cited above). The exchanged `access_token`/`expires_in` is cached and refreshed by the built-in |
+| **CredProx credential** | `JwtAssertion` + `Exchange: JwtBearerGrant` + **`ScopeInAssertion: true`**. The built-in mints the required claim set — `iss`, `scope`, `aud`, `exp`, `iat` (`jti` is minted beyond the required set and the cited page is silent about it, and Google accepted an assertion carrying it on the 2026-12-01 live run, see § Verified live; `sub` appears only when domain-wide delegation sets `Subject`) — and its token POST carries only `grant_type` + `assertion`, matching Google's documented shape (cited above). The exchanged `access_token`/`expires_in` is cached and refreshed by the built-in |
 | **Sample** | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) for the `JwtAssertion` mechanics end-to-end; [`samples/CustomPlugin`](../../samples/CustomPlugin/README.md) only for the no-exchange direct-JWT variant named in the last gotcha |
-| **Verification** | The config block below is bound in CI through the real fail-closed startup path, and the scope-in-claim placement is pinned offline against a Google-shaped token endpoint that answers `invalid_grant` to a scope-as-form-field request (`tests/CredProx.Tests`: `JwtAssertionProviderTests` and `VendorSnippetValidationTests`) — this proves the config and the claim placement, not live acceptance by Google; the claim set, token endpoint, response shape, delegation timing and the no-OAuth variant are cited from the Google page above (fetched 2026-11-24) |
+| **Verification** | The config block below is bound in CI through the real fail-closed startup path, and the scope-in-claim placement is pinned offline against a Google-shaped token endpoint that answers `invalid_grant` to a scope-as-form-field request (`tests/CredProx.Tests`: `JwtAssertionProviderTests` and `VendorSnippetValidationTests`) — this proves the config and the claim placement offline; live acceptance by Google is recorded under § Verified live; the claim set, token endpoint, response shape, delegation timing and the no-OAuth variant are cited from the Google page above (fetched 2026-11-24) |
+
+Wiring note: the `JwtAssertion` built-in ships in the `CredProx.Identity` package —
+reference it and chain `.AddIdentity()` on `AddCredProx`, as `samples/GitHubApp`
+and `samples/AgentTokens` do. Without it, startup fails closed by naming the type.
+The exact shape below, end to end against a stand-in, is
+[`samples/Google`](../../samples/Google/README.md).
 
 ## CredProx config
 
@@ -110,7 +116,31 @@ secret.
 - **Some Google APIs skip the exchange entirely.** For APIs with a service definition in
   the `googleapis` repo, Google documents using the signed JWT **directly as the bearer
   token** (cited: the addendum on the page above, fetched 2026-11-24). That shape — the
-  assertion *is* the credential — is likewise not one of the built-in exchange modes, so
-  it too lives behind the same plugin seam. The exchanged access token is reusable
+  assertion *is* the credential — is not one of the built-in exchange modes: using it
+  means a custom credential type through the plugin mechanism the
+  [`samples/CustomPlugin`](../../samples/CustomPlugin/README.md) sample demonstrates —
+  the variant the Sample row above points at. The exchanged access token is reusable
   through its `expires_in: 3600` window (cited: response handling above), which the
   built-in credential caches and refreshes on 401 anyway.
+- **Drive's `about.get` requires a `fields` parameter.** A request without one is
+  refused with 400, `reason: required`, `location: fields` — proven live on
+  2026-12-01, when the first live run got exactly that back from Drive — and
+  `fields=user` projects the response to just the `user` object. So every about
+  request here (sample, tests, live cell) sends `?fields=user`, and the live cell
+  asserts the parsed body's `user` object rather than the full document. The
+  stand-in answers the same 400 without `fields` (`samples/Google/StubApi`), and
+  an offline cell pins that refusal (`GoogleStandInTests`), so the offline layer
+  cannot pass a request Google refuses.
+
+## Verified live
+
+**2026-12-01, PASS** (`scripts/live-run.sh google`, main `d46d26e`, a real
+service account): `OBSERVED google about_get=200 twice token_cache=second-call-served`,
+14/14 cells passed. Google accepted the assertion CredProx minted (including its
+`jti` claim) and exchanged it for an access token. CredProx injected that token on
+a Drive `about.get` and got 200, and the second call was served from the token
+cache without a new exchange. The runner's leak scan was clean. Not measured live:
+domain-wide delegation (`Subject`) and how Google answers a scope-as-form-field
+request.
+Offline the same shape is proven against a Google stand-in that verifies the
+RS256 assertion (`tests/CredProx.LiveTests`: `GoogleStandInTests`).

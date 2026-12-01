@@ -34,6 +34,13 @@
     <ProjectReference Include="..\..\samples\ADP\ADP.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\GitHubApp\GitHubApp.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\GitHubApp\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <!-- The Google and OpenAI smoke fixtures exec the host and stand-in dlls as
+         their own processes; every samples/**/*.csproj must be referenced here
+         (SampleSmokeProjectBuildProofTests). -->
+    <ProjectReference Include="..\..\samples\Google\Google.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\Google\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\OpenAI\OpenAI.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\OpenAI\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
     <!-- The one referenced ASSEMBLY: the CustomPlugin cell drives the conformance suite
          the plugin ships, so it needs the plugin's types, not just its build. -->
     <ProjectReference Include="..\..\samples\CustomPlugin\CustomPlugin.csproj" />

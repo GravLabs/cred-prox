@@ -10,8 +10,11 @@
        are scrubbed). 0.14.0 is RELEASED (its contents: CHANGELOG [0.14.0] - the
        public API surface for 1.0 and the M47 security hardening). 0.15.0 is RELEASED
        (its contents: CHANGELOG [0.15.0] - six packages grouped by dependency and one
-       AddCredProx entry, ADR-0007). This line is the development line `0.15.1-dev`,
-       reopened in the post-publish step below.
+       AddCredProx entry, ADR-0007). 0.15.1 is RELEASED (its contents: CHANGELOG
+       [0.15.1] - the User-Agent fix for token exchanges). 0.15.2 is RELEASED (its
+       contents: CHANGELOG [0.15.2] - usage metering, per-route usage formats,
+       ScopeInAssertion, new samples and vendor guides). The Version element below is
+       the development line, reopened as <next>-dev in the post-publish step.
        The -dev suffix is load-bearing: candidate packs carry a prerelease
        version, so they can never collide in the machine-wide NuGet cache with a
        published version (slice-4b hazard F3). A released number without -dev
@@ -26,6 +29,6 @@
        tools/m33-soak/SoakHost props — the soak host tracks this number without
        inheriting the library's build policy. -->
   <PropertyGroup>
-    <Version>0.15.2</Version>
+    <Version>0.16.0</Version>
   </PropertyGroup>
 </Project>

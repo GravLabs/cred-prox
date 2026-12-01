@@ -11,7 +11,10 @@ CredProx host, and the proxy side is pure configuration.
 
 ## What you need
 
-Docker (`docker compose up`). No accounts — Keycloak runs locally with an imported realm.
+Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
+builds the sample's proxy and stand-in images from the repo tree
+(`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
+Keycloak runs locally with an imported realm.
 The client secret here is a throwaway value inside a container that exists only for this
 example.
 
@@ -36,8 +39,9 @@ That is the protected API echoing the `Authorization` header it received, with o
 difference: the JWT CredProx obtained from Keycloak and attached is a secret, so response
 scrubbing removes it from the caller's view before the body ever reaches them. The
 raw token is the API's to know — `curl -s http://localhost:5082/seen` shows what it
-actually received. Hitting Keycloak directly with the same path returns 401 — the API is
-genuinely protected; only CredProx holds the client secret.
+actually received. Hitting the protected API directly with the same path returns 401 —
+the API is genuinely protected; only CredProx holds the client secret. (Keycloak itself
+answers 404 for that path — the 401 is the API refusing an untokened request.)
 
 ## The exact config
 

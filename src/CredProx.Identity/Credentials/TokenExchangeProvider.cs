@@ -131,12 +131,14 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         var subject = await ValidateAndGetSubjectAsync(options, secrets, context, inbound, cancellationToken)
             .ConfigureAwait(false);
 
-        // Per-user cache key (§3.6): the subject is an identifier, not a secret; the raw
-        // inbound token never enters the key. Record it so refresh-on-401 invalidates this
-        // exact entry.
+        // Per-user cache key (§3.6): the subject is an identifier, not a secret; the
+        // raw inbound token never enters the key. Record it so refresh-on-401
+        // invalidates this exact entry. Both fields are length-prefixed so a stored
+        // composite cannot be re-split into a (partition, subject) pair belonging to
+        // somebody else: a partition or subject that contains "|u:" stays safe.
         var cachePartition = context.Partition is null
             ? "u:" + subject
-            : "p:" + context.Partition + "|u:" + subject;
+            : $"p:{context.Partition.Length}:{context.Partition}|u:{subject.Length}:{subject}";
         context.CachePartition = cachePartition;
 
         return await _cache

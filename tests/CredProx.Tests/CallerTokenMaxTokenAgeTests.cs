@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
@@ -106,7 +107,7 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
         },
     };
 
-    private IHost StartHost(string? maxTokenAge, bool customMapper = false)
+    private IHost StartHost(string? maxTokenAge, bool customMapper = false, TimeProvider? timeProvider = null)
     {
         var transport = _upstream.GetTestServer().CreateHandler();
 
@@ -114,6 +115,14 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
             .ConfigureAppConfiguration(build => build.AddInMemoryCollection(Entries(maxTokenAge)))
             .ConfigureServices((context, services) =>
             {
+                // Registered before the product's TryAddSingleton(TimeProvider.System),
+                // so the caller-authenticator seam resolves the fake; the JWT bearer
+                // handler keeps validating nbf/exp on the real clock as in production.
+                if (timeProvider is not null)
+                {
+                    services.AddSingleton<TimeProvider>(timeProvider);
+                }
+
                 services.AddCredProxTokenCache();
                 services.AddCredProxConfigurationSecrets(context.Configuration);
                 services.AddCredProxBuiltInCredentials();
@@ -160,9 +169,9 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
 
     // A token the ISSUER still validates: nbf/exp are fresh; only iat is pushed into the
     // past. Raw claim names and JSON numbers — the shape MapInboundClaims=false delivers.
-    private static string IssueToken(TimeSpan issuedAgo, bool includeIat = true, string uti = "tok-age")
+    private static string IssueToken(TimeSpan issuedAgo, bool includeIat = true, string uti = "tok-age", DateTimeOffset? nowOverride = null)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = nowOverride ?? DateTimeOffset.UtcNow;
         var payload = new Dictionary<string, object>
         {
             ["iss"] = Issuer,
@@ -324,6 +333,75 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
         var host = StartHost("00:15:00");
         var response = await host.GetTestClient().SendAsync(PlainRequest(IssueToken(TimeSpan.FromMinutes(-2))));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await host.StopAsync();
+    }
+
+    // The two :121 boundary comparisons, pinned exactly — the clock seam.
+    // The real-clock cells above leave a 30 s slack on each side, which is why both
+    // equality mutations survived (coverage-map area 2: "exact-boundary comparison skew
+    // on a continuous clock with no seam"). With the injected clock parked on a whole
+    // second and the iat minted from that same instant, the age lands exactly on the
+    // boundary to the second: each cell flips the moment the corresponding >= is
+    // mutated to >.
+
+    private static FakeTimeProvider SecondAlignedClock()
+    {
+        // Fake == real now, truncated to a whole second, so integer-seconds iat math is
+        // exact and the bearer handler's own (real-clock) nbf/exp check is unaffected.
+        var clock = new FakeTimeProvider();
+        clock.SetUtcNow(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        return clock;
+    }
+
+    [Fact]
+    public async Task IatExactlyAtAgePlusSkew_FakeClock_200()
+    {
+        // age == maxAge + skew exactly: the <= comparison admits at the boundary.
+        var clock = SecondAlignedClock();
+        var host = StartHost("00:15:00", timeProvider: clock);
+        var token = IssueToken(TimeSpan.FromMinutes(20), nowOverride: clock.GetUtcNow());
+        var response = await host.GetTestClient().SendAsync(PlainRequest(token));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task IatOneSecondBeyondAgePlusSkew_FakeClock_401()
+    {
+        // age == maxAge + skew + 1 s: one tick past the same comparison refuses.
+        var clock = SecondAlignedClock();
+        var host = StartHost("00:15:00", timeProvider: clock);
+        var token = IssueToken(TimeSpan.FromMinutes(20) + TimeSpan.FromSeconds(1), nowOverride: clock.GetUtcNow());
+        var response = await host.GetTestClient().SendAsync(PlainRequest(token));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task IatExactlyAtNegativeSkew_FakeClock_200()
+    {
+        // A future iat exactly one skew ahead: the >= comparison still admits.
+        var clock = SecondAlignedClock();
+        var host = StartHost("00:15:00", timeProvider: clock);
+        var token = IssueToken(TimeSpan.FromMinutes(-5), nowOverride: clock.GetUtcNow());
+        var response = await host.GetTestClient().SendAsync(PlainRequest(token));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task IatOneSecondBeyondNegativeSkew_FakeClock_401()
+    {
+        // One second further into the future than the skew: refused.
+        var clock = SecondAlignedClock();
+        var host = StartHost("00:15:00", timeProvider: clock);
+        var token = IssueToken(TimeSpan.FromMinutes(-5) - TimeSpan.FromSeconds(1), nowOverride: clock.GetUtcNow());
+        var response = await host.GetTestClient().SendAsync(PlainRequest(token));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         await host.StopAsync();
     }
 }

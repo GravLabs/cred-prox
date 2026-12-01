@@ -22,12 +22,14 @@
     <Project Path="samples/CallerApiKey/CallerApiKey.csproj" />
     <Project Path="samples/CustomPlugin/CustomPlugin.csproj" />
     <Project Path="samples/GitHubApp/GitHubApp.csproj" />
+    <Project Path="samples/Google/Google.csproj" />
     <Project Path="samples/HmacSigning/HmacSigning.csproj" />
     <Project Path="samples/LoginExchange/LoginExchange.csproj" />
     <Project Path="samples/MicrosoftGraph/MicrosoftGraph.csproj" />
     <Project Path="samples/MutualTls/MutualTls.csproj" />
     <Project Path="samples/OAuthKeycloak/OAuthKeycloak.csproj" />
     <Project Path="samples/Operations/Operations.csproj" />
+    <Project Path="samples/OpenAI/OpenAI.csproj" />
     <Project Path="samples/PerCallerCredentials/PerCallerCredentials.csproj" />
     <Project Path="samples/QuickStart/QuickStart.csproj" />
     <Project Path="samples/SessionCookie/SessionCookie.csproj" />

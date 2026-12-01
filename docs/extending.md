@@ -68,8 +68,13 @@ Four interactions worth knowing before you flip a switch:
   scrubber, so an error body's `vendor_detail` can embed vendor bytes that scrubbing
   would have removed. Turn both off, or keep scrubbing on.
 - **A pre-registered `CallerKeyOptions`:** the caller-key extension adds its
-  config-bound options with `TryAdd`, so an instance you registered earlier wins — and
-  the `CredProx:CallerAuth` configuration section is then never read.
+  config-bound instance with `TryAdd`, so a plain instance you registered earlier
+  wins **for the header hygiene that reads that singleton** — but the caller-key
+  authentication scheme always takes `HeaderName` from the config-bound instance,
+  and the `CredProx:CallerAuth` section is always read: its unknown keys still
+  refuse startup. A pre-registered instance with a different `HeaderName` makes
+  hygiene and authentication name different headers; set the header in config
+  instead.
 - **A pre-registered `CredProxHealthOptions`:** health is the one named switch decided at
   registration time — `CredProx:Health:Enabled` in configuration decides whether the probe
   loop and the `credprox` check are registered, and an instance you registered earlier does

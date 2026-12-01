@@ -1,0 +1,3 @@
+event: message_delta
+data: {"type":"message_delta","usage":{"input_tokens":1,"nested":{"usage":{"input_tokens":999}}}}
+

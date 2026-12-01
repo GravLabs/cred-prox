@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using CredProx;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ namespace CredProx.Tests;
 /// The end-to-end legs live in CredProxMeteringPipelineTests; these cells pin the branch
 /// decisions the coverage report showed unexecuted.
 /// </summary>
+[Collection(UsageMetricsIsolation.Name)]
 public sealed class CredProxMeteringFeatureTests
 {
     private sealed class NotImplementedContent : HttpContent
@@ -63,7 +65,7 @@ public sealed class CredProxMeteringFeatureTests
         // ClusterModel (ArgumentNullException otherwise) though nothing here is invoked.
         // The metering path reads only Route.Config (metadata + route id), so the rest
         // of the feature stays empty.
-        public FakeProxyFeature(IReadOnlyDictionary<string, string> metadata)
+        public FakeProxyFeature(IReadOnlyDictionary<string, string> metadata, string routeId = "unit")
         {
             var cluster = new Yarp.ReverseProxy.Model.ClusterModel(
                 new Yarp.ReverseProxy.Configuration.ClusterConfig { ClusterId = "unit" },
@@ -71,7 +73,7 @@ public sealed class CredProxMeteringFeatureTests
             Route = new Yarp.ReverseProxy.Model.RouteModel(
                 new Yarp.ReverseProxy.Configuration.RouteConfig
                 {
-                    RouteId = "unit",
+                    RouteId = routeId,
                     ClusterId = "unit",
                     Match = new Yarp.ReverseProxy.Configuration.RouteMatch(),
                     Metadata = metadata,
@@ -99,10 +101,14 @@ public sealed class CredProxMeteringFeatureTests
     // SelectReader returns null and the peek-install path — the code INFO-1 wraps —
     // is never reached, so the witness cell would pass at any pin (stub-arm trap).
     private static IServiceProvider MeteringServices() =>
+        MeteringServices(new CredProxMeteringOptions());
+
+    private static IServiceProvider MeteringServices(CredProxMeteringOptions options) =>
         new ServiceCollection()
             .AddSingleton(new CredProxMeteringReloadGuard(
                 new ConfigurationBuilder().Build(),
                 NullLogger<CredProxMeteringReloadGuard>.Instance))
+            .AddSingleton(options)
             .AddTransient<IUsageReader, AnthropicSseUsageReader>()
             .BuildServiceProvider();
 
@@ -111,6 +117,43 @@ public sealed class CredProxMeteringFeatureTests
 
     private static CredProxMeteringResponseFeature ResponseFeature(ILogger<CredProxMeteringResponseFeature> logger) =>
         new(MeteringServices(), new CredProxMeteringOptions(), logger);
+
+    private static CredProxMeteringResponseFeature ResponseFeature(
+        ILogger<CredProxMeteringResponseFeature> logger, CredProxMeteringOptions options) =>
+        new(MeteringServices(options), options, logger);
+
+    // A DefaultHttpContext never runs Response.OnCompleted callbacks (the established
+    // finding from AuditRecorderSurvivorTests): CompleteAsync completes the body but
+    // nothing executes the registered list, so this stub records it and the cell fires
+    // it at the point a real host would — Record runs through the production callback,
+    // not a shortcut.
+    private sealed class CapturingResponseFeature : IHttpResponseFeature
+    {
+        public List<Func<Task>> OnCompletedCallbacks { get; } = [];
+
+        public int StatusCode { get; set; } = 200;
+
+        public string? ReasonPhrase { get; set; }
+
+        public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
+
+        public Stream Body { get; set; } = Stream.Null;
+
+        public bool HasStarted => false;
+
+        public void OnStarting(Func<Task> callback)
+        {
+        }
+
+        public void OnStarting(Func<object, Task> callback, object state)
+        {
+        }
+
+        public void OnCompleted(Func<Task> callback) => OnCompletedCallbacks.Add(callback);
+
+        public void OnCompleted(Func<object, Task> callback, object state) =>
+            OnCompletedCallbacks.Add(() => callback(state));
+    }
 
     private sealed class CollectingLogger : ILogger<CredProxMeteringResponseFeature>
     {
@@ -240,6 +283,62 @@ public sealed class CredProxMeteringFeatureTests
         Assert.Equal("payload", Encoding.UTF8.GetString(buffer, 0, read)); // every byte preserved
         var counting = context.Features.Get<MeteringRequestState>()!.RequestBytes!;
         Assert.Equal(7, counting.BytesRead);
+    }
+
+    [Fact]
+    public async Task RefusedReport_LogsOneWarningPerRoutePerProcess()
+    {
+        // M56 F-1: a report above MaxReportedTokensPerField is refused (never metered,
+        // never clamped), and the operator sees ONE warning line per route per process —
+        // per-response noise would let a hostile upstream spam the log. The feature
+        // instance is the process-lifetime singleton, so reusing it across serves is the
+        // per-process condition.
+        var options = new CredProxMeteringOptions { MaxReportedTokensPerField = 100 };
+        var logger = new CollectingLogger();
+        var feature = ResponseFeature(logger, options);
+        async Task<long?> Serve(string routeId)
+        {
+            var context = new DefaultHttpContext();
+            var responseFeature = new CapturingResponseFeature();
+            context.Features.Set<IHttpResponseFeature>(responseFeature);
+            context.Response.Body = new MemoryStream();
+            context.Features.Set<Yarp.ReverseProxy.Model.IReverseProxyFeature>(
+                new FakeProxyFeature(
+                    new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" },
+                    routeId));
+            context.Features.Set(new MeteringRequestState());
+            var state = new CredProxRequestState(context, new HttpRequestMessage());
+            state.ProxyResponse = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """data: {"type":"message_start","message":{"usage":{"input_tokens":4000000000}}}""" + "\n\n",
+                    Encoding.UTF8,
+                    "text/event-stream"),
+            };
+            context.Features.Set(state);
+            await feature.ApplyAsync(context, default);
+            // The forwarder's real move: pump the replaced (peeked) content into the
+            // counting body, then complete — completion is what runs Record, via the
+            // OnCompleted list the stub holds for DefaultHttpContext's silence.
+            await (await state.ProxyResponse.Content.ReadAsStreamAsync()).CopyToAsync(context.Response.Body);
+            await context.Response.CompleteAsync();
+            foreach (var callback in responseFeature.OnCompletedCallbacks)
+            {
+                await callback();
+            }
+
+            return context.Features.Get<MeteringRequestState>()!.Usage!.InputTokens;
+        }
+
+        Assert.Null(await Serve("warn-unit")); // 4e9 > 100: refused, not clamped into the field
+        Assert.Equal(1, logger.Messages.Count(m => m.Contains("MaxReportedTokensPerField")));
+        await Serve("warn-unit"); // same route again: still exactly one line
+        Assert.Equal(1, logger.Messages.Count(m => m.Contains("MaxReportedTokensPerField")));
+        await Serve("warn-other"); // a different route earns its own one line
+        Assert.Equal(2, logger.Messages.Count(m => m.Contains("MaxReportedTokensPerField")));
+        // Exactly one warn-unit line (the other route's line names warn-other, not this one)
+        // and it names the route the operator has to go look at.
+        Assert.Single(logger.Messages, m => m.Contains("MaxReportedTokensPerField") && m.Contains("warn-unit"));
     }
 
     [Fact]

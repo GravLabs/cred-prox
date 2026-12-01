@@ -13,6 +13,7 @@ namespace CredProx.Tests;
 /// EOF/finalization contract (zero-length probe is not EOF; one final observation, also
 /// on an early dispose; failures degrade to unmetered).
 /// </summary>
+[Collection(UsageMetricsIsolation.Name)]
 public sealed class CredProxMeteringStreamTests
 {
     private static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);

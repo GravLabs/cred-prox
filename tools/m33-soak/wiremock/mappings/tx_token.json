@@ -1,0 +1,13 @@
+{
+  "priority": 5,
+  "request": { "method": "POST", "urlPath": "/idp/tx-token" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "access_token": "TX-TOKEN-SENTINEL",
+      "token_type": "Bearer",
+      "expires_in": 300
+    }
+  }
+}

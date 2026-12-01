@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- .NET 10 only: the person dropped the .NET 8 target at the M5 gate (2026-10-14). -->
+    <!-- .NET 10 only: the owner dropped the .NET 8 target at the M5 gate (2026-10-14). -->
     <TargetFramework>net10.0</TargetFramework>
     <TargetFrameworks></TargetFrameworks>
     <IsPackable>false</IsPackable>

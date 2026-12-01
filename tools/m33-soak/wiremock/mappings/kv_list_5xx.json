@@ -1,0 +1,12 @@
+{
+  "priority": 1,
+  "scenarioName": "kv",
+  "requiredScenarioState": "outageon",
+  "newScenarioState": "outageon",
+  "request": { "method": "GET", "urlPathPattern": "/secrets/?" },
+  "response": {
+    "status": 500,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "error": "vault_unavailable" }
+  }
+}

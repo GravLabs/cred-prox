@@ -183,31 +183,44 @@ public static class LiveHosts
         return match.Success ? long.Parse(match.Groups[1].Value) : -1;
     }
 
-    // Wait until a counter pair holds the SAME values across two consecutive reads
-    // AND both values are > 0, then return that settled pair. Live cells take a
-    // baseline from this, never from the first non-zero batch: the console exporter
-    // prints on a cadence and a batch can still carry a finished run's remaining
-    // turns, so a first-non-zero snapshot is stale the moment the next batch lands
-    // (live finding 2026-11-23: baseline 484, late batch 1283, wrong cell blamed).
+    // Wait until a counter pair has held the SAME values WITHOUT CHANGE for at
+    // least stabilityWindowMs — one full export window, which callers pass from
+    // the OTEL_METRIC_EXPORT_INTERVAL their host config sets — AND both values
+    // are > 0, then return that settled pair. Live cells take a baseline from
+    // this, never from the first non-zero batch: the console exporter prints on
+    // a cadence and a batch can still carry a finished run's remaining turns,
+    // so a first-non-zero snapshot is stale the moment the next batch lands
+    // (live finding 2026-11-23: baseline 484, late batch 1283, wrong cell
+    // blamed). Two consecutive equal reads that span less than one export
+    // window are the SAME printed batch read twice, not a settled meter: that
+    // mid-window latch is the 7-versus-14 failure (2026-11-29), where the
+    // first call's counts settled before the second call's usage was exported.
     // A pair containing -1 (no batch) or a zero never counts as settled; on
     // timeout the caller's named diagnostic is thrown.
     public static async Task<(long Inputs, long Outputs)> WaitTokenCountersSettled(
         Func<(long Inputs, long Outputs)> readBoth,
         int intervalMs,
         int timeoutSeconds,
+        int stabilityWindowMs,
         Func<string> failMessage)
     {
         var sw = Stopwatch.StartNew();
-        (long Inputs, long Outputs) prev = default;
+        (long Inputs, long Outputs) anchor = default;
+        var anchorAt = TimeSpan.Zero;
         while (sw.Elapsed.TotalSeconds < timeoutSeconds)
         {
             await Task.Delay(intervalMs);
             var now = readBoth();
-            if (now.Inputs > 0 && now.Outputs > 0 && now.Inputs == prev.Inputs && now.Outputs == prev.Outputs)
+            if (now != anchor)
+            {
+                anchor = now;
+                anchorAt = sw.Elapsed;
+            }
+            else if (now.Inputs > 0 && now.Outputs > 0
+                && (sw.Elapsed - anchorAt).TotalMilliseconds >= stabilityWindowMs)
             {
                 return now;
             }
-            prev = now;
         }
         throw new InvalidOperationException(failMessage());
     }

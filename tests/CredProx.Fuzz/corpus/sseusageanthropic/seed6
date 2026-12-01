@@ -1,0 +1,5 @@
+event: message_delta
+data: {"type":"message_delta","usage":{"output_tokens":4000000000,"input_tokens":2}}
+
+event: message_delta
+data: {"type":"message_delta","usage":{"output_tokens":1}}

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Text;
@@ -80,9 +81,15 @@ public sealed class HealthSurvivorTests
     private static HttpResponseMessage Failure() =>
         new(HttpStatusCode.InternalServerError) { Content = new StringContent("nope") };
 
-    private static (List<(string Item, string Kind, double Status)> Gauges, MeterListener Listener) WatchHealthGauge()
+    // Collection is a ConcurrentQueue for consistency with the house MeterListener-callback
+    // pattern (CredProxDiagnosticsSurvivorTests.Listen): a callback attached to a
+    // process-wide MeterListener must not assume a single writer. For this gauge the
+    // writer today is single (observable callbacks fire inside the recording listener's
+    // own RecordObservableInstruments call, which only the cell thread makes), so this is
+    // defensive, not a fix for an observed failure.
+    private static (ConcurrentQueue<(string Item, string Kind, double Status)> Gauges, MeterListener Listener) WatchHealthGauge()
     {
-        var gauges = new List<(string, string, double)>();
+        var gauges = new ConcurrentQueue<(string, string, double)>();
         var listener = new MeterListener
         {
             InstrumentPublished = (instrument, l) =>
@@ -109,7 +116,7 @@ public sealed class HealthSurvivorTests
                 }
             }
 
-            gauges.Add((item, kind, value));
+            gauges.Enqueue((item, kind, value));
         });
         listener.Start();
         return (gauges, listener);

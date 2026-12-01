@@ -99,6 +99,11 @@ public sealed class ResponseScrubFeature : IResponseFeature
             return; // nothing was injected on this request — nothing to scrub
         }
 
+        // Response headers scrub here. Trailer fields cannot — their values only
+        // arrive with the last bytes of the body, so the trailer set is empty at
+        // this moment. The response-trailers transform that CredProxTransformProvider
+        // adds scrubs them, at YARP's final response step: after the values exist,
+        // before the caller's copy.
         if (ScrubHeaders(response.Headers, secrets.Values)
             || (response.Content is not null && ScrubHeaders(response.Content.Headers, secrets.Values)))
         {
@@ -158,7 +163,10 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
         if (content.Headers.ContentLength == 0)
         {
-            return; // an empty body holds nothing to scrub
+            // An empty body holds nothing to scrub, and this framing — a declared
+            // zero length, while chunked never carries Content-Length — carries
+            // no trailer block either.
+            return;
         }
 
         // The scrubber asks its own charset question, deliberately different from M24's
@@ -501,6 +509,60 @@ public sealed class ResponseScrubFeature : IResponseFeature
             }
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces every occurrence of every registered value in each trailer value
+    /// with the redaction marker, on the caller-facing trailer dictionary — the
+    /// set YARP has just filled from the upstream trailer fields. Assignments
+    /// replace values; nothing is added or removed, and no name disappears.
+    /// Returns whether anything changed.
+    /// </summary>
+    internal static bool ScrubTrailers(
+        Microsoft.AspNetCore.Http.IHeaderDictionary trailers, IReadOnlyList<string> secrets)
+    {
+        ArgumentNullException.ThrowIfNull(trailers);
+        ArgumentNullException.ThrowIfNull(secrets);
+
+        List<KeyValuePair<string, string[]>>? changed = null;
+        foreach (var (name, values) in trailers)
+        {
+            var valueArray = values.ToArray();
+            string[]? replacements = null;
+            for (var i = 0; i < valueArray.Length; i++)
+            {
+                var value = valueArray[i];
+                if (value is not { Length: > 0 })
+                {
+                    continue;
+                }
+
+                var updated = ScrubValue(value, secrets);
+                if (ReferenceEquals(updated, value))
+                {
+                    continue;
+                }
+
+                replacements ??= (string[])valueArray.Clone();
+                replacements[i] = updated;
+            }
+
+            if (replacements is not null)
+            {
+                (changed ??= []).Add(new KeyValuePair<string, string[]>(name, replacements));
+            }
+        }
+
+        if (changed is null)
+        {
+            return false;
+        }
+
+        foreach (var (name, replacements) in changed)
+        {
+            trailers[name] = replacements;
+        }
 
         return true;
     }

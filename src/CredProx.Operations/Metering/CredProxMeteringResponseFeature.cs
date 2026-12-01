@@ -52,6 +52,17 @@ internal sealed class CredProxMeteringResponseFeature(
     /// property, not a per-response event.
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> unmatchedFormats = new(StringComparer.Ordinal);
+    /// <summary>
+    /// Routes already warned about refused token reports (M56 F-1). Same lifetime and
+    /// reasoning as <see cref="unmatchedFormats"/>: this feature is a per-host singleton,
+    /// so the dictionary is the process the operator reads the warning in, and the bound
+    /// is on LINES per route, not on per-response work.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, byte> rejectedRoutes = new(StringComparer.Ordinal);
+
+    // M56 F-3: same once-per-route-per-process discipline as rejectedRoutes, for routes on
+    // which a usage reader threw and metering degraded a response to unmetered.
+    private readonly ConcurrentDictionary<string, byte> readFailedRoutes = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public async ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
@@ -95,6 +106,7 @@ internal sealed class CredProxMeteringResponseFeature(
                     // exactly the bytes that will flow.
                     response.Content = replacement;
                     metering.Usage = reader;
+                    metering.UsagePeek = peeked;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -129,7 +141,7 @@ internal sealed class CredProxMeteringResponseFeature(
         });
     }
 
-    private static void Record(HttpContext context, MeteringRequestState metering)
+    private void Record(HttpContext context, MeteringRequestState metering)
     {
         var caller = context.Features.Get<CallerIdentity>()?.CallerId ?? MeteringDiagnostics.AnonymousCaller;
         string? credential = null;
@@ -185,6 +197,26 @@ internal sealed class CredProxMeteringResponseFeature(
             {
                 MeteringDiagnostics.OutputTokens.Add(output, usageTags);
             }
+        }
+        // M56 F-1: refused reports are invisible in the token counters by design (a
+        // refusal looks exactly like "not reported"), so the operator learns about them
+        // from the counter and, once per route, from this line. The response itself was
+        // already delivered untouched; this only names what metering refused to believe.
+        if (metering.Usage is { RejectedReportedFields: > 0 } && rejectedRoutes.TryAdd(route, 0))
+        {
+            logger.LogWarning(
+                "CredProx metering on route '{Route}' refused at least one token report above CredProx:Metering:MaxReportedTokensPerField; refused reports are counted in credprox.usage.rejected_reports and never metered or clamped. One line per route per process.",
+                route);
+        }
+
+        // M56 F-3: a swallowed reader exception is, on the wire, indistinguishable from a
+        // provider that reported nothing — which is the right fail-open. The operator learns
+        // the difference from the counter and, once per route, from this line.
+        if (metering.UsagePeek is { ReadFailed: true } && readFailedRoutes.TryAdd(route, 0))
+        {
+            logger.LogWarning(
+                "CredProx metering on route '{Route}' hit a usage-reader failure; the response kept its bytes and lost only token metering, counted in credprox.usage.read_failures (tag credprox.reason: feed, complete). One line per route per process.",
+                route);
         }
     }
 

@@ -38,6 +38,8 @@ public sealed class RunnerGateWitnessTests : IDisposable
     private readonly string? _originalBillable = Environment.GetEnvironmentVariable("CREDPROX_M53_BILLABLE");
     private readonly string? _originalM54Billable = Environment.GetEnvironmentVariable("CREDPROX_M54_BILLABLE");
     private readonly string? _originalM52Billable = Environment.GetEnvironmentVariable("CREDPROX_M52_BILLABLE");
+    private readonly string? _originalM56Billable =
+        Environment.GetEnvironmentVariable("CREDPROX_M56_BILLABLE");
     private readonly string? _originalApiKey = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
 
     public RunnerGateWitnessTests()
@@ -64,6 +66,14 @@ public sealed class RunnerGateWitnessTests : IDisposable
             "AZURE_OPENAI_MODEL_VERSION=1.0",
             "AZURE_OPENAI_SKU=s0",
             "AZURE_OPENAI_DEPLOYMENT_SKU=Standard",
+            // shaped so the google and openai probes report Available too
+            // (witness values; this file is never read by a live request):
+            "GOOGLE_SA_EMAIL=credprox-witness@credprox-witness.iam.gserviceaccount.com",
+            "GOOGLE_SA_PRIVATE_KEY_BASE64=" + Convert.ToBase64String(
+                System.Text.Encoding.UTF8.GetBytes(
+                    "-----FAKE PRIVATE KEY----- witness filler, never a real key")),
+            "GOOGLE_PROJECT_ID=credprox-witness",
+            "OPENAI_API_KEY=sk-credprox-witness-not-a-real-key-1234567890",
         });
         File.SetUnixFileMode(envFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         Environment.SetEnvironmentVariable("HOME", _home);
@@ -107,6 +117,8 @@ public sealed class RunnerGateWitnessTests : IDisposable
             [GraphEnv.Vendor] = AgentTokensEnv.Vendor,
             [FoundryLocalEnv.Vendor] = AiGatewayEnv.Vendor,
             [AzureOpenAIEnv.Vendor] = AgentTokensEnv.Vendor,
+            [GoogleEnv.Vendor] = AgentTokensEnv.Vendor,
+            [OpenAIEnv.Vendor] = AgentTokensEnv.Vendor,
         };
         foreach (var (name, vendor, _, build) in LiveAttributes)
         {
@@ -126,6 +138,7 @@ public sealed class RunnerGateWitnessTests : IDisposable
         // values, and nothing runs anyway — the cell asserts the decision only.
         Environment.SetEnvironmentVariable("CREDPROX_M54_BILLABLE", "1");
         Environment.SetEnvironmentVariable("CREDPROX_M52_BILLABLE", "1");
+        Environment.SetEnvironmentVariable("CREDPROX_M56_BILLABLE", "1");
         Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", FakeKey);
         foreach (var (name, vendor, needsScratch, build) in LiveAttributes)
         {
@@ -242,6 +255,22 @@ public sealed class RunnerGateWitnessTests : IDisposable
             $"the azureopenai billable attribute armed without the go-ahead - skip: {noGoAhead}");
     }
     [Fact]
+    public void OpenAIBillableArm_MissingGoAhead_SkipsNamingIt()
+    {
+        // The openai billable leg's own arm, witnessed alone: the env file is
+        // shaped and the marker matches, so the only problem left is the missing
+        // CREDPROX_M56_BILLABLE=1 go-ahead — and the skip must name exactly it.
+        // The armed case is the env-only would-run cell; the env-shape and marker
+        // arms are the shared cells above. Nothing runs — the decision is asserted.
+        Environment.SetEnvironmentVariable(LiveRunnerGate.RunnerVendorVariable, OpenAIEnv.Vendor);
+        Environment.SetEnvironmentVariable("CREDPROX_M56_BILLABLE", null);
+        var noGoAhead = new OpenAIBillableLiveFactAttribute().Skip;
+        Assert.True(
+            noGoAhead is not null
+            && noGoAhead.Contains("CREDPROX_M56_BILLABLE", StringComparison.Ordinal),
+            $"the openai billable attribute armed without the go-ahead - skip: {noGoAhead}");
+    }
+    [Fact]
     public void Table_NamesEveryLiveFactAttribute()
     {
         // The completeness arm: the table above is hand-written, and a future live
@@ -293,6 +322,12 @@ public sealed class RunnerGateWitnessTests : IDisposable
         // CREDPROX_M52_BILLABLE skip is witnessed alone in AzureOpenAIBillableArm
         // below, mirroring CloudBillableArms.
         ("azureopenai-billable", AzureOpenAIEnv.Vendor, false, static () => new AzureOpenAILiveFactAttribute()),
+        ("google", GoogleEnv.Vendor, false, static () => new GoogleLiveFactAttribute()),
+        ("openai", OpenAIEnv.Vendor, false, static () => new OpenAILiveFactAttribute()),
+        // marker plus env plus the CREDPROX_M56_BILLABLE go-ahead; its missing
+        // go-ahead skip is witnessed alone below, mirroring the other billable arms:
+        ("openai-billable", OpenAIEnv.Vendor, false,
+            static () => new OpenAIBillableLiveFactAttribute()),
     ];
 
     public void Dispose()
@@ -304,6 +339,7 @@ public sealed class RunnerGateWitnessTests : IDisposable
         Environment.SetEnvironmentVariable("CREDPROX_M53_BILLABLE", _originalBillable);
         Environment.SetEnvironmentVariable("CREDPROX_M54_BILLABLE", _originalM54Billable);
         Environment.SetEnvironmentVariable("CREDPROX_M52_BILLABLE", _originalM52Billable);
+        Environment.SetEnvironmentVariable("CREDPROX_M56_BILLABLE", _originalM56Billable);
         Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", _originalApiKey);
         try
         {

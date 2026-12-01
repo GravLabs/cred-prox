@@ -44,14 +44,19 @@ nothing.
 
 ```bash
 cd samples/CustomPlugin
-export CredProx__Credentials__vendor-session__AppId=demo-app
-export CredProx__Secrets__vendor-secret=demo-vendor-secret
-export CredProx__Credentials__vendor-session__LoginEndpoint=http://localhost:8094/login
-export CredProx__Destinations__vendor__Template=http://localhost:8094
-export ReverseProxy__Clusters__vendor__Destinations__vendor__Address=http://localhost:8094/
 (cd StubApi && dotnet run &)   # the vendor stand-in
-dotnet run
+env \
+  "CredProx__Credentials__vendor-session__AppId=demo-app" \
+  "CredProx__Secrets__vendor-secret=demo-vendor-secret" \
+  "CredProx__Credentials__vendor-session__LoginEndpoint=http://localhost:8094/login" \
+  "CredProx__Destinations__vendor__Template=http://localhost:8094" \
+  "ReverseProxy__Clusters__vendor__Destinations__vendor__Address=http://localhost:8094/" \
+  dotnet run
 ```
+
+The values go through `env` rather than `export`: the credential and secret names
+contain `-`, which no shell allows in a variable name — `export` refuses them and they
+never reach the process.
 
 Then call through the proxy with no credential of your own:
 

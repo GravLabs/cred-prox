@@ -105,11 +105,26 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
         }
         else
         {
+            var name = ResolveConnectionName(context);
+            if (name is not null)
+            {
+                // A referenced connection the live registry cannot resolve is a
+                // refused or broken bind (the provider keeps the previous
+                // generation serving) — not a certificate-free cluster. Building
+                // without the client certificate would let an mTLS destination
+                // serve this caller anonymously, silently; startup validation and
+                // the token client path both refuse the identical state. Fail
+                // closed and name what is missing; the next accepted reload
+                // rebuilds the cluster client.
+                throw new InvalidOperationException(
+                    $"cluster '{context.ClusterId}' references connection '{name}', which the live "
+                    + "connection registry does not contain — its bind was refused or never landed, "
+                    + "so the cluster client is not built without its certificate. Correct the "
+                    + "connection configuration; the next accepted reload rebuilds the client.");
+            }
             // Record the no-cert identity too, so a later switch to (or from) a
             // resolvable connection rebuilds the client.
-            var name = ResolveConnectionName(context);
-            _certificateStamps[context.ClusterId] =
-                (null, name is null ? NoConnectionVersion : UnknownConnectionVersion);
+            _certificateStamps[context.ClusterId] = (null, NoConnectionVersion);
         }
 
         foreach (var feature in _services.GetServices<IConnectionFeature>())

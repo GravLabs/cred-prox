@@ -103,6 +103,10 @@ public sealed class ToolsConfigBindingGuardTests
             services.AddCredProxCredentials(config);
             services.AddCredProxThrottling(config);
             services.AddCredProxResilience(config);
+            // Slice 4: the soak config now carries CredProx:Metering — the validator
+            // refuses that section without its Operations leg, mirroring the host's
+            // AddOperations() arming.
+            services.AddCredProxMetering(config);
             services.AddReverseProxy()
                 .LoadFromConfig(config.GetSection("ReverseProxy"))
                 .AddCredProx(config);

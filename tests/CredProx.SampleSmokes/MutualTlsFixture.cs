@@ -17,6 +17,7 @@ public sealed class MutualTlsFixture : IAsyncLifetime
 {
     public const string SampleUrl = "http://localhost:5083";
     public const string ClientSubject = "CN=client-alpha";
+    public const string RotatedClientSubject = "CN=client-beta";
 
     // Set by InitializeAsync before any cell can see them.
     private string _repoRoot = "";
@@ -132,6 +133,11 @@ public sealed class MutualTlsFixture : IAsyncLifetime
     // readiness loop uses, exposed so a cell can assert the refusal itself.
     public async Task<int> GetNginxWithoutClientCertAsync() =>
         int.Parse(await RunCurlAsync("https://localhost:8444/"), System.Globalization.CultureInfo.InvariantCulture);
+
+    // The README rotation walkthrough, as an action: rewrite the key-per-file bundle
+    // with a new client CN while the host keeps running.
+    public Task RotateClientCertificateAsync(string commonName) =>
+        RunScriptAsync("./generate-certs.sh", commonName);
 
     public async Task DisposeAsync()
     {

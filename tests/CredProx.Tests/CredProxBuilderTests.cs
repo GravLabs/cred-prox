@@ -114,7 +114,13 @@ public class CredProxBuilderTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             services.AddReverseProxy().LoadFromConfig(config.GetSection("ReverseProxy")).AddCredProx());
-        Assert.Contains("requires the services entry first", ex.Message, StringComparison.Ordinal);
+        // F-5 (4c) full-message pin: the tail fragment ("on the reverse-proxy builder.")
+        // is user-facing instruction; a Contains on the head stays green while it empties.
+        Assert.Equal(
+            "The reverse-proxy CredProx leg requires the services entry first (ADR-0007): "
+            + "call services.AddCredProx(builder.Configuration) before AddCredProx() "
+            + "on the reverse-proxy builder.",
+            ex.Message);
     }
 
     // ---- plugin seams on the builder ----

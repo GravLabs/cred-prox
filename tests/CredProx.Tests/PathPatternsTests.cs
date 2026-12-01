@@ -80,6 +80,14 @@ public sealed class PathPatternsTests
     // Exact dot segments only: a literal filename that ends in dots is a legal path.
     [InlineData("/allowed/a..", "/allowed/a..", true)]
     [InlineData("/allowed/...", "/allowed/...", true)]
+    // A matrix parameter must not disguise a dot segment: an upstream that strips
+    // ';' parameters before normalizing resolves these as traversal, so the
+    // parameter-stripped form decides (audit lead: '..;x').
+    [InlineData("/v1/..;x/admin", "/v1/..;x/admin", false)]
+    [InlineData("/v1/.;x", "/v1/.;x", false)]
+    [InlineData("/v1/..;/admin", "/v1/..;/admin", false)]
+    // An ordinary parameter segment is still a legal literal.
+    [InlineData("/v1/a;b", "/v1/a;b", true)]
     public void IsSafePath(string raw, string decoded, bool expected) =>
         Assert.Equal(expected, PathPatterns.IsSafePath(raw, decoded));
 

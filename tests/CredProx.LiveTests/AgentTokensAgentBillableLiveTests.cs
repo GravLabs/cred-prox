@@ -84,17 +84,18 @@ public sealed class AgentTokensAgentBillableLiveTests
         // non-zero batch: batches printed after the mapped agent still carry its
         // own remaining turns (live run 4 at e4e7ff2: baseline 484 was overtaken
         // by the agent's late 1283 batch and step 3 then blamed the unmapped run).
-        // Settle first — the first pair repeated across two consecutive export
-        // batches, both non-zero (a -1 no-batch never settles; the fold rule
-        // refuses -1) — and only then take the baseline. Failure text builds at
+        // Settle first — a pair held unchanged across a full export window,
+        // both non-zero (a -1 no-batch never settles; the fold rule refuses
+        // -1) — and only then take the baseline. Failure text builds at
         // failure time.
         var (inputs, outputs) = await LiveHosts.WaitTokenCountersSettled(
             () => (LiveHosts.CounterValue(host.Stdout, "credprox.usage.input_tokens"),
                    LiveHosts.CounterValue(host.Stdout, "credprox.usage.output_tokens")),
             1000,
             30,
-            () => "the token counters never settled to the same non-zero values across two consecutive " +
-                  "export batches within 30 s; sanitized host output:\n" +
+            1000, // one full window of the 1000 ms export this cell sets
+            () => "the token counters never held the same non-zero values across a full export " +
+                  "window within 30 s; sanitized host output:\n" +
                   SecretLeakScanner.Sanitize(host.Stdout + host.Stderr, secrets));
 
         // 3) The unmapped app's agent: 401 before the vendor, zero billable, meter unmoved.

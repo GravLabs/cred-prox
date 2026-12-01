@@ -43,6 +43,7 @@ public sealed class AgentTokensCounterInstrumentsTests
             () => stream[Math.Min(i++, stream.Length - 1)],
             5,
             10,
+            1000, // one export window; a late batch must survive a full window
             () => "settled-witness: stream never settled");
 
         Assert.Equal(1283L, settled.Inputs);
@@ -62,6 +63,7 @@ public sealed class AgentTokensCounterInstrumentsTests
                 () => (++n, ++n),
                 5,
                 1,
+                1000,
                 () => "settled-witness-never-settled"));
         Assert.Contains("settled-witness-never-settled", ex.Message, StringComparison.Ordinal);
     }
@@ -78,8 +80,38 @@ public sealed class AgentTokensCounterInstrumentsTests
                 () => (-1L, -1L),
                 5,
                 1,
+                1000,
                 () => "settled-witness-no-batch"));
         Assert.Contains("settled-witness-no-batch", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WaitTokenCountersSettled_MidWindowRepeat_IsNotTheBaseline()
+    {
+        // The 7-versus-14 race as a scripted reader, no host and no sleep luck:
+        // the console exporter prints on the 1000 ms cadence every metered cell
+        // sets (OTEL_METRIC_EXPORT_INTERVAL), so two equal reads inside one
+        // window can be the SAME export read twice — the chat's 7/5 latched as
+        // "settled" while the stream's usage sat unmetered behind the exporter.
+        // The stream: no batch, the chat's batch, a re-read inside the same
+        // window, then the true totals (14/10) stable across whole windows.
+        (long, long)[] stream =
+            { (0L, 0L), (7L, 5L), (7L, 5L), (14L, 10L), (14L, 10L) };
+        var i = 0;
+        var settled = await LiveHosts.WaitTokenCountersSettled(
+            () => stream[Math.Min(i++, stream.Length - 1)],
+            50,
+            30,
+            1000, // the cadence every metered cell sets in its host env
+            () => "settled-witness-mid-window: never reached the true totals");
+
+        // The two-consecutive-reads rule returns 7/5 here (RED); the settle
+        // rule that demands stability across a full export window must
+        // return 14/10 — a mid-window repeat is a re-read, not a settled meter.
+        Assert.Equal(14L, settled.Inputs);
+        Assert.Equal(10L, settled.Outputs);
+        _output.WriteLine(
+            "settled-witness-mid-window baseline=14/10 mid-window repeat 7/5 rejected");
     }
 
     [Fact]

@@ -20,6 +20,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CredProx\CredProx.csproj" />
+    <!-- M56 security pass: the usage metering readers parse untrusted vendor bodies and
+         streams on the hot path; their targets live here, so the metering package is
+         referenced (Operations grants CredProx.Fuzz InternalsVisibleTo; nothing about
+         the published surface changes, and this project stays out of the solution). -->
+    <ProjectReference Include="..\..\src\CredProx.Operations\CredProx.Operations.csproj" />
   </ItemGroup>
 
 </Project>

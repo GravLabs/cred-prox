@@ -17,6 +17,10 @@ services:
       # fault 6: real KV provider polling against the stub (WireMock), 10s ReloadInterval
       SOAK_KV_STUB_BASE: http://wiremock:8080
       SOAK_KV_RELOAD_S: "10"
+      # slice 4b d6 re-drill: a single-file bind mount never raises inotify events in-container
+      # (slice-4 §3 input 4), so the config watcher only fires when it polls. Needed on the
+      # host service alone - the watcher reads the mounted /app/appsettings.json.
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
     volumes:
       - ${SOAK_RUN_DIR}:/soak
       # File bind, edited IN PLACE on the host (`cat > file`, never sed -i): the config watcher

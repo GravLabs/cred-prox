@@ -1,0 +1,3 @@
+data: {"choices":[{"delta":{"content":"x"}}]}
+
+data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":9}}

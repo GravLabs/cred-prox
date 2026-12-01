@@ -52,14 +52,14 @@ public sealed class CallerTokenMapperTests
             config);
     }
 
-    // The mapper reads each caller's token client ids from configuration (its own key),
-    // so the world carries the config next to the registry that names the callers.
+    // The mapper reads the client-id listing frozen into the serving registry
+    // generation; the world keeps the config because the rebind witnesses edit it live.
     private sealed record World(CallerRegistryProvider Provider, IConfiguration Configuration);
 
     private static DefaultCallerTokenMapper Mapper(
         World world,
         CallerTokenOptions? options = null) =>
-        new(world.Provider, options ?? new CallerTokenOptions(), world.Configuration);
+        new(world.Provider, options ?? new CallerTokenOptions());
 
     private static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), authenticationType: "test"));
@@ -203,5 +203,50 @@ public sealed class CallerTokenMapperTests
     {
         var mapper = Mapper(Registry(("agent-1", ["one"]), ("agent-2", ["two"])));
         Assert.Equal("agent-2", mapper.MapToken(Principal(("azp", "two")))!.Identity.CallerId);
+    }
+
+    [Fact]
+    public void RefusedRebindAddingADuplicateClient_DoesNotRetargetTheMapping()
+    {
+        // A live edit that the duplicate-client validator refuses must not move
+        // which caller owns a client id. The binder refuses and the previous
+        // generation keeps serving, but the mapper read each caller's
+        // TokenClientIds live from IConfiguration — so the refused edit still
+        // retargeted app x's tokens from its listed owner agent-b to agent-a,
+        // which was merely declared first (audit lead: refused drift retargets).
+        var entries = new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:agent-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:agent-a:Keys:0:KeyHash"] = Hash(),
+            ["CredProx:Callers:agent-b:TokenClientIds:0"] = "client-x",
+        };
+        var config = new ConfigurationBuilder()
+            .Add(new ReloadableMemoryConfigurationSource(entries))
+            .Build();
+        var secretSource = new ConfigurationSecretSource(config);
+        var provider = new CallerRegistryProvider(
+            new CallerBinder(config, new SecretAccessorFactory(secretSource), [new CallerTokenClientIdRules()]),
+            [],
+            config,
+            secretSource,
+            NullLogger<CallerRegistryProvider>.Instance);
+        var mapper = Mapper(new World(provider, config));
+        var served = provider.Current;
+        Assert.Equal(
+            "agent-b",
+            mapper.MapToken(Principal(("azp", "client-x"), ("uti", "t-1")))!.Identity.CallerId);
+
+        // Live edit: agent-a (iterated first) now also lists client-x, so the
+        // duplicate rule refuses the rebind and agent-b keeps serving.
+        var live = config.Providers.OfType<ReloadableMemoryConfigurationProvider>().Single();
+        live.Set("CredProx:Callers:agent-a:TokenClientIds:0", "client-x");
+        live.Reload();
+
+        Assert.Same(served, provider.Current);
+        // The mapping must follow the generation that serves, not the refused
+        // edit (RED today: the mapper's live config read answers "agent-a").
+        Assert.Equal(
+            "agent-b",
+            mapper.MapToken(Principal(("azp", "client-x"), ("uti", "t-2")))!.Identity.CallerId);
     }
 }

@@ -17,4 +17,7 @@ internal sealed class MeteringRequestState
 
     /// <summary>The usage reader fed by the peek; null when the route is not opted in or no reader claims the media type.</summary>
     public IUsageReader? Usage { get; set; }
+
+    /// <summary>The usage peek installed for this response; null when the route is not opted in. Carried so the completion path can see a swallowed reader failure (M56 F-3).</summary>
+    public UsagePeekStream? UsagePeek { get; set; }
 }

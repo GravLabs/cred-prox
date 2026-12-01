@@ -7,7 +7,8 @@ namespace CredProx;
 /// Two rules make the traversal variants fail closed:
 /// <list type="bullet">
 /// <item><see cref="IsSafePath"/> rejects any path carrying traversal or encoding tricks
-/// — dot segments, empty segments, backslashes, control characters, or percent-escapes of
+/// — dot segments (a matrix parameter does not disguise one: <c>..;x</c> is refused like
+/// <c>..</c>), empty segments, backslashes, control characters, or percent-escapes of
 /// <c>/</c>, <c>\</c>, <c>.</c> and <c>%</c> in the raw target — before any pattern is
 /// consulted, so <c>/a/../admin</c>, <c>/a%2Fadmin</c>, <c>%2e%2e</c>, <c>/a//admin</c> and
 /// double encodings never reach a match at all;</item>
@@ -78,9 +79,14 @@ internal static class PathPatterns
 
         // Dot segments in the decoded path: /a/../admin, /a/./admin, /..%2f — whatever
         // survived decoding — are refused outright; a legitimate path never needs them.
+        // A matrix parameter must not disguise one: an upstream that strips ';'
+        // parameters before normalizing resolves /v1/..;x/admin as traversal, so the
+        // parameter-stripped segment decides — '..;x' is refused exactly like '..'.
         foreach (var segment in decodedPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (segment == "." || segment == "..")
+            var parameter = segment.IndexOf(';');
+            var bare = parameter >= 0 ? segment[..parameter] : segment;
+            if (bare == "." || bare == "..")
             {
                 return false;
             }

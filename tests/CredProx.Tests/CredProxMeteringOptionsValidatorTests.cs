@@ -44,4 +44,37 @@ public sealed class CredProxMeteringOptionsValidatorTests
     [InlineData(64L * 1024 * 1024)]
     public void WindowInsideTheBounds_Passes(long window) =>
         Assert.True(Validate(window).Succeeded);
+
+    private static ValidateOptionsResult ValidateCeiling(long ceiling) =>
+        new CredProxMeteringOptionsValidator().Validate(
+            null!,
+            new CredProxMeteringOptions { MaxReportedTokensPerField = ceiling });
+
+    // M56 F-1: the per-field ceiling is the bound the never-clamped stance rests on — a
+    // non-positive value fails startup like the window's bounds do. There is deliberately
+    // NO upper bound: how much the operator is willing to believe is theirs to set.
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-1L)]
+    public void NonPositiveCeiling_FailsStartup(long ceiling)
+    {
+        var result = ValidateCeiling(ceiling);
+        Assert.False(result.Succeeded);
+        Assert.Contains(
+            "CredProx:Metering:MaxReportedTokensPerField must be positive.",
+            Assert.Single(result.Failures!));
+    }
+
+    [Theory]
+    [InlineData(1L)]
+    [InlineData(100_000_000L)]
+    [InlineData(long.MaxValue)]
+    public void CeilingInsideTheBounds_Passes(long ceiling) =>
+        Assert.True(ValidateCeiling(ceiling).Succeeded);
+
+    // The flipped SEC-F-1 cells trust this number; if the shipped default moves, they
+    // must move with it deliberately, not silently.
+    [Fact]
+    public void DefaultCeiling_IsOneHundredMillion() =>
+        Assert.Equal(100_000_000L, new CredProxMeteringOptions().MaxReportedTokensPerField);
 }

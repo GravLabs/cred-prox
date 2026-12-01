@@ -96,8 +96,27 @@ case "$vendor" in
         # runner - the naming invariant enforced by NamesCarryNoRunnerFilterToken.
         test_filter="FullyQualifiedName~AzureOpenAI|FullyQualifiedName~LiveEnvContractTests"
         ;;
+    google)
+        required="GOOGLE_SA_EMAIL GOOGLE_SA_PRIVATE_KEY_BASE64 GOOGLE_PROJECT_ID"
+        # the Google live cells (service-account JWT assertion -> Drive about.get,
+        # free and role-free) plus this vendor's offline legs, selected ONLY by the
+        # Vendor trait so no other vendor's cell can ride in on a name collision;
+        # the env-contract legs stay shared
+        test_filter="Vendor=google|FullyQualifiedName~LiveEnvContractTests"
+        ;;
+    openai)
+        required="OPENAI_API_KEY"
+        # the OpenAI live cells (GET /v1/models free; chat and stream cells arm
+        # only with CREDPROX_M56_BILLABLE=1 in the central file, max 2 billable
+        # calls per run) plus this vendor's offline legs. The Vendor trait filter
+        # is mandatory here, not stylistic: a fully-qualified-name substring
+        # filter on this vendor's name would also select every Azure-family
+        # cell, which this leg must never do.
+        test_filter="Vendor=openai|FullyQualifiedName~LiveEnvContractTests"
+        ;;
     *)
-        echo "SKIP: no live vendor '$vendor' (known vendors: githubapp, aigateway, graph, agenttokens, foundrylocal, aca, azureopenai)"
+        echo "SKIP: no live vendor '$vendor' (known vendors: githubapp, aigateway, graph," \
+            "agenttokens, foundrylocal, aca, azureopenai, google, openai)"
         exit 2
         ;;
 esac
@@ -110,7 +129,8 @@ display="~/.config/credprox-live/live.env"
 # Printed ABOVE the gates below on purpose: the loop stats files and reads nothing,
 # so it lands even when the central file is missing (SKIP) or wrongly-moded
 # (REFUSED) — a run that never starts still names the dead file it did not use.
-for stale_vendor in githubapp aigateway graph agenttokens foundrylocal aca azureopenai; do
+for stale_vendor in githubapp aigateway graph agenttokens foundrylocal aca azureopenai \
+    google openai; do
     if [ -f "$HOME/.config/credprox-live/$stale_vendor.env" ]; then
         echo "NOTE: ~/.config/credprox-live/$stale_vendor.env exists but is IGNORED - every vendor reads $display"
     fi
@@ -327,6 +347,29 @@ if [ "$vendor" = "azureopenai" ] && [ "${loaded[CREDPROX_M52_BILLABLE]:-}" = "1"
     aoai_armed=1
 fi
 
+# Opt-in extra (M56): the openai run's billable leg is one
+# tiny chat completion and one tiny streamed completion on the cheapest current
+# chat model, a few cents total: exactly two billable calls happen per run (the
+# one billable cell makes one chat and one stream), and the cell prints the
+# count so the run can be checked against the provider dashboard. Arming is
+# the strict M54 shape: the flag exports ONLY inside an
+# openai run AND only when the central file carries it; ANTHROPIC-style stray keys
+# or a stray flag outside the run arm nothing. The google leg needs no flag: the
+# Drive about.get call is free and touches no billing account.
+if [ "$vendor" = "openai" ] && [ "${loaded[CREDPROX_M56_BILLABLE]:-}" = "1" ]; then
+    export CREDPROX_M56_BILLABLE=1
+fi
+
+# Opt-in extra (M56 slice 5): openai carries an OPTIONAL chat-model override
+# through when the central file sets it — a model name, kind plain, never a
+# secret, so it needs no leak-scan arm. The live chat cell uses it as the
+# outright override of its run-time choice from GET /v1/models; absent, the
+# preference list decides. Like the billable flag it exports ONLY inside an
+# openai run, so a stray name for another vendor never reaches a child.
+if [ "$vendor" = "openai" ] && [ -n "${loaded[OPENAI_CHAT_MODEL]:-}" ]; then
+    export OPENAI_CHAT_MODEL="${loaded[OPENAI_CHAT_MODEL]}"
+fi
+
 if [ "$vendor" = "graph" ] || [ "$vendor" = "agenttokens" ] || [ "$vendor" = "foundrylocal" ] || [ "$vendor" = "aca" ]; then
     if ! command -v az >/dev/null 2>&1; then
         echo "SKIP: the $vendor vendor needs the az CLI on PATH (see docs/live-testing.md)"
@@ -457,6 +500,24 @@ leak_scan() {
     if [ -n "${loaded[ANTHROPIC_API_KEY]:-}" ]; then
         case "$flat_log" in *"${loaded[ANTHROPIC_API_KEY]}"*) leak="yes"; kind="$kind loaded-api-key";; esac
     fi
+    if [ -n "${loaded[OPENAI_API_KEY]:-}" ]; then
+        case "$flat_log" in *"${loaded[OPENAI_API_KEY]}"*)
+            leak="yes"; kind="$kind loaded-openai-key";;
+        esac
+    fi
+    if [ -n "${loaded[GOOGLE_SA_PRIVATE_KEY_BASE64]:-}" ]; then
+        google_b64="${loaded[GOOGLE_SA_PRIVATE_KEY_BASE64]}"
+        case "$flat_log" in *"${google_b64}"*)
+            leak="yes"; kind="$kind loaded-google-key(base64)";;
+        esac
+        google_pem="$(printf '%s' "$google_b64" | base64 -d 2>/dev/null || true)"
+        flat_google_pem="$(printf '%s' "$google_pem" | tr -d '\n')"
+        if [ -n "$flat_google_pem" ]; then
+            case "$flat_log" in *"$flat_google_pem"*)
+                leak="yes"; kind="$kind loaded-google-key(pem)";;
+            esac
+        fi
+    fi
     if [ -n "${loaded[TENANT_ID]:-}" ]; then
         # The owner decided (2026-11-22): a TENANT_ID in the log is NOT secret
         # material — it names a tenant, not a credential. Name the kind as a
@@ -503,6 +564,20 @@ leak_scan() {
     fi
     if grep -qE 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}' "$log"; then
         leak="yes"; kind="$kind jwt-shape"
+    fi
+    # the two openai key shapes; neither can match the anthropic form (its
+    # "ant-" prefix breaks the first class, its hyphen the proj arm's literal):
+    if grep -qE 'sk-[A-Za-z0-9]{20,}' "$log"; then
+        leak="yes"; kind="$kind openai-key-shape"
+    fi
+    if grep -qE 'sk-proj-[A-Za-z0-9_-]{20,}' "$log"; then
+        leak="yes"; kind="$kind openai-key-shape"
+    fi
+    # the minted google access token — it exists only when the google path ran
+    # the assertion exchange, and the stub's canned token is far too short to
+    # match this arm (offline legs stay inert; live logs are protected):
+    if grep -qE 'ya29\.[A-Za-z0-9_-]{20,}' "$log"; then
+        leak="yes"; kind="$kind google-access-token-shape"
     fi
     if [ -n "$warn" ]; then
         echo "WARN: named non-secret material appears in the run log:$warn"

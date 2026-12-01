@@ -103,8 +103,16 @@ public sealed class ConnectionBinderTests
     [Fact]
     public void RotatedSecretValue_ReloadsCertificateAndBumpsVersion()
     {
+        // The rotation drives the real shape (lead rulings 2026-11-27 17:46Z and 17:53Z):
+        // the secret source re-captures on the complete load, so the rebind's own refresh
+        // - and the kept object's next Refresh - resolve the new value.
         var (config, reloadable) = ConfigWith(PfxConnection(password: "p@ss"));
-        var connection = Bind(config).Get("contoso");
+        var source = new ConfigurationSecretSource(config);
+        var provider = new ConnectionRegistryProvider(
+            new ConnectionBinder(config, new SecretAccessorFactory(source), NullLoggerFactory.Instance),
+            source,
+            NullLogger<ConnectionRegistryProvider>.Instance);
+        var connection = provider.Current.Get("contoso");
 
         reloadable.Set("CredProx:Secrets:contoso-cert", TestCertificates.PfxBase64(_second, "p@ss"));
         reloadable.Reload();
@@ -141,33 +149,44 @@ public sealed class ConnectionBinderTests
     }
 
     [Fact]
-    public void VanishedCertificateSecret_KeepsServing_AndLogsTheReReadFailure()
+    public async Task VanishedCertificateSecret_FailedLoadKeepsServing_GoodReloadRemovalIsGone()
     {
-        // The other keep-serving shape: the reference stops resolving (a secret-store
-        // outage), so the failure happens before any bytes are parsed. The refresh keeps
-        // the live certificate and says so at error level, naming the connection —
-        // distinct from a rotated value that parses to nothing.
+        // The two vanish shapes under the snapshot contract (lead ruling 2026-11-27 17:46Z).
+        // A FAILED load - the d6 truncated-save shape: data cleared, no change token - never
+        // reaches the rebind, so the certificate keeps resolving from the snapshot with no
+        // failure line at all: the previous registry AND its secrets are kept. A REMOVAL
+        // through a GOOD reload is different: the successful rebind advances the snapshot and
+        // the reference is gone from it; the kept connection then fails its re-read, says so
+        // at error level naming the connection, and keeps serving the current certificate.
         var (config, reloadable) = ConfigWith(PfxConnection());
         var loggerFactory = new CapturingLoggerFactory();
-        var connection = new ConnectionBinder(
-            config,
-            new SecretAccessorFactory(new ConfigurationSecretSource(config)),
-            loggerFactory)
-            .Bind()
-            .Get("contoso");
+        var source = new ConfigurationSecretSource(config);
+        var provider = new ConnectionRegistryProvider(
+            new ConnectionBinder(config, new SecretAccessorFactory(source), loggerFactory),
+            source,
+            loggerFactory.CreateLogger<ConnectionRegistryProvider>());
+        var connection = provider.Current.Get("contoso");
 
-        reloadable.Set("CredProx:Secrets:contoso-cert", null); // the reference stops resolving
-        reloadable.Reload();
+        reloadable.FailReload();
         connection.Refresh();
 
         Assert.Equal(1, connection.Version);
         Assert.Equal(_first.Thumbprint, connection.Certificate.Thumbprint);
-
-        var (_, level, message) = Assert.Single(loggerFactory.Entries,
+        Assert.NotNull(await source.GetSecretAsync("contoso-cert", default));
+        Assert.DoesNotContain(loggerFactory.Entries,
             static e => e.Message.Contains("could not re-read", StringComparison.Ordinal));
-        Assert.Equal(LogLevel.Error, level);
-        Assert.Contains("'contoso'", message, StringComparison.Ordinal);
-        Assert.Contains("keeping the current certificate", message, StringComparison.Ordinal);
+
+        reloadable.Set("CredProx:Secrets:contoso-cert", null);
+        reloadable.Reload(); // good reload: the rebind advances, the removal lands
+        connection.Refresh();
+
+        Assert.Null(await source.GetSecretAsync("contoso-cert", default));
+        Assert.Equal(1, connection.Version);
+        Assert.Equal(_first.Thumbprint, connection.Certificate.Thumbprint);
+        Assert.Contains(loggerFactory.Entries, static e => e.Level == LogLevel.Error
+            && e.Message.Contains("could not re-read", StringComparison.Ordinal)
+            && e.Message.Contains("'contoso'", StringComparison.Ordinal)
+            && e.Message.Contains("keeping the current certificate", StringComparison.Ordinal));
     }
 
     [Fact]
