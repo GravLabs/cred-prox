@@ -15,16 +15,22 @@ must pass), once with one hash hex character flipped and once with one hash
 line dropped (RED, both must fail closed). Running the extracted block - not
 a paraphrase of it - is what makes the check evidence.
 
-With --mutants the checker also proves its own teeth: six named workflow
+With --mutants the checker also proves its own teeth: seven named workflow
 mutants (foreign source, run-block injection, static key, missing repo
-argument, tag validation removed, tag regex re-embedded) must each make the
-whole checker fail on the assert that guards it, and behaviour probes re-run
-the extracted block on hash-case tolerance, empty and mismatched TAG, and a
-two-sided regex-name pair (the pre-fix block supplied with --old-workflow).
+argument, tag validation removed, tag validation reduced to a comment, tag
+regex re-embedded) must each make the whole checker fail on the probe or
+assert that guards it, and behaviour probes re-run the extracted block on
+hash-case tolerance, empty and mismatched TAG, and two two-sided pairs - the
+regex-name pair and a prerelease-tag pair - with the pre-fix block supplied
+via --old-workflow as the accepting side. --probes runs the probe group
+alone: the mutant children use it, so a mutant that leaves the text asserts
+satisfied by a comment still faces the behavioural checks. --dump-verify
+prints the extracted block and needs no --publish-dir.
 
 Usage:
     scripts/check-publish-workflow.py --publish-dir <dir-of-release-assets>
                                       [--mutants --old-workflow <pre-fix.yml>]
+    scripts/check-publish-workflow.py --dump-verify
 
 Prints one CHECK-PUBLISH-WORKFLOW summary line per group plus a RESULT line;
 exits 0 only when every structural check and all three exercises land as
@@ -184,11 +190,19 @@ MUTANTS = (
      "tag-validation"),
     ("TAG-REGEX-EMBED", 'tag_re="${TAG//./\\\\.}"', 'tag_re="$TAG"',
      "tag-literal-match"),
+    ("TAG-VALIDATE-COMMENT-ONLY",
+     "if ! printf '%s\\n' \"$TAG\" | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+$'; then\n"
+     "            echo \"VERIFY-FAIL: tag '$TAG' is not a plain X.Y.Z version\"; exit 1\n"
+     "          fi",
+     "# tag grammar (plain X.Y.Z: '^[0-9]+\\.[0-9]+\\.[0-9]+$') left unenforced here",
+     "rc1-tip-refuses"),
 )
 MUT_NAMES = tuple(m[0] for m in MUTANTS)
 PROBE_NAMES = ("uppercase-hash", "empty-tag", "tag-mismatch",
-               "f4-tip-refuses", "f4-old-accepts")
+               "f4-tip-refuses", "f4-old-accepts",
+               "rc1-tip-refuses", "rc1-old-accepts")
 FAKE_NAME = "CredProx.0x16y0.0X16Y0.nupkg"
+RC1_TAG = "0.17.0-rc1"
 
 
 def check_mutants(raw_text, publish_dir):
@@ -202,7 +216,8 @@ def check_mutants(raw_text, publish_dir):
             mpath.write_text(raw_text.replace(old, new, 1))
             proc = subprocess.run(
                 [sys.executable, str(Path(__file__).resolve()),
-                 "--workflow", str(mpath), "--publish-dir", str(publish_dir)],
+                 "--workflow", str(mpath), "--publish-dir", str(publish_dir),
+                 "--probes"],
                 capture_output=True, text=True, timeout=600)
             note(name, proc.returncode == 1 and f"{expect}=FAIL" in proc.stdout,
                  f"want {expect}=FAIL rc={proc.returncode}")
@@ -220,16 +235,21 @@ def extract_verify(path):
 def check_probes(tip_block, old_block, publish_dir, tag, nupkgs, hashes):
     """Behaviour probes against the extracted verify block, run on copies.
 
-    The f4 pair is two-sided: the pre-fix block must ACCEPT the planted
-    regex-mismatched asset name (that was the finding) and the tip block must
-    refuse the same set, with every other behaviour unchanged.
+    Two pairs are two-sided: the f4 pair plants a regex-mismatched asset name
+    (the pre-fix block accepts it - that was the finding - the tip block must
+    refuse it), and the rc1 pair renames the whole set to a prerelease tag
+    (the pre-fix block accepts that too; the tip block must refuse it before
+    anything else runs, which is the only witness that catches validation
+    reduced to a comment).
     """
     with tempfile.TemporaryDirectory(prefix="probes-") as tmp:
         base = Path(tmp)
         plain = base / "plain"
         planted = base / "planted"
+        rc1 = base / "rc1"
         plain.mkdir()
         planted.mkdir()
+        rc1.mkdir()
         for path in publish_dir.iterdir():
             if not path.is_file():
                 continue
@@ -238,6 +258,7 @@ def check_probes(tip_block, old_block, publish_dir, tag, nupkgs, hashes):
             else:
                 shutil.copy2(path, planted / path.name)
             shutil.copy2(path, plain / path.name)
+            shutil.copy2(path, rc1 / path.name.replace(f".{tag}.", f".{RC1_TAG}."))
         tipsh = base / "tip.sh"
         tipsh.write_text(tip_block)
         oldsh = None
@@ -249,6 +270,9 @@ def check_probes(tip_block, old_block, publish_dir, tag, nupkgs, hashes):
         upper = "\n".join(f"{f} {hashes[f].upper()}" for f in nupkgs) + "\n"
         planted_rec = "\n".join(
             f"{FAKE_NAME if f == nupkgs[0] else f} {hashes[f]}"
+            for f in nupkgs) + "\n"
+        rc1_rec = "\n".join(
+            f"{f.replace(f'.{tag}.', f'.{RC1_TAG}.')} {hashes[f]}"
             for f in nupkgs) + "\n"
 
         def probe(name, sh, tag_v, record, pkg, want_ok):
@@ -265,6 +289,8 @@ def check_probes(tip_block, old_block, publish_dir, tag, nupkgs, hashes):
         probe("tag-mismatch", tipsh, "9.9.9", lower, plain, False)
         probe("f4-tip-refuses", tipsh, tag, planted_rec, planted, False)
         probe("f4-old-accepts", oldsh, tag, planted_rec, planted, True)
+        probe("rc1-tip-refuses", tipsh, RC1_TAG, rc1_rec, rc1, False)
+        probe("rc1-old-accepts", oldsh, RC1_TAG, rc1_rec, rc1, True)
 
 
 def check_exercise(run_block, publish_dir, tag, nupkgs, hashes):
@@ -304,22 +330,29 @@ def check_exercise(run_block, publish_dir, tag, nupkgs, hashes):
 def main():
     parser = argparse.ArgumentParser(
         description="Offline check for the nuget.org publish workflow")
-    parser.add_argument("--publish-dir", required=True, type=Path,
+    parser.add_argument("--publish-dir", default=None, type=Path,
                         help="directory holding the twelve release assets "
-                             "(read only; the exercises run on copies)")
+                             "(read only; the exercises run on copies); "
+                             "required unless --dump-verify")
     parser.add_argument("--workflow", type=Path, default=None,
                         help="override the workflow path (default: this "
                              "repository's .github/workflows/publish-nuget.yml)")
     parser.add_argument("--mutants", action="store_true",
                         help="prove the checker's teeth: run the named "
                              "workflow mutants (each must fail the whole "
-                             "checker on its assert) and the behaviour probes")
+                             "checker on its assert or probe) and the "
+                             "behaviour probes")
+    parser.add_argument("--probes", action="store_true",
+                        help="run the behaviour probes without spawning "
+                             "mutant children")
     parser.add_argument("--old-workflow", type=Path, default=None,
-                        help="pre-fix workflow (its verify block is used by "
-                             "the two-sided f4 name probe)")
+                        help="pre-fix workflow (its verify block is the "
+                             "accepting side of the two-sided probe pairs)")
     parser.add_argument("--dump-verify", action="store_true",
                         help="print the extracted verify step run block and exit")
     args = parser.parse_args()
+    if args.publish_dir is None and not args.dump_verify:
+        parser.error("--publish-dir is required (except with --dump-verify)")
 
     repo_root = Path(__file__).resolve().parent.parent
     wf_path = args.workflow or (repo_root / WORKFLOW_REL)
@@ -346,6 +379,7 @@ def main():
             check_exercise(run_block, publish_dir, tag, nupkgs, hashes)
             if args.mutants:
                 check_mutants(raw_text, publish_dir)
+            if args.mutants or args.probes:
                 old_block = (extract_verify(args.old_workflow)
                              if args.old_workflow else None)
                 check_probes(run_block, old_block, publish_dir, tag,

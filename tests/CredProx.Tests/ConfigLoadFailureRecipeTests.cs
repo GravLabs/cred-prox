@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Witness for the README "Seeing a bad config save (host recipe)" (4b unit 3): a malformed
+/// Witness for docs/production.md §10 (the host recipe) (4b unit 3): a malformed
 /// save logs exactly one line naming the file and the error type and leaves the running
 /// registry untouched — the exception propagates and the change token never fires — while the
 /// next good save rebinds normally. The negative cell proves why the recipe forbids

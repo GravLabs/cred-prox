@@ -6,18 +6,20 @@ seriously even though the project is pre-1.0.
 
 ## Reporting a vulnerability
 
-Report security issues as issues on the GitHub repository:
-<https://github.com/GravLabs/cred-prox/issues>.
+Report security issues **privately** through GitHub's private vulnerability reporting:
+<https://github.com/GravLabs/cred-prox/security/advisories/new> (the repository's
+**Security** tab, then **Report a vulnerability**). Only the maintainers see the report, and
+the fix and its disclosure are coordinated with you in the advisory before anything is public.
 
-- Put `SECURITY:` at the start of the issue title so it is triaged first.
-- Describe the weakness and its impact; do not publish working exploit code in the issue.
+- Describe the weakness and its impact, with the smallest reproduction you can.
 - **Never include real secrets** — vendor tokens, client secrets, caller keys, Key Vault
-  URLs with SAS tokens — in any issue, public or not. Use placeholders
-  (`<client-secret>`) in config excerpts and logs. This applies to non-security issues too.
+  URLs with SAS tokens — in a report or an issue. Use placeholders (`<client-secret>`) in
+  config excerpts and logs. This applies to non-security issues too.
+- Please do not open a public issue for a vulnerability. Ordinary bugs go to
+  <https://github.com/GravLabs/cred-prox/issues>.
 
-This is a small project without a formal embargo process. If you would like time before
-public discussion, say so in the issue and the maintainer will coordinate the fix and the
-disclosure timeline with you.
+This is a small project without a formal embargo process; disclosure timing is agreed with
+the reporter in the advisory.
 
 ## Supported versions
 

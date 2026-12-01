@@ -479,6 +479,10 @@ requested.
 3. Dispatch `.github/workflows/publish-nuget.yml` by hand with two inputs: the
    `tag`, and the six `"<file> <sha256>"` lines. There is no push or tag trigger:
    the dispatch is the first human gate, the environment reviewer the second.
+   The `tag` must be a plain `X.Y.Z` version: the verify step refuses a prerelease
+   or build-suffix tag (`0.17.0-rc1`, `0.16.0.1`) before anything is downloaded,
+   so the publishable tag grammar is narrower than the asset naming a record may
+   otherwise describe.
 
 The workflow downloads the release assets (`gh release download`, patterns for both
 package kinds) and refuses unless exactly six nupkgs plus six snupkgs are present,

@@ -137,7 +137,7 @@ steps see [docs/upgrading.md](upgrading.md).
   of normalised errors — that combination is documented in ADR-0006; the safe pair is both
   on, or off together with eyes open.
 - Fail-closed scrubbing (`CredProx:Scrubbing:FailClosed`, default `false`): a response the
-  scrubber cannot inspect — the classes the README's Security section lists, which
+  scrubber cannot inspect — the classes listed in §11, which
   include a body in a charset the matcher cannot read (the `utf-16`/`utf-32` family,
   stateful or unknown names; readable ASCII-compatible charsets are scrubbed normally)
   — is refused with a
@@ -250,8 +250,7 @@ steps see [docs/upgrading.md](upgrading.md).
   checked lazily - logs one Information line and resumes normally. Out of scope: non-file
   providers, whose failures keep their data (the Key Vault provider serves last-polled
   values through a failed poll, so there is nothing to hold), and non-root configurations,
-  where the hold is inactive and says so once at startup (README "Seeing a bad config
-  save"). The hold reaches the **YARP route table** too: `AddCredProx` wraps the proxy
+  where the hold is inactive and says so once at startup (§10). The hold reaches the **YARP route table** too: `AddCredProx` wraps the proxy
   configuration providers registered before it, so while a watched file stays broken YARP keeps
   serving the last complete route table and fires exactly one reload when every file loads
   cleanly again - route edits made in the fix land with it; two Information lines mark each
@@ -276,3 +275,100 @@ steps see [docs/upgrading.md](upgrading.md).
   dead while everything works on the host. Mount the **directory** containing the file, or set
   `DOTNET_USE_POLLING_FILE_WATCHER=1` (both verified on Docker with .NET 10). A reload that
   "never fires" in a container is a mount problem before it is a provider problem.
+
+## 10. A bad config save — what the library does
+
+A malformed save to a JSON config file is silent by default: the file provider
+clears that file's data, calls its `OnLoadException` hook, and rethrows — with
+no subscriber the operator sees nothing. And silence used to be the smaller
+half: while the file stayed broken, the *next unrelated* configuration reload
+(a Key Vault poll tick, any other provider) fired the change token, and
+CredProx rebinds then would rebuild the registries from the configuration
+missing that whole file — silently dropping the credentials defined in it,
+whose `secret:` references then resolved to null.
+
+CredProx now detects an incomplete configuration itself and holds its last
+good state until it is complete again (`ConfigurationCompleteness`). It chains
+an observer onto every file source's `OnLoadException` — a handler the host
+already set is kept and called — and walks chained roots and picks up files
+added after `AddCredProx`. On a failed load: one Error line naming the file and
+the error type. While the file is broken: every registry rebind is skipped and
+the `secret:` snapshot is frozen — the previous registries AND the secrets they
+resolve keep serving — announced once at Warning, not once per reload. A file
+counts as complete again only when its own reload token has fired, which
+happens only after a successful load; recovery is checked lazily, so change
+callback order proves nothing. When the last broken file recovers: one
+Information line, then rebinds and recapture resume normally. Two edges are
+stated rather than hidden: a configuration that is not a root cannot surface a
+file failure, so the hold is inactive there and says so once at startup; and
+non-file providers are out of scope because their failures keep their data (a
+Key Vault provider serves its last polled values through a failed poll).
+
+The hold extends to the YARP route table when the proxy configuration comes
+from a watched file: `AddCredProx(IReverseProxyBuilder)` wraps the proxy
+configuration providers registered before it, so while a file stays broken YARP
+keeps serving the last complete route table, and recovery fires exactly one
+reload that applies it — route edits made in the fix land with it. Two
+Information lines mark each episode, naming the held route count: one when the
+hold begins, one when it releases. A provider
+registered after `AddCredProx` is named at startup as not protected. What the
+hold does not cover: other consumers of the same file — the host's own
+`IOptionsMonitor` bindings and any other library reading it — rebind from the
+cleared data; keep host settings that must survive a broken file in another
+file.
+
+You can still add your own `OnLoadException` handler — CredProx keeps and
+calls yours. Never set `context.Ignore`: by the time the callback runs the
+provider has ALREADY cleared the file's data, and letting the reload through
+fires the change token against a configuration missing the whole file. If your
+handler does set `Ignore`, that is your call and CredProx steps back from the
+hold for it. `tests/CredProx.Tests/ConfigurationCompletenessHoldTests.cs`
+asserts all of it — hold, recovery, two files recovering one at a time, host
+handlers, callback order, chained roots, late-added files;
+`tests/CredProx.Tests/YarpRouteTableCompletenessHoldTests.cs` covers the route
+table — routes keep serving through the tick, recovery reloads once and applies
+the fix's edits, good edits apply as before, a late-registered provider is
+warned as unprotected, and hosts without a file source pass through unchanged;
+`tests/CredProx.Tests/ConfigLoadFailureRecipeTests.cs` keeps the host-handler
+shape and the `Ignore = true` negative control.
+
+## 11. What response scrubbing can and cannot inspect
+
+- **Response scrubbing inspects text-like bodies.** A response whose media type is
+  `application/octet-stream` or another non-text type, that carries no media type,
+  that arrives with an unknown or chained `Content-Encoding`, or whose declared
+  charset the matcher cannot read (the `utf-16`/`utf-32` family, a stateful name like
+  `iso-2022-jp`, or an unknown name — the readable ASCII-compatible charsets `utf-8`/`utf8`,
+  `us-ascii`/`ascii`, `iso-8859-1` through `iso-8859-11` and `iso-8859-13` through
+  `iso-8859-16` (there is no iso-8859-12), and `windows-1250` through `windows-1258`,
+  matched by exact published name, are inspected like any other body) is
+  forwarded byte-identical — an echoed credential inside such a body reaches the
+  caller, and an event-stream boundary can split an echo across events; each class
+  logs one warning per route. The matcher reads UTF-8/ASCII bytes: a secret that
+  contains non-ASCII characters is matched only in its UTF-8 bytes. Alias spellings such as
+  latin1, l1, iso8859-1 and cp1252 are not on the readable list. With the fail-closed option
+  they are refused; in the default mode their bytes are searched as-is, which finds a plain
+  ASCII echo but is not guaranteed. Declare the canonical name. The gate reads the DECLARED
+  charset, never the bytes: a response that misreports its charset is not detected.
+  `CredProx:Scrubbing:FailClosed=true`
+  (default `false`) refuses those responses instead of forwarding them: a
+  `credprox.response_uninspectable` problem response replaces the body, a refused
+  success or redirect is answered `502`, and a vendor 4xx/5xx keeps its status; a
+  refusal logs one warning that says the body was refused, naming the class and the
+  route. A response with no body — an empty body, a `HEAD` response, a bodiless
+  redirect — is never refused (a declared non-zero `Content-Length` counts as a
+  body except on a `HEAD`, where the method alone decides), so redirects keep working with the option on. `FailClosed` requires
+  `CredProx:Scrubbing:Enabled=true`; the combination with scrubbing off is rejected
+  at startup.
+- **Header and trailer names are not scrubbed — values are.** Response scrubbing replaces
+  a secret found inside a response header or trailer value; the names themselves are not
+  matched against the secret set. A secret that a vendor puts in a header or trailer
+  *name* is forwarded as it arrived; name coverage is outside the current scrubber.
+- **The caller's own `Authorization` and `Cookie` do not ride to the vendor.** Header
+  hygiene removes them — alongside the presented credential, the caller-auth key and
+  the partition header — on every route; the credential CredProx itself attaches fills
+  the vendor's `Authorization` slot after the strip, and the caller's other headers
+  flow unchanged. A route that genuinely needs the caller's own `Authorization` or
+  `Cookie` opts out with route metadata `CredProx.CallerHeaderStrip = "off"`; YARP's
+  `RequestHeaderRemove` transform (one entry per header) remains the opposite door —
+  both proven end-to-end in the test host.

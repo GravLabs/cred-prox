@@ -82,7 +82,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StatsCollector>())
 
 builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
-// 4b unit 3 (the README "Seeing a bad config save" shape): a malformed config save is
+// 4b unit 3 (the shape in docs/production.md §10): a malformed config save is
 // silent by default, so the badconfig drill had no operator line. Log only — never
 // context.Ignore: the provider has already cleared the file's data, and letting the
 // reload through would rebind a gutted registry. Leaving the exception to propagate
