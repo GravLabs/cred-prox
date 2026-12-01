@@ -1,0 +1,152 @@
+# Publish the RECORDED release packages to nuget.org through Trusted Publishing.
+#
+# Design rules this file exists to enforce:
+#   - nuget.org receives the SAME bytes as the GitHub Release assets. Packages are
+#     not byte-reproducible, and two byte sets under one version would split caches
+#     and lock files, so this workflow downloads the release assets - it never
+#     re-packs and no build runs here.
+#   - No long-lived API key exists. The short-lived key comes from NuGet/login via
+#     OIDC, requested immediately before the pushes (it lives one hour), and is
+#     passed through the environment, never echoed.
+#   - Human-triggered only: workflow_dispatch, no push or tag trigger, and the
+#     nuget-release environment gate adds a required reviewer before any push.
+#   - Fail closed on the asset set: exactly six nupkgs plus six snupkgs, named for
+#     the tag, every nupkg hash matching the dispatched record, or nothing is pushed.
+name: Publish to nuget.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose GitHub Release assets are published (e.g. 0.16.0)
+        required: true
+        type: string
+      sha256:
+        description: Newline-separated "<file> <sha256>" lines for the six .nupkg
+        required: true
+        type: string
+
+# Least privilege as the default; the job below names exactly what it needs.
+permissions: {}
+
+jobs:
+  publish:
+    name: Verify and push the recorded packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The environment carries the required reviewer: the run waits for a human
+    # approval here before any key is requested and any push starts.
+    environment: nuget-release
+    permissions:
+      contents: read    # gh release download of this repository's release assets
+      id-token: write   # the OIDC token exchange NuGet/login performs
+    env:
+      PKG_DIR: packages
+    steps:
+      # No checkout runs here, so gh has no git context to infer the repository
+      # from: the repo is bound in env and passed explicitly with --repo.
+      - name: Download the release assets (the recorded bytes, not a re-pack)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$PKG_DIR"
+          gh release download "$TAG" --repo "$GH_REPO" \
+            --pattern '*.nupkg' --pattern '*.snupkg' --dir "$PKG_DIR"
+
+      # Every guard is an explicit named failure; a partial or mismatched set never
+      # reaches a push. Env-driven so the same block can be exercised offline (the
+      # offline check runs this exact step logic against the real release files).
+      - name: Verify the set is complete, named, and hash-matches the record
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA256_INPUTS: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          # The tag feeds the naming guard below: accept only a plain X.Y.Z
+          # version, then dot-escape it so it can only match as literal text.
+          if ! printf '%s\n' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "VERIFY-FAIL: tag '$TAG' is not a plain X.Y.Z version"; exit 1
+          fi
+          tag_re="${TAG//./\\.}"
+          cd "$PKG_DIR"
+          nupkgs=()
+          snupkgs=()
+          for f in CredProx*.nupkg; do nupkgs+=("$f"); done
+          for f in CredProx*.snupkg; do snupkgs+=("$f"); done
+          if [ "${#nupkgs[@]}" -ne 6 ]; then
+            echo "VERIFY-FAIL: expected exactly six CredProx nupkgs, found ${#nupkgs[@]}"; exit 1
+          fi
+          if [ "${#snupkgs[@]}" -ne 6 ]; then
+            echo "VERIFY-FAIL: expected exactly six CredProx snupkgs, found ${#snupkgs[@]}"; exit 1
+          fi
+          for f in "${nupkgs[@]}" "${snupkgs[@]}"; do
+            if ! printf '%s\n' "$f" \
+              | grep -Eq "^CredProx(\.[A-Za-z0-9_-]+)*\.${tag_re}\.(nupkg|snupkg)$"; then
+              echo "VERIFY-FAIL: $f does not match the CredProx*.$TAG asset naming"; exit 1
+            fi
+          done
+          declare -A want
+          while read -r file hash; do
+            [ -n "${file:-}" ] || continue
+            hash="${hash,,}"
+            case "$hash" in
+              ''|*[!0-9a-f]*)
+                echo "VERIFY-FAIL: hash line for $file is not 64 hex chars"; exit 1;;
+            esac
+            if [ "${#hash}" -ne 64 ]; then
+              echo "VERIFY-FAIL: hash for $file is ${#hash} chars, expected 64"; exit 1
+            fi
+            if [ -n "${want[$file]:-}" ]; then
+              echo "VERIFY-FAIL: duplicate hash line for $file"; exit 1
+            fi
+            want["$file"]="$hash"
+          done <<< "$SHA256_INPUTS"
+          if [ "${#want[@]}" -ne 6 ]; then
+            echo "VERIFY-FAIL: the record holds ${#want[@]} hash lines, expected six"; exit 1
+          fi
+          for f in "${!want[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "VERIFY-FAIL: the record names $f but no such file is on disk"; exit 1
+            fi
+          done
+          for f in "${nupkgs[@]}"; do
+            exp="${want[$f]:-}"
+            if [ -z "$exp" ]; then
+              echo "VERIFY-FAIL: $f has no line in the hash record"; exit 1
+            fi
+            got="$(sha256sum "$f" | cut -d' ' -f1)"
+            if [ "$got" != "$exp" ]; then
+              echo "VERIFY-FAIL: $f is $got but the record says $exp"; exit 1
+            fi
+          done
+          echo "VERIFY-OK: six nupkgs and six snupkgs, named CredProx*.$TAG," \
+            "and every nupkg matches its recorded sha256"
+
+      # Third-party action, pinned to a full commit SHA (v1.2.0). Read its action.yml
+      # at that SHA: input `user`, output NUGET_API_KEY (short-lived, one hour).
+      - name: Request the short-lived key (Trusted Publishing OIDC exchange)
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # Immediately after the key request, while it is fresh. The push never
+      # skips duplicates: a duplicate version means the registry already carries
+      # bytes this run did not verify, and that must fail loudly rather than
+      # pass silently. The adjacent .snupkg rides each nupkg push (same
+      # auto-push as the registry route).
+      - name: Push each nupkg to nuget.org over V3
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          cd "$PKG_DIR"
+          for f in CredProx*.nupkg; do
+            echo "PUSH: $f"
+            dotnet nuget push "$f" \
+              --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json
+          done
