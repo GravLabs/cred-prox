@@ -1,30 +1,32 @@
 # Publishing CredProx
 
-The release runbook. **Publishing is deliberately not automated**: no CI job pushes
-packages, and pushing a tag does not publish anything. The maintainer approves each publish
-(plan §9 decision 3: the CredProx NuGet registry only; nuget.org postponed).
+The release runbook. **Publishing is deliberately not automated**: pushing a tag publishes
+nothing, and every publish needs the maintainer's approval. Since `0.16.0` the nuget.org push
+runs from the `publish-nuget.yml` workflow, but only when started by hand and approved in the
+`nuget-release` environment (see "Trusted publishing (nuget.org)").
 
-**Two homes since M25.** `https://github.com/GravLabs/cred-prox` is the canonical source
-home: package metadata, SourceLink, issues and contribution links all point there. The
-**package registry is a machine-local feed** — publishing machines declare it as the
-`credprox` source (URL and push token) in their **user-level** NuGet config, never in the
-repo tree. This runbook deliberately does not print the registry URL: resolve it from the
-`credprox` source on the publishing machine.
+**Homes.** `https://github.com/GravLabs/cred-prox` is the permanent home: source, releases
+(GitHub Releases carry the packages and SBOMs), package metadata, SourceLink, issues and
+security reports. **nuget.org** is the public package feed. The internal Git repository and its
+**package registry** are backups; the registry is a machine-local feed that publishing
+machines declare as the `credprox` source (URL and push token) in their **user-level** NuGet
+config, never in the repo tree. This runbook deliberately does not print the registry URL:
+resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-01): `0.16.0` is **prepared and not yet published** — the
-configuration-completeness hold that stops an incomplete config from gutting a
-registry, its secrets or the YARP route table (ADR-0010), operator-visible
-circuit-breaker transitions and startup admission disclosure, a reported-token
-ceiling on metering, bounded token-cache key tracking, metering and SSE throughput
-fixes, and the security-pass hardenings (response trailers scrubbed like headers,
-length-prefixed exchanged-token cache keys, frozen caller claims and token client
-ids, certificate-bound cluster clients, matrix-parameter path safety, a kill switch
-that follows configuration reloads; CHANGELOG `[0.16.0]`). Public API additions
-only — APICompat against the published `0.15.2` baseline at the prep tip: zero
-`CP000x`. The squashed public GitHub commit, the tag `0.16.0` and the six nupkg
-sha256 are **TBD** — the maintainer fills them in after the ceremony, and writes
-the release history entry from measured output. `main` here is the release commit
-at `0.16.0`.
+Current state (2026-12-01): `0.16.0` is **published on nuget.org, on GitHub and on the
+registry**, the first release on nuget.org. It carries the configuration-completeness hold
+that stops an incomplete config from gutting a registry, its secrets or the YARP route table
+(ADR-0010), operator-visible circuit-breaker transitions and startup admission disclosure, a
+reported-token ceiling on metering, bounded token-cache key tracking, metering and SSE
+throughput fixes, and the security-pass hardenings (response trailers scrubbed like headers,
+length-prefixed exchanged-token cache keys, stripped carried caller claims, frozen token
+client ids, certificate-bound cluster clients, matrix-parameter path safety, a kill switch
+that follows configuration reloads; CHANGELOG `[0.16.0]`). No public API removed:
+APICompat against the published `0.15.2` baseline shows zero `CP000x`. Tag `0.16.0` sits on
+the squashed public commit `6c8107b23784fa13ce1fbc7a7959aa1cdcde36c6` (tree identical to the
+release commit `533543f`); SourceLink resolves from `0.16.0` up. GitHub `main` carries two
+later commits on it, the publish workflow and the landing README with the reopened dev line
+(see the `0.16.0` history entry). `main` here is open at `0.16.1-dev`.
 Previously: `0.15.2` was **published on the registry and on GitHub** —
 usage metering through `CredProx:Metering` (ADR-0008), named per-route usage formats
 through `IUsageReader.Format` (ADR-0009), `JwtAssertionOptions.ScopeInAssertion` for
@@ -387,7 +389,7 @@ dotnet nuget locals http-cache --clear
 > section: prefix reservation, the snupkg delivery witness, the validation and
 > indexing delay, unlist-not-delete, and the consumer check.
 
-The registry route above stays the default until the owner opens the nuget.org account.
+Until `0.16.0` the registry route above was the only route; nuget.org opened with that release.
 Everything below is the whole delta for publishing to nuget.org; the pack commands, the
 CI-path-mapping rule and the symbols sanity loop are shared with the registry route.
 
@@ -582,6 +584,95 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
 
 ## Release history
 
+- `0.16.0` (GitHub `6c8107b23784fa13ce1fbc7a7959aa1cdcde36c6`, release commit `533543f`):
+  **published 2026-12-01**, the first release on nuget.org (CHANGELOG `[0.16.0]`). Numbered
+  `0.16.0` rather than the planned `0.15.3` by owner decision 8 (`docs/release/owner-decisions.md`):
+  the release adds public API and behaviour a working configuration can meet at startup, which
+  the versioning policy reserves for a minor; `docs/upgrading.md` carries the 0.15 → 0.16 notes.
+  No public API removed: one replaced constructor stays as an `[Obsolete]` overload, and
+  APICompat against the published `0.15.2` baseline shows zero `CP000x` with no suppression
+  file. The baseline was rotated to the six published `0.15.2` nupkgs in the prep
+  (sha256-verified 6/6 against the `0.15.2` entry below, members disclosure-scanned, and a
+  planted removal proved the gate bites against those bytes).
+  Before the release, an independent security audit's 16 leads were each settled by an offline
+  witness: 12 confirmed and fixed or bounded, 1 disproved, 3 documented as host limits.
+  Gates at the release tree, run by the builder and re-derived independently by the checker:
+  - the build 0W/0E;
+  - `CredProx.Tests` 2851/2851; Security 36, Conformance 40, Load 7, E2E 3;
+  - the coverage gate passes (core line 98.5 %, branch 94.1 %);
+  - six packs with package validation, zero `CP000x`;
+  - `CredProx.SampleSmokes` 126/126 (built, not `--no-build`); LiveTests `Layer=Offline`
+    257/257 (271 listed = 257 + 14 live cells, listed only);
+  - no vulnerable dependencies; the package metadata audit, the symbol loop, the
+    packaged-XML internal-id scan and the SBOM and licence gates all pass.
+  The live cells for Google and OpenAI passed against the real vendors during the release
+  evaluation (Google about.get, OpenAI models, chat and stream with two billable calls);
+  leak scans clean.
+  Benchmark gate against `baselines/0.15.2`: `bench-compare: 17 methods compared, FAIL=0
+  WARN=4` (all four warn-mode timing ratios). Getting there took two fixes. The gate had
+  silently grown from 13 to 17 compared methods when the metering suite joined the
+  baselines, and that suite's timing could never gate: it now gates allocation and only
+  warns on timing. And a real `MeteredUsage` allocation rise of about +216 B/op, traced to
+  the single-pass usage-reader security rewrite, was fixed rather than accepted (owner
+  ruling; median 20785.5 B against the 20800 B bar, with a measured ±100 B run-to-run spread
+  on that one arm). The baseline is refreshed to `baselines/0.16.0/` after the publish.
+  Before the public commit, a disclosure comparison against the public tree removed internal
+  seat names from four test comments and internal decision ids from three comments, one of
+  them a doc comment that ships in the packaged XML.
+  Ceremony (2026-12-01):
+  - GitHub: ONE squashed commit `6c8107b` on `4cd7490`, noreply author and committer, tree
+    identical to `533543f`. The annotated tag `cb3285a` was built with `git mktag` (noreply
+    tagger, `+0000`, header `tag 0.16.0`). CI on the public commit, Actions run 46712982111:
+    all three jobs green.
+  - Packed **once** from a clean detached worktree at `6c8107b`, with CI path mapping, fresh
+    obj and an isolated package cache: six packages, zero `CP000x`. Every nuspec names the
+    public commit, the dll reads `0.16.0+6c8107b…`, `symbols OK`, metadata audit OK, SBOM and
+    licence gates PASS, zero home-path or private-mail hits.
+  - Registry: nothing at `0.16.0` before the push; six nupkgs, each once; all twelve PUTs
+    `201 Created`. An isolated cache with a cleared http-cache restored all six byte-identical,
+    and a net10.0 consumer of all six built 0W/0E. Two shipped SourceLink URLs at the public
+    SHA answer `200`.
+  - GitHub Release `0.16.0` (the first GitHub Release): six nupkgs, six snupkgs and the six
+    CycloneDX SBOMs (owner decision 2), with the nupkg sha256 list in the notes; the assets
+    download byte-identical.
+  - nuget.org, by Trusted Publishing (no API key exists): the workflow `publish-nuget.yml`
+    (GitHub `d50d857`) downloads the Release assets, refuses unless all six nupkg hashes match
+    the dispatched record, then exchanges a GitHub OIDC token for a one-hour key through
+    `NuGet/login` (pinned by commit) and pushes. Run 46735962787: attempt 1 failed at the asset
+    download with a GitHub API `HTTP 500`, before any login or push; attempt 2, after a second
+    approval, printed `VERIFY-OK` and received twelve `Created` responses (six packages, six
+    symbol packages).
+  Nupkg sha256 as packed (registry and GitHub Release bytes):
+  `CredProx` `03b42a488a6a4c915743a11e3be11748fa128b042fd790e3813ee8b736a0ba98`,
+  `CredProx.Abstractions` `ff30d4e5fb494e0d09a0775063a0f488c1422989bb8737758f5ee14aee60415d`,
+  `CredProx.Azure` `58bd0b779cc34b628b5165bd7174646a3ce7c45adaa7ec0b8eb00917fff7850e`,
+  `CredProx.Identity` `78e5ecad493d9311e8a18cf24b967947424515009517f86f2aa224a69ee8e961`,
+  `CredProx.Operations` `c23907c00541dac208beea4787d9c9b418ccb160e366f13d7f42c82012d3e17f`,
+  `CredProx.Testing` `cad37ec0a3e7b8aa713f4091208cde8e6a5f675335e0dd683eeda7748af2f21f`.
+  nuget.org serves the same contents plus its repository signature: every zip entry is
+  identical, and the only addition is `.signature.p7s` (`NuGet.org Repository by Microsoft`,
+  owner decision 3). So the nuget.org file hashes differ by design:
+  `CredProx` `573ddf7dbe33860a589d35adab534b2f1307ca1218aec44fbeada574556af9f7`,
+  `CredProx.Abstractions` `22623b6f77dd1964fb5a875536ca02df4f2026bf0c6e0aefb053c9c424695cce`,
+  `CredProx.Azure` `57a000c31cf2775049d94b72290ed11d4a9f37b18117e47d7fbfc4463e8dde19`,
+  `CredProx.Identity` `2492faf89c8645ec2c2f5de9c98129c568b0e4def7c0ad2419a18edc9833fd0c`,
+  `CredProx.Operations` `653869f3aea2ed049de6ff327c82c5815e7e1db7fd3f38a36101ccdf737fbd28`,
+  `CredProx.Testing` `553e79882befd897575c15bf55a3f18a0d38bcdcb98070185b3160e6d58bbb6a`.
+  A consumer that pins hashes with a lock file must take them from the feed it restores from.
+  Consumer verification from nuget.org alone: a fresh `HOME` and package folder restored all
+  six with `source=https://api.nuget.org/v3/index.json`, and a net10.0 consumer built 0W/0E.
+  Debugger path, verified by the same resolution a debugger performs: the nuget.org dll names
+  PDB id `0934bf92…`; `symbols.nuget.org` serves that PDB (it requires the `SymbolChecksum`
+  header); the `AddCredProx` sequence point maps to
+  `src/CredProx/CredProxReverseProxyBuilderExtensions.cs:120`; SourceLink resolves it at the
+  public SHA, and the fetched file's SHA-256 equals the PDB's document hash.
+  After the publish: GitHub `main` gained the landing README rewrite and the reopened
+  `0.16.1-dev` line (squashed commit `a5fb184`); private vulnerability reporting was enabled
+  and `SECURITY.md` points at it.
+  **Not verified at publish:** an interactive debugger step-through in an editor (the
+  resolution chain above is verified); the nuget.org deprecation mechanics (an owner check,
+  owner decision 5); and the five signing and provenance boundaries, which ship as
+  unverified by owner decision 4.
 - `0.15.2` (GitHub `78235cdad78439cce1e90dcda8211d80cf408ed8`, release commit `d614ea4`):
   **published 2026-11-25**. Usage metering (M50, ADR-0008), per-route usage formats with the
   OpenAI readers (M54, ADR-0009), `JwtAssertionOptions.ScopeInAssertion` for Google service
