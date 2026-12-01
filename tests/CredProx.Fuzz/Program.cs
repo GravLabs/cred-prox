@@ -6,13 +6,21 @@ using Microsoft.Extensions.Configuration;
 
 using SharpFuzz;
 
-// M31 Phase B harness (plan 5.4): seven targets, one per process, selected by argv:
+// M31 Phase B harness (plan 5.4), extended by the M56 security pass: eleven targets, one
+// per process, selected by argv:
 //   pathpatterns (default) | headerattach | scrub | sse | configkeys | parsers | media
+//   | usageopenai | usageanthropic | sseusageopenai | sseusageanthropic
 // Each target is an invariant probe over a pure-or-cheap entry point; a crash means
 // either an unexpected exception type or a broken post-condition (InvariantViolation).
 // Documented validation rejections (ArgumentException/FormatException from the BCL
 // header/query validators and the library's own guards) are swallowed on purpose —
 // refusing malformed input is the contract, not a finding.
+// `canary` flag = seeded-violation mode: pathpatterns throws on the exact admitted input
+// "/allowed/x"; the four usage targets throw when the body contains CANARY-FIRE. Its only
+// job is an execution witness — a run that dies on the marker and survives an empty stdin
+// proves the BODY arrived in this process. The 2026-11-26 vacuous-witness incident (seeds
+// passed as argv while SharpFuzz reads stdin) proved nothing precisely because no such
+// witness existed. Inert without the flag, so fuzz runs never see it.
 var canary = args.Contains("canary", StringComparer.Ordinal);
 var target = args.FirstOrDefault(a => !a.Equals("canary", StringComparison.Ordinal)) ?? "pathpatterns";
 
@@ -38,6 +46,18 @@ switch (target)
         break;
     case "media":
         Fuzzer.OutOfProcess.Run(Media);
+        break;
+    case "usageopenai":
+        Fuzzer.OutOfProcess.Run(input => UsageOpenAIJson(input, canary));
+        break;
+    case "usageanthropic":
+        Fuzzer.OutOfProcess.Run(input => UsageAnthropicJson(input, canary));
+        break;
+    case "sseusageopenai":
+        Fuzzer.OutOfProcess.Run(input => UsageOpenAISse(input, canary));
+        break;
+    case "sseusageanthropic":
+        Fuzzer.OutOfProcess.Run(input => UsageAnthropicSse(input, canary));
         break;
     default:
         throw new ArgumentException($"unknown fuzz target: {target}");
@@ -68,10 +88,15 @@ static void PathGate(string path, bool canary)
     // Exact dot segments only (P-3 triage): the contract refuses the segments '.' and
     // '..', not every string containing two dots — RFC 3986 resolves only whole dot
     // segments, and '/allowed/a..' is a legal literal filename. The first oracle used
-    // Contains("..") and crashed on that legal shape.
+    // Contains("..") and crashed on that legal shape. The oracle strips a ';' matrix
+    // parameter exactly as the gate now does, so the two keep the same view: an
+    // admitted '..;x' is a dot segment the upstream normalizer will resolve, and a
+    // legal 'a..;x' stays legal.
     foreach (var segment in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
     {
-        if (segment is "." or "..")
+        var parameter = segment.IndexOf(';');
+        var bare = parameter >= 0 ? segment[..parameter] : segment;
+        if (bare is "." or "..")
         {
             throw new InvariantViolation("admitted path contains a dot segment: " + path);
         }
@@ -465,6 +490,62 @@ static bool IsOneOf(string value, params string[] candidates)
 
     return false;
 }
+
+// Usage metering (M56 security pass): the four readers parse UNTRUSTED vendor bodies and
+// streams on the hot path, and until now nothing fuzzed them (the sse target fuzzes the
+// scrubber, not the readers). Per input the reader contract is: no exception escapes the
+// reader (malformed JSON is refused INSIDE it — the JsonException catches on the parse
+// and framing paths are part of the contract, so an escaping exception is a finding);
+// a metered count is never non-positive (the shipped gate accepts only positive
+// TryGetInt64 values, and the test battery documents zero and negative as unmetered);
+// and no reading comes from bytes that do not contain the exact-name "usage" node —
+// every reader gates on byte-ordinal "usage", so the substring is a necessary condition
+// for any metering at all. The 600_000 gate mirrors Sse: the fuzz target stays away
+// from buffer-cap stress (the 64 KiB per-event cap has its own cells); this probe feeds
+// one chunk with endOfStream — per-chunk framing behavior is the framing cells' job.
+static void UsageMeter(string input, IUsageReader reader, bool canary)
+{
+    // Execution witness (see the `canary` note at the top): in canary mode a body
+    // carrying the marker dies here, before the reader is called, so the death cannot be
+    // mistaken for a reader finding and the marker never perturbs fuzzing (the flag is
+    // off in every fuzz invocation). Deliberately does NOT return early: the real
+    // oracle below still runs on every input, so canary mode is a strict superset of a
+    // normal run and cannot hide a real finding. The marker is a library-irrelevant
+    // string (vendor JSON field name and value), so corpus and mutated inputs stay
+    // behaviourally identical when the flag is off.
+    if (canary && input.Contains("CANARY-FIRE", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException("canary: seeded invariant violation");
+    }
+
+    if (input.Length > 600_000)
+    {
+        return;
+    }
+
+    var bytes = Encoding.UTF8.GetBytes(input);
+    reader.Observe(bytes, endOfStream: true);
+
+    if (reader.InputTokens is <= 0 || reader.OutputTokens is <= 0)
+    {
+        throw new InvariantViolation(
+            $"non-positive metered count: input={reader.InputTokens} output={reader.OutputTokens}");
+    }
+
+    if ((reader.InputTokens.HasValue || reader.OutputTokens.HasValue)
+        && !input.Contains("usage", StringComparison.Ordinal))
+    {
+        throw new InvariantViolation("metered reading from a body without an exact-name usage node");
+    }
+}
+
+static void UsageOpenAIJson(string input, bool canary) => UsageMeter(input, new OpenAiJsonUsageReader(), canary);
+
+static void UsageAnthropicJson(string input, bool canary) => UsageMeter(input, new AnthropicJsonUsageReader(), canary);
+
+static void UsageOpenAISse(string input, bool canary) => UsageMeter(input, new OpenAiSseUsageReader(), canary);
+
+static void UsageAnthropicSse(string input, bool canary) => UsageMeter(input, new AnthropicSseUsageReader(), canary);
 
 internal static class Probe
 {

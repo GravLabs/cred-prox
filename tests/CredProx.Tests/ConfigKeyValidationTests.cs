@@ -376,6 +376,13 @@ public sealed class ConfigKeyValidationTests
             () => services.AddReverseProxy().AddCredProx(config));
 
         Assert.Contains("MaxNormalisedBodyBytes must be greater than 0", ex.Message);
+        // F-5 (4c): the exception's NAME is operator-visible ("Options validation failed
+        // for CredProx ..."); the fold's String mutant emptied it while the Contains above
+        // stayed green. Pin the name and the exact failure text.
+        Assert.Equal("CredProx", ex.OptionsName);
+        Assert.Equal(
+            "CredProx:Errors:MaxNormalisedBodyBytes must be greater than 0.",
+            Assert.Single(ex.Failures));
     }
 
     [Fact]
@@ -399,6 +406,14 @@ public sealed class ConfigKeyValidationTests
         Assert.Contains("CredProx:Scrubbing:FailClosed", ex.Message, StringComparison.Ordinal);
         Assert.Contains("CredProx:Scrubbing:Enabled", ex.Message, StringComparison.Ordinal);
         Assert.Contains("Enabled=true", ex.Message, StringComparison.Ordinal);
+        // F-5 (4c): full pin - the exception name and the exact fix text. The fold's
+        // String mutant on the "CredProx" argument survived every Contains above.
+        Assert.Equal("CredProx", ex.OptionsName);
+        Assert.Equal(
+            "CredProx:Scrubbing:FailClosed=true requires CredProx:Scrubbing:Enabled=true — "
+            + "with scrubbing disabled nothing is inspected, so fail-closed can refuse nothing. "
+            + "Set CredProx:Scrubbing:Enabled=true, or remove the FailClosed setting.",
+            Assert.Single(ex.Failures));
     }
 
     [Theory]

@@ -27,8 +27,11 @@ namespace CredProx.Benchmarks;
 /// OverheadBenchmarks measures without the add-on at all); Metered → the request counter
 /// and byte histograms; MeteredUsage → plus the usage peek/parse on the opted-in route.
 ///
-/// Report, not gate: no committed baseline contains these arms, so bench-compare passes
-/// them over. The absolute and ratio numbers are what the M50 handoff reports. Scrubbing
+/// Gated, in two modes: the committed baselines carry these arms (they joined at the
+/// 0.15.2 baselines), so bench-compare reads them — timing as warn-only (TIMING_BY_SUITE:
+/// these are live loopback-HTTP arms, same drift class as OverheadBenchmarks) and
+/// allocation gated on the flat per-op epsilon, because an added allocation is not drift
+/// and must not warn its way through. Scrubbing
 /// is off on every CredProx arm so the deltas stay metering-only; the scrubbing arms are
 /// already gated in OverheadBenchmarks. The upstream answers with an Anthropic-shaped
 /// usage report so the opted-in arm runs the real non-streaming reader path.

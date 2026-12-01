@@ -32,6 +32,8 @@ cat "$HERE/build/stamp-guard.last.out"
 
 RUN="/tmp/m33-soak-$(date -u +%Y%m%d-%H%M%S)"
 mkdir -p "$RUN/journal"; touch "$RUN/stats.csv" "$RUN/k6-line.csv"
+# the gate's cadence expectations (term 2e) derive from the run budget, not from a guess
+echo "$MINUTES" > "$RUN/run-minutes.txt"
 cp "$HERE/build/stamp-guard.last.out" "$RUN/stamp-guard.log"
 # the k6 container's user must be able to create the summary and append the CSV line
 chmod 777 "$RUN"; chmod 666 "$RUN/k6-line.csv" "$RUN/stats.csv"
@@ -39,12 +41,24 @@ chmod 777 "$RUN"; chmod 666 "$RUN/k6-line.csv" "$RUN/stats.csv"
 export SOAK_RUN_DIR="$RUN" SOAK_VUS="$VUS" SOAK_MINUTES="$MINUTES"
 cd "$HERE/compose" || exit 2
 
+# An honest witness fetch. The 2026-11-27 09:38Z 2 h run graded its gate RED off a 0-byte
+# journal because the old line was `curl -fsS ... > file 2>/dev/null`: -f writes no body on
+# an HTTP error and stderr was discarded, so the witness silently could not report its own
+# failure — and a witness that cannot report its own failure is not a witness. rc, the HTTP
+# code and the byte count now ALWAYS land in the run log beside the file.
+fetch_journal() {
+  local rc=0 code
+  code="$(curl -sS -o "$RUN/journal/wiremock.json" -w '%{http_code}' \
+    http://127.0.0.1:18081/__admin/requests)" || rc=$?
+  echo "JOURNAL-FETCH rc=$rc http=${code:-none} bytes=$(wc -c < "$RUN/journal/wiremock.json" 2>/dev/null || echo NA)"
+}
+
 WATCH=""
 cleanup() {
   # stop the watchdog FIRST: the loop alone was harmless, its sleep held stdout
   [ -n "$WATCH" ] && kill "$WATCH" 2>/dev/null
   docker compose logs --no-color soakhost > "$RUN/logs/soakhost.log" 2>/dev/null
-  curl -fsS http://127.0.0.1:18081/__admin/requests > "$RUN/journal/wiremock.json" 2>/dev/null
+  fetch_journal
   bash "$HERE/scripts/teardown.sh"
 }
 trap cleanup EXIT
@@ -104,11 +118,22 @@ if [ -f "$RUN/backoff.fired" ]; then
   exit 1
 fi
 [ "$K6_RC" -eq 0 ] || { echo "K6-FAIL"; exit 1; }
+# Stop the host BEFORE collecting evidence. The final CSV row, the FINAL-GC line and the
+# METRIC flush all run at graceful app shutdown, and until 2026-11-27 the only stop was
+# teardown's `compose down` - which runs AFTER every `compose logs` copy, so the shutdown
+# flush printed into the container as it was removed and never reached any collected
+# artifact (smoke #3 at c44bdfd: LOAD-GATE-RED metric_fetch_lines_missing, everything
+# else green). `compose stop` is graceful and waits (bounded by --timeout): the collector
+# loop writes its final row, the forced full GC and the METRIC lines print, the process
+# exits; `compose logs` then reads the complete stdout of the stopped container, and the
+# scan and gate see the whole witness. If the app ever hangs on shutdown, the timeout
+# kills it and the gate still reports the missing witnesses as named REDs - fail-closed.
+if docker compose stop --timeout 30 soakhost >/dev/null 2>&1; then echo "SOAKHOST-STOPPED"; else echo "RUN FAILED: soakhost stop errored"; exit 1; fi
 
 # Evidence BEFORE the scan (the scan reads these): the trap recollects on failure paths.
 mkdir -p "$RUN/logs"
 docker compose logs --no-color soakhost > "$RUN/logs/soakhost.log" 2>/dev/null
-curl -fsS http://127.0.0.1:18081/__admin/requests > "$RUN/journal/wiremock.json" 2>/dev/null
+fetch_journal
 bash "$HERE/scripts/secret-scan.sh" "$RUN" || { echo "RUN FAILED: secret hygiene"; exit 1; }
 # Load gate: a green marker must mean the workload actually ran the PROXIED path
 # (smoke #5 lesson: upstream refused every request yet the run reported DONE;

@@ -40,16 +40,56 @@ jobs:
       - name: Vulnerable dependency scan
         run: dotnet list CredProx.slnx package --vulnerable --include-transitive
 
-      # Guards the Directory.Build.props SourceLink rewrite (CredProxCanonicalScmUrl):
-      # a positive-only check on the canonical raw-content URL — if the rewrite ever
-      # no-ops, the PDB carries a machine-local remote instead and this fails.
-      # Same assertion as PUBLISHING.md.
+      # Guards the Directory.Build.props SourceLink rewrite (CredProxCanonicalScmUrl)
+      # and the 0.7.1 path-mapping regression, with the same four checks as the
+      # PUBLISHING.md sanity loop: the canonical raw-content URL is present, CI path
+      # mapping ran (/_/ document paths), and the builder home is absent in both
+      # shapes it appears in — the contiguous slashed path in the SourceLink
+      # documents key and the length-prefixed home segment in the PDB path tables.
+      # The HOME precondition gates both home checks; the basename is computed at
+      # run time and never appears in this file. The step also scans the packaged
+      # XML docs for internal queue row ids, the leak that shipped in 0.14.0 and
+      # 0.15.0 and that no repo-tree test can see inside a package. Clean exits 0,
+      # a violation exits 1, an unusable HOME exits 2 as an instrument error.
       - name: Assert SourceLink in packed symbols
         run: |
+          if [ -z "${HOME:-}" ] || [ -z "$(basename "$HOME")" ] || [ "$(basename "$HOME")" = / ]; then
+            echo "instrument error: HOME unset or unusable; builder-home checks cannot run (HOME=${HOME:-unset})"
+            exit 2
+          fi
+          status=0
           for pkg in artifacts/packages/*.snupkg; do
-            unzip -p "$pkg" 'lib/net10.0/*.pdb' | grep -aq 'https://raw.githubusercontent.com/GravLabs/cred-prox/' \
-              || { echo "SourceLink canonical URL missing in $pkg"; exit 1; }
+            paths=$(unzip -p "$pkg" 'lib/net10.0/*.pdb' | strings)
+            grep -q 'https://raw.githubusercontent.com/GravLabs/cred-prox/' <<<"$paths" \
+              || { echo "SourceLink missing: $pkg"; status=1; }
+            grep -q '/_/' <<<"$paths" \
+              || { echo "PDB not CI-path-mapped (no /_/): $pkg"; status=1; }
+            grep -q "$HOME/" <<<"$paths" \
+              && { echo "builder home embedded in PDB: $pkg - rebuild with ContinuousIntegrationBuild=true from clean obj"; status=1; }
+            unzip -p "$pkg" 'lib/net10.0/*.pdb' | python3 -c \
+              'import os,sys; b=os.path.basename(os.environ.get("HOME","")).encode(); sys.exit(2) if (not b or b==b"/") else sys.exit(1 if bytes([len(b)])+b in sys.stdin.buffer.read() else 0)'
+            rc=$?
+            if [ "$rc" -eq 1 ]; then
+              echo "builder home segment embedded in PDB: $pkg - rebuild with ContinuousIntegrationBuild=true from clean obj"
+              status=1
+            elif [ "$rc" -ne 0 ]; then
+              echo "instrument error: home-segment scan failed on $pkg (rc=$rc)"
+              status=2
+            fi
           done
+          for pkg in artifacts/packages/*.nupkg; do
+            unzip -p "$pkg" 'lib/*/*.xml' | grep -qE 'qitem-[0-9a-z]' \
+              && { echo "internal row id in packaged XML docs: $pkg"; status=1; }
+          done
+          if [ "$status" -eq 0 ]; then echo "symbols OK"; exit 0
+          elif [ "$status" -eq 2 ]; then echo "symbols FAILED (instrument error)"; exit 2
+          else echo "symbols FAILED"; exit 1; fi
+
+      # The metadata audit catches the builder-home leak inside the shipped dll,
+      # which the snupkg-only symbol loop above cannot see. Same exit convention
+      # as the symbols step: 0 clean, 1 violation, 2 instrument error.
+      - name: Audit package metadata
+        run: python3 build/package-metadata-audit.py artifacts/packages
 
       - name: Restore
         run: dotnet restore CredProx.slnx
@@ -175,7 +215,7 @@ jobs:
 
       - name: Build all examples (Release, against the packages)
         run: |
-          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI; do
+          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI; do
             dotnet build "samples/$p" --configuration Release
           done
 
@@ -281,6 +321,14 @@ jobs:
       # in-process stubs (three cells in the shared smoke project).
       - name: Smoke MicrosoftGraph (in-process stubs)
         run: samples/MicrosoftGraph/smoke.sh
+      # Service-account JWT assertion minted and verified by an in-process Google
+      # stand-in; caller key in front, minted access token carried on the call.
+      - name: Smoke Google (in-process Google stand-in)
+        run: samples/Google/smoke.sh
+      # Caller keys in front, static provider key injected and scrubbed, usage block
+      # through — against an in-process OpenAI stand-in that refuses wrong keys.
+      - name: Smoke OpenAI (in-process OpenAI stand-in)
+        run: samples/OpenAI/smoke.sh
 
       # Order-dependence pass: the whole smoke project, unfiltered, in one process.
       # A single-process run starts every fixture side by side, so a stack or host

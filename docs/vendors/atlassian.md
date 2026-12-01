@@ -71,9 +71,12 @@ printf '%s' "you@example.com:API_TOKEN" | base64 -w0
   scopes** name the app (Jira or Confluence) and the scopes at creation ("Select the
   scopes to determine what the API token can do in Jira or Confluence", cited: [manage
   API tokens](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/),
-  fetched 2026-11-24). Scoped tokens address the gateway
-  `https://api.atlassian.com/ex/<product>/{cloudId}` instead of the site host — that is
-  a second destination, same credential mechanics.
+  fetched 2026-11-24). Scoped tokens are reported to address the gateway
+  `https://api.atlassian.com/ex/<product>/<cloudId>` instead of the site host — that
+  is a second destination, same credential mechanics. **UNVERIFIED:** the endpoint
+  shape is not on the page cited above, and Atlassian's gateway docs could not be
+  opened from this build environment (2026-11-26) — confirm it against the scoped-token
+  docs before pointing a route at it.
 
 ## Gotchas
 

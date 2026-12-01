@@ -11,17 +11,30 @@ home: package metadata, SourceLink, issues and contribution links all point ther
 repo tree. This runbook deliberately does not print the registry URL: resolve it from the
 `credprox` source on the publishing machine.
 
-Current state (2026-11-25): `0.15.2` is **prepped on `rel0152`, not yet published** —
+Current state (2026-12-01): `0.16.0` is **prepared and not yet published** — the
+configuration-completeness hold that stops an incomplete config from gutting a
+registry, its secrets or the YARP route table (ADR-0010), operator-visible
+circuit-breaker transitions and startup admission disclosure, a reported-token
+ceiling on metering, bounded token-cache key tracking, metering and SSE throughput
+fixes, and the security-pass hardenings (response trailers scrubbed like headers,
+length-prefixed exchanged-token cache keys, frozen caller claims and token client
+ids, certificate-bound cluster clients, matrix-parameter path safety, a kill switch
+that follows configuration reloads; CHANGELOG `[0.16.0]`). Public API additions
+only — APICompat against the published `0.15.2` baseline at the prep tip: zero
+`CP000x`. The squashed public GitHub commit, the tag `0.16.0` and the six nupkg
+sha256 are **TBD** — the maintainer fills them in after the ceremony, and writes
+the release history entry from measured output. `main` here is the release commit
+at `0.16.0`.
+Previously: `0.15.2` was **published on the registry and on GitHub** —
 usage metering through `CredProx:Metering` (ADR-0008), named per-route usage formats
 through `IUsageReader.Format` (ADR-0009), `JwtAssertionOptions.ScopeInAssertion` for
 Google service accounts, three FoundryLocal samples, the Azure OpenAI sample,
 AgentTokens as a real tool-calling agent, and five new vendor guides; public API
 additions only — no removals against the published `0.15.1` (CHANGELOG `[0.15.2]`).
-The lead fills the nupkg sha256 here after the publish pack:
-`CredProx` TBD · `CredProx.Abstractions` TBD · `CredProx.Azure` TBD · `CredProx.Identity` TBD ·
-`CredProx.Operations` TBD · `CredProx.Testing` TBD. Owner approval d-9ce00ea4 covers the push
-to the registry AND GitHub; `main` and tag `0.15.2` then move from `0.15.1`, and SourceLink
-resolves from `0.15.2` up.
+Tag `0.15.2` sits on the squashed public commit `78235cdad78439cce1e90dcda8211d80cf408ed8`
+(tree identical to the release commit `d614ea4`); SourceLink resolves from `0.15.2` up.
+GitHub `main` carries one follow-up commit on it, a test-project fix only (see the `0.15.2`
+history entry).
 Previously: `0.15.1` was **published on the registry and on GitHub** —
 the User-Agent fix for the GitHub App and other token exchanges (GitHub refused the
 installation-token exchange with 403; CHANGELOG `[0.15.1]`), with no public API added,
@@ -102,37 +115,37 @@ plus the feature package), additive for everyone else — the CHANGELOG `[0.12.0
 entries are that contract; the CHANGELOG entries remain the consumer
 contract. The `0.7.1` known issues stay resolved (F1: CI-path-mapped PDBs; F2: packed from a
 publicly resident commit); the `0.7.0`/`0.7.1` published packages keep their historical
-metadata (immutable). The latest baseline rotation **ran in the `0.15.2` prep
-(2026-11-25)**: `build/baselines/` holds the published `0.15.1` bytes for all six
+metadata (immutable). The latest baseline rotation **ran in the `0.16.0` prep
+(2026-12-01)**: `build/baselines/` holds the published `0.15.2` bytes for all six
 shipped ids — `CredProx`, `CredProx.Abstractions`, `CredProx.Azure`,
 `CredProx.Identity`, `CredProx.Operations`, `CredProx.Testing` — sha256-verified 6/6
-against the `0.15.1` history entry below (ADR-0001); every shipped id has published
+against the `0.15.2` history entry below (ADR-0001); every shipped id has published
 bytes, so nothing ships without a baseline.
 Every pack validates against those bytes; the next rotation runs at
 the next release prep per the rule below.
 
 The ADR-0001 record for this rotation — the committed baseline bytes and their
-sha256. Each equals the matching `0.15.1` nupkg hash in the release history below:
-the registry served the pushed bytes unchanged, verified at the `0.15.1` consumer
+sha256. Each equals the matching `0.15.2` nupkg hash in the release history below:
+the registry served the pushed bytes unchanged, verified at the `0.15.2` consumer
 verification and again, byte for byte, when these six were downloaded through a
 scratch restore with an isolated cache and a cleared http-cache for this rotation.
 
 ```
-build/baselines/CredProx.0.15.1.nupkg               dc062a5c892fddc37f1579d263cc8edd1a290f37e48121e8badf0b99038f29ab
-build/baselines/CredProx.Abstractions.0.15.1.nupkg  2a412e57402a292566eeed505720567d13294656a4dc72003f29411e706a81f8
-build/baselines/CredProx.Azure.0.15.1.nupkg         ad05b1412a6b62e8497edf46449f9852bf037552cfa9150749e3ff6964b5b8d7
-build/baselines/CredProx.Identity.0.15.1.nupkg      587942e54d382a03754ecd81b481293dc2656cc54c72b4426937d37e73131aac
-build/baselines/CredProx.Operations.0.15.1.nupkg    d16598f409bddf6d91ba409ce52668811bb15381ca9e165220ba7d21a0e8bc22
-build/baselines/CredProx.Testing.0.15.1.nupkg       d179f261263b473cedd33dc3977c3239b5e374c2170016543b23621b80f47dfd
+build/baselines/CredProx.0.15.2.nupkg               aa333c098f5173f8c89c23db607d3d55a72718b6e5ed3eb0dd8d3b7d61089ac3
+build/baselines/CredProx.Abstractions.0.15.2.nupkg  5720d840070e71e87288611073eb264cfef8861edc7b5fef3b11ff769165b0dd
+build/baselines/CredProx.Azure.0.15.2.nupkg         caa5bb9daf92e3c69992b064693873fcf8ab3ddc7549d5221115520017d3fd3d
+build/baselines/CredProx.Identity.0.15.2.nupkg      07dbc08f5ed52693f6681a2a8363a615b7ca69d8ea5929eb6cbc72b47b00029a
+build/baselines/CredProx.Operations.0.15.2.nupkg    5a91c95200db4e2c9e4058f73b4a15b741d601fc6a976e748cc916605eb206a3
+build/baselines/CredProx.Testing.0.15.2.nupkg       35baa6f1d4810857ec596599c365448d03965c3856f37a13ff0e3c4d2d56a0c6
 ```
 
-Rotation note: executed 2026-11-25 in the `0.15.2` prep; the six files above replaced
-the six `0.15.0` baseline files and the validation version in `Directory.Build.props`
-moved `0.15.0` → `0.15.1`. The 13 historical suppression entries live inside the
-`0.15.1` baseline, so a fresh-obj pack must show zero CP diagnostics and zero
-unnecessary suppressions; the `0.15.2` additions (the M50 metering surface,
-`IUsageReader.Format`, `JwtAssertionOptions.ScopeInAssertion`) are additions and are
-invisible to APICompat. `docs/adr/0001` carries the same six-line list.
+Rotation note: executed 2026-12-01 in the `0.16.0` prep; the six files above replaced
+the six `0.15.1` baseline files and the validation version in `Directory.Build.props`
+moved `0.15.1` → `0.15.2`. Each downloaded member was scanned before commit: no home
+path, no internal reference id, no private mail. A fresh-obj pack must show zero CP
+diagnostics and zero unnecessary suppressions against these bytes; the `0.16.0`
+additions are additions and are invisible to APICompat. (Previous rotation: 2026-11-25
+in the `0.15.2` prep, `0.15.0` → `0.15.1`; its list is in git history at that commit.) `docs/adr/0001` carries the same six-line list.
 
 ## What gets published
 
@@ -198,27 +211,91 @@ its baseline (`CredProx.Identity` and `CredProx.Azure` carried an empty
 `PackageValidationBaselinePath` override at `0.15.0` as new ids; their `0.15.0` bytes
 are the baseline since the `0.15.1` prep rotation).
 
-Sanity-check the symbols before pushing (the CI step asserts the same on every build).
-The path-form assertions are not decoration: `0.7.1` shipped with local build paths in
-its PDBs because the ceremony packed reused obj without the CI property (see Release
-history) — a silent degradation the byte-identical checks cannot see:
+Regenerate the six SBOMs at the released version, then re-run the component gate — the
+committed BOMs were stamped by the prep branch and carry the dev version; `-sv` is what
+stamps the release version, and the gate only catches a missed stamp afterwards, it does
+not perform it (`dotnet tool restore` first if this machine has not run the tool):
 
 ```bash
+for prj in CredProx CredProx.Abstractions CredProx.Identity CredProx.Operations CredProx.Azure CredProx.Testing; do
+  dotnet tool run dotnet-CycloneDX src/$prj/$prj.csproj -o docs/release/sbom -fn $prj.cdx.json -F Json -sn $prj -sv <released-version> -st Library -dpr
+done
+python3 build/third-party-licences.py --sbom-compare docs/release/sbom --packs artifacts/publish
+```
+
+The regenerated BOMs land in the same release commit as the packages; the gate exits 1
+naming any BOM whose root component version differs from `build/Version.props`, and the
+component set must stay identical to what it compared before the regen.
+
+Audit the package metadata too, before pushing. The symbol loop below reads only
+the PDBs inside the snupkgs; it cannot see what is embedded in the shipped dll
+itself, where the builder home path also leaks on a pack that skipped CI path
+mapping. The audit takes the packed directory and exits 0 clean, 1 on a
+violation, 2 on instrument error — the same convention the symbol loop uses, so
+the pre-push gate speaks one exit language:
+
+```bash
+python3 build/package-metadata-audit.py artifacts/publish
+```
+
+Sanity-check the symbols before pushing (the CI step runs the same checks on every
+build). The path-form assertions are not decoration: `0.7.1` shipped with local
+build paths in its PDBs because the ceremony packed reused obj without the CI property
+(see Release history) — a silent degradation the byte-identical checks cannot see.
+An unmapped PDB leaks the builder home in two independent shapes, so both are
+scanned: the SourceLink documents key holds the local document root as **one
+contiguous slash path** (a `$HOME/` grep fires on that), and the PDB path tables
+store components as **length-prefixed segments** with raw length bytes where the
+separators were (the home appears as `<length-byte><basename-of-$HOME>` with no
+slashes at all, which a slash grep cannot see). `/_/` is the mapping detector:
+CI mapping rewrites every document path to `/_/...`, so its absence marks a pack
+that never mapped. The home assertion is a segment scan, and the username is
+computed at run time so it never appears in this file. A usable `HOME` is a
+precondition of the whole step: with `HOME` unset the slash pattern degenerates
+to a bare `/` and matches everything, so the step exits `2` as an instrument
+error before any assertion runs:
+
+```bash
+if [ -z "${HOME:-}" ] || [ -z "$(basename "$HOME")" ] || [ "$(basename "$HOME")" = / ]; then
+  echo "instrument error: HOME unset or unusable; builder-home checks cannot run (HOME=${HOME:-unset})"
+  exit 2
+fi
+status=0
 for pkg in artifacts/publish/*.snupkg; do
   paths=$(unzip -p "$pkg" 'lib/net10.0/*.pdb' | strings)
   grep -q 'https://raw.githubusercontent.com/GravLabs/cred-prox/' <<<"$paths" \
-    || { echo "SourceLink missing: $pkg"; exit 1; }
+    || { echo "SourceLink missing: $pkg"; status=1; }
+  # CI path mapping rewrites every document path to /_/...; /_/ is absent exactly
+  # when the pack skipped the mapping (the 0.7.1 shape).
   grep -q '/_/' <<<"$paths" \
-    || { echo "PDB not CI-path-mapped (no /_/): $pkg"; exit 1; }
+    || { echo "PDB not CI-path-mapped (no /_/): $pkg"; status=1; }
+  # An unmapped pack keeps the local document root in the SourceLink documents
+  # key as one contiguous slash path.
   grep -q "$HOME/" <<<"$paths" \
-    && { echo "builder home embedded in PDB: $pkg - rebuild with ContinuousIntegrationBuild=true from clean obj"; exit 1; }
+    && { echo "builder home embedded in PDB: $pkg - rebuild with ContinuousIntegrationBuild=true from clean obj"; status=1; }
+  # The path tables store components as length-prefixed segments, so a home that
+  # never entered the SourceLink JSON still appears as <length-byte><basename>;
+  # scan the raw packed bytes. Python: 0 clean, 1 violation, 2 instrument error.
+  unzip -p "$pkg" 'lib/net10.0/*.pdb' | python3 -c \
+    'import os,sys; b=os.path.basename(os.environ.get("HOME","")).encode(); sys.exit(2) if (not b or b==b"/") else sys.exit(1 if bytes([len(b)])+b in sys.stdin.buffer.read() else 0)'
+  rc=$?
+  if [ "$rc" -eq 1 ]; then
+    echo "builder home segment embedded in PDB: $pkg - rebuild with ContinuousIntegrationBuild=true from clean obj"
+    status=1
+  elif [ "$rc" -ne 0 ]; then
+    echo "instrument error: home-segment scan failed on $pkg (rc=$rc)"
+    status=2
+  fi
 done
 # The XML docs ship comments from internal types too, so scan them for internal queue
 # row ids (the repo-tree test cannot see inside a package; 0.14.0 and 0.15.0 shipped one).
 for pkg in artifacts/publish/*.nupkg; do
   unzip -p "$pkg" 'lib/*/*.xml' | grep -qE 'qitem-[0-9a-z]' \
-    && { echo "internal row id in packaged XML docs: $pkg"; exit 1; }
+    && { echo "internal row id in packaged XML docs: $pkg"; status=1; }
 done
+if [ "$status" -eq 0 ]; then echo "symbols OK"; exit 0
+elif [ "$status" -eq 2 ]; then echo "symbols FAILED (instrument error)"; exit 2
+else echo "symbols FAILED"; exit 1; fi
 ```
 
 Carrying the SHA is not the same as resolving it. SourceLink names the commit that was packed,
@@ -260,7 +337,13 @@ Right after the last push, two actions on `main`:
    left the machine cache holding unreleased bytes under the released version id —
    so anything that resolves by version alone (a consumer-compat scratch, a
    byte-identity check against the published bytes) can silently take dev bytes
-   for the release.
+   for the release. Re-stamp the six SBOMs with it: rerun the documented
+   regeneration command from the publishing steps with `-sv <next>-dev`. Do not run
+   `--sbom-compare` here: no pack exists yet at the reopened version, and
+   `artifacts/publish` still holds the bytes just published. The next prep leg runs it
+   against that leg's own packs. The gate's root-component assertion compares the
+   committed BOMs against `build/Version.props`, so BOMs left at the released number
+   would turn that check red.
 2. **Evict the machine cache for that id**, so the stale dir cannot serve again:
 
 ```bash
@@ -442,6 +525,68 @@ all ten packages against nuget.org alone, per-package provenance asserted from e
 
 ## Release history
 
+- `0.15.2` (GitHub `78235cdad78439cce1e90dcda8211d80cf408ed8`, release commit `d614ea4`):
+  **published 2026-11-25**. Usage metering (M50, ADR-0008), per-route usage formats with the
+  OpenAI readers (M54, ADR-0009), `JwtAssertionOptions.ScopeInAssertion` for Google service
+  accounts (M55), four new samples, AgentTokens as a real agent and five vendor guides
+  (CHANGELOG `[0.15.2]`). Public API additions only. Prep `d614ea4` on `main` `754e33c`: it
+  rotated the baseline to the six published `0.15.1` nupkgs (sha256-verified 6/6), moved the
+  version and pins and opened the CHANGELOG entry; no `src/` change in the prep commits.
+  Gates at `d614ea4`, run by the builder and re-derived independently by the checker:
+  - the build 0W/0E;
+  - `CredProx.Tests` 2449/2449; Security 36, Conformance 40, Load 7, E2E 3;
+  - the coverage gate passes (core line 98.4 %, branch 93.4 %);
+  - six packs with package validation, APICompat ran and succeeded on all six (the per-project
+    validation marker exists), zero `CP000x`;
+  - `CredProx.SampleSmokes` 119/119; LiveTests `Layer=Offline` 237/237 (248 listed = 237 + 11
+    live cells, listed only); QuickStart smoke 3/3;
+  - no vulnerable dependencies; disclosure scans and the packaged-XML row-id scan, zero hits.
+  The public-surface two-dumper witness was **not run**: the owner ruled it unneeded while the
+  packages have no consumers. APICompat inside pack is the surface check for this release.
+  Benchmark gate against `baselines/0.15.0` (no `0.15.1` folder exists):
+  `bench-compare: 13 methods compared, FAIL=0 WARN=3` — `SseCredProx` alloc 11,977 → 17,888 B
+  (warn-only arm), `OAuthCacheHitScrub` mean ×1.85 and `PlainYarp` mean ×1.39 (timing), accepted
+  as machine drift; the baseline is refreshed to `baselines/0.15.2/` after the publish.
+  Ceremony (2026-11-25):
+  - GitHub: ONE squashed commit `78235cd` on `4829279`, noreply author and committer, tree
+    identical to `d614ea4`. The annotated tag `00ea76c` was built with `git mktag` (noreply
+    tagger, `+0000`, header `tag 0.15.2`).
+  - CI on the public commit, Actions run 45676709274: build/test/coverage and container
+    end-to-end green; **the examples job failed** at the AgentTokens smoke. Cause: the AgentTokens
+    rework added the `samples/AgentTokens/Agent` project, but the smoke project referenced only
+    the host, so a clean checkout never built the agent and every AgentTokens cell failed its
+    fixture ("no built AgentTokens agent"). Local gates passed on an agent build already on
+    disk, so the release battery could not see it. Reproduced in a clean worktree at
+    `78235cd` (32 failed), fixed by one `ProjectReference` in the smoke project (18/18 after;
+    MicrosoftGraph 4/4, the whole smoke project 119/119 and the ACA harness smoke also green in
+    that clean tree). Test project only, so the packages are unaffected. The owner chose to publish
+    from `78235cd` and land the fix as a follow-up: GitHub commit `4cd7490` on `78235cd`
+    (tree identical to Gitea `c1487de`), Actions run 45686545657: green on all three jobs, first attempt. The tag stays
+    on `78235cd`.
+  - Packed **once** from a clean detached worktree at `78235cd`, with CI path mapping, fresh obj
+    and an isolated package cache: six packages, zero `CP000x`.
+  - Sanity over all twelve packages: SourceLink carries the full public SHA and the `/_/`
+    mapping in every symbol package, every nuspec names the public commit, the dll reads
+    `0.15.2+78235cd…`, zero home-path, private-mail or row-id hits.
+  - The registry served nothing at `0.15.2` before the push. Push round: six nupkgs, each exactly
+    once; all twelve PUTs answered `201 Created`.
+  Nupkg sha256 (they differ from the checker's packs at `d614ea4` because the embedded commit
+  differs):
+  `CredProx` `aa333c098f5173f8c89c23db607d3d55a72718b6e5ed3eb0dd8d3b7d61089ac3`,
+  `CredProx.Abstractions` `5720d840070e71e87288611073eb264cfef8861edc7b5fef3b11ff769165b0dd`,
+  `CredProx.Azure` `caa5bb9daf92e3c69992b064693873fcf8ab3ddc7549d5221115520017d3fd3d`,
+  `CredProx.Identity` `07dbc08f5ed52693f6681a2a8363a615b7ca69d8ea5929eb6cbc72b47b00029a`,
+  `CredProx.Operations` `5a91c95200db4e2c9e4058f73b4a15b741d601fc6a976e748cc916605eb206a3`,
+  `CredProx.Testing` `35baa6f1d4810857ec596599c365448d03965c3856f37a13ff0e3c4d2d56a0c6`.
+  Consumer verification: an isolated package cache with a cleared http-cache restored all six
+  from the registry, byte-identical 6/6 to the pushed files; a net10.0 consumer referencing all
+  six built 0W/0E; the QuickStart and stamp smokes passed on those downloaded bytes (3/3). One
+  shipped SourceLink URL (`src/CredProx.Operations/Metering/CredProxMetering.cs` at the public
+  SHA) answers `200`. **Not verified at publish:** the SourceLink debugger step-through, the
+  consumer-side `.snupkg` download path, and the nightly fuzz targets.
+  Lesson: a sample with more than one project needs every project referenced by the smoke
+  project. A local gate run over existing bin folders cannot see a missing one; only a clean
+  checkout (CI) can.
 - `0.15.1` (GitHub `4829279011c02c22c113ff5129d1894d0f8d5ba9`, release commit `f0380d7`):
   **published 2026-11-22**. It fixes the User-Agent on CredProx's own requests, found by the M46
   live runs: the token-exchange client and the caller-token metadata/JWKS client sent no

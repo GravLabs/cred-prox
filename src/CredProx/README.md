@@ -87,8 +87,8 @@ Everything the built-ins use is open to your package — the contracts ship in
 is the full guide:
 
 - **Caller authenticator** (`ICallerAuthenticator`, `WithCallerAuthenticator<T>()` on the
-  builder): turns inbound request material into an authenticated caller; registering one
-  brings the caller policy pipeline with it.
+  CredProxBuilder): turns inbound request material into an authenticated caller;
+  registering one brings the caller policy pipeline with it.
 - **Registry validator** (`ICallerRegistryValidator`, `WithCallerRegistryValidator<T>()`):
   a fail-closed startup check over the built caller registry.
 - **Registry contributor** (`ICallerRegistryContributor`, `WithCallerRegistryContributor<T>()`):

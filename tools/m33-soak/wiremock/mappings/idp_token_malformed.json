@@ -1,0 +1,12 @@
+{
+  "priority": 5,
+  "scenarioName": "idp",
+  "requiredScenarioState": "malformedon",
+  "newScenarioState": "malformedon",
+  "request": { "method": "POST", "urlPath": "/idp/token" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "unexpected": ["shape", "no", "access_token"], "expires_in": "not-a-number" }
+  }
+}

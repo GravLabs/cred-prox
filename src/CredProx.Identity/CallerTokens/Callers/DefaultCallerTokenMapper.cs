@@ -10,9 +10,9 @@ namespace CredProx;
 /// The built-in <see cref="ICallerTokenMapper"/> (ADR-0004): the client id is the first
 /// non-empty claim among <see cref="CallerTokenOptions.ClientClaimNames"/> (<c>azp</c>
 /// then <c>appid</c>), matched case-insensitively against the
-/// <c>CredProx:Callers:&lt;id&gt;:TokenClientIds</c> entries read straight from
-/// configuration — this package owns that key; the core registry names the callers, the
-/// config file says which client ids belong to each; the token's key id is
+/// <c>CredProx:Callers:&lt;id&gt;:TokenClientIds</c> listing frozen into the serving
+/// registry generation — this package owns that key; the core binds the accepted
+/// listing, the config file says which client ids belong to each; the token's key id is
 /// <c>token:&lt;uti&gt;</c> (<c>jti</c> second, <c>token:unknown</c> when the token
 /// carries neither id claim); scopes are all values of the first present claim type
 /// among <see cref="CallerTokenOptions.ScopeClaimNames"/> (<c>roles</c> then
@@ -21,8 +21,10 @@ namespace CredProx;
 /// (<see cref="CallerTokenOptions.MaxTokenAge"/>) is enforced by the caller-authentication
 /// stage <em>before</em> this mapper runs (ADR-0004), so replacing the mapper cannot
 /// drop the bound; that limit is read at startup and changing it requires a restart.
-/// The live registry is read per call, so adding a caller's token client takes effect on
-/// config reload like everything else here. Caller tokens require named rules: a token
+/// The serving registry generation is read per call, and it carries the client-id
+/// listing its bind accepted: an added client id takes effect on the reload that
+/// accepts it, and a rebind the validators refused retargets nothing. Caller tokens
+/// require named rules: a token
 /// gets exactly the operations its roles name; a caller without named rules admits no
 /// token.
 /// </summary>
@@ -33,27 +35,45 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
 
     private readonly CallerRegistryProvider _registryProvider;
     private readonly CallerTokenOptions _options;
-    private readonly IConfiguration _configuration;
 
     /// <summary>Creates the mapper.</summary>
-    /// <param name="registryProvider">The live caller registry naming the callers.</param>
-    /// <param name="options">The CredProx-side token options (claim-name lists).</param>
-    /// <param name="configuration">
-    /// The application configuration root; this reads each caller's
-    /// <c>CredProx:Callers:&lt;id&gt;:TokenClientIds</c> live, so a client id added to
-    /// config takes effect on reload like the registry itself.
+    /// <param name="registryProvider">
+    /// The live caller registry naming the callers. The client-id listing comes from
+    /// the generation it serves — the one the validators accepted — never from live
+    /// configuration a refused rebind left behind.
     /// </param>
+    /// <param name="options">The CredProx-side token options (claim-name lists).</param>
+    public DefaultCallerTokenMapper(
+        CallerRegistryProvider registryProvider,
+        CallerTokenOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(registryProvider);
+        ArgumentNullException.ThrowIfNull(options);
+        _registryProvider = registryProvider;
+        _options = options;
+    }
+
+    /// <summary>
+    /// Creates the mapper. Kept as an overload so existing hosts keep compiling: the
+    /// configuration argument is ignored, because the accepted client-id listing
+    /// comes from the serving registry generation the validators bound — reading it
+    /// from live configuration would retarget a caller through a rebind the
+    /// validators refused. New code should call the two-argument constructor.
+    /// </summary>
+    /// <param name="registryProvider">
+    /// The live caller registry naming the callers.
+    /// </param>
+    /// <param name="options">The CredProx-side token options (claim-name lists).</param>
+    /// <param name="configuration">Ignored; present only for source compatibility.</param>
+    [Obsolete(
+        "Use DefaultCallerTokenMapper(CallerRegistryProvider, CallerTokenOptions) instead; "
+        + "this overload ignores the configuration argument.")]
     public DefaultCallerTokenMapper(
         CallerRegistryProvider registryProvider,
         CallerTokenOptions options,
         IConfiguration configuration)
+        : this(registryProvider, options)
     {
-        ArgumentNullException.ThrowIfNull(registryProvider);
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(configuration);
-        _registryProvider = registryProvider;
-        _options = options;
-        _configuration = configuration;
     }
 
     /// <inheritdoc />
@@ -75,17 +95,8 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
                 continue;
             }
 
-            var listed = false;
-            foreach (var entry in _configuration.GetSection($"CredProx:Callers:{callerId}:TokenClientIds").GetChildren())
-            {
-                if (string.Equals(entry.Value, clientId, StringComparison.OrdinalIgnoreCase))
-                {
-                    listed = true;
-                    break;
-                }
-            }
-
-            if (!listed)
+            if (!registry.GetTokenClientIds(callerId)
+                    .Any(id => string.Equals(id, clientId, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }

@@ -19,4 +19,15 @@ public sealed class CredProxMeteringOptions
     /// stream is never buffered.
     /// </summary>
     public long MaxUsageParseBytes { get; set; } = 1024 * 1024;
+
+    /// <summary>
+    /// Ceiling for ONE reported token field on opted-in routes (M56 security pass, F-1).
+    /// A report above it is refused: the field stays exactly as if that report had never
+    /// arrived — never clamped, because a clamped number would still bill a fake one —
+    /// and the refusal is counted in <c>credprox.usage.rejected_reports</c>. The default,
+    /// 100000000, sits far above any token count a real provider reports for a single
+    /// field; raise it only against a vendor that legitimately bills larger single
+    /// counts. Must be positive.
+    /// </summary>
+    public long MaxReportedTokensPerField { get; set; } = 100_000_000;
 }

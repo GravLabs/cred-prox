@@ -123,6 +123,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        services.AddLogging();
 
         // M17 (§3.3): unknown keys under CredProx:Resilience would bind to nothing —
         // rejected before the value validator runs, same eager startup failure.

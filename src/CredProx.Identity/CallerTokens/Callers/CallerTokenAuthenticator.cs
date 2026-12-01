@@ -25,6 +25,18 @@ namespace CredProx;
 [Experimental("CREDPROX001")]
 internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
 {
+    private readonly TimeProvider _timeProvider;
+
+    // The clock seam: the age bound in IsFresh is the one
+    // comparison on this path that a test must pin on both sides of the boundary, so the
+    // clock is injected. Production is unchanged: the registration helper that registers
+    // this authenticator TryAddSingleton's TimeProvider.System on the same path.
+    public CallerTokenAuthenticator(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _timeProvider = timeProvider;
+    }
+
     /// <inheritdoc />
     public string CredentialRequirementHint => "caller token";
 
@@ -106,7 +118,7 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
     // Raw "iat" in whole seconds — the caller-token scheme turns inbound claim mapping
     // off, so the name and the value arrive exactly as the issuer wrote them. No parsable
     // iat is no established freshness: fail closed while a limit is configured.
-    private static bool IsFresh(ClaimsPrincipal principal, TimeSpan maxAge)
+    private bool IsFresh(ClaimsPrincipal principal, TimeSpan maxAge)
     {
         var raw = principal.FindFirst(IssuedAtClaim)?.Value;
         if (raw is null
@@ -115,7 +127,7 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
             return false;
         }
 
-        var age = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeSeconds(issuedAtSeconds);
+        var age = _timeProvider.GetUtcNow() - DateTimeOffset.FromUnixTimeSeconds(issuedAtSeconds);
         // M39 (ADR-0004): a future iat is not freshness either — a negative age is inside
         // every upper bound, so the skew gates both directions of the clock.
         return age >= -JwtBearerDefaultClockSkew && age <= maxAge + JwtBearerDefaultClockSkew;

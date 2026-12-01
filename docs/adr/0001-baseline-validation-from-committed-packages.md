@@ -6,7 +6,7 @@ Status: accepted (M25, GitHub public pivot)
 ## Context
 
 Every `dotnet pack` runs APICompat against the last published release
-(`<PackageValidationBaselineVersion>`, currently `0.15.1`) so a public-surface removal
+(`<PackageValidationBaselineVersion>`, currently `0.15.2`) so a public-surface removal
 fails the build before it can ship (PUBLISHING.md rules; the gate has caught real breaks).
 Until M25 the baseline nupkg was **restored from a feed**: the repo's `NuGet.Config`
 declared the internal LAN NuGet registry (anonymous download), and the SDK's
@@ -22,12 +22,12 @@ Commit the **published baseline packages** under `build/baselines/` and point
 `<PackageValidationBaselinePath>` at them in `Directory.Build.props`:
 
 ```
-build/baselines/CredProx.0.15.1.nupkg               dc062a5c892fddc37f1579d263cc8edd1a290f37e48121e8badf0b99038f29ab
-build/baselines/CredProx.Abstractions.0.15.1.nupkg  2a412e57402a292566eeed505720567d13294656a4dc72003f29411e706a81f8
-build/baselines/CredProx.Azure.0.15.1.nupkg         ad05b1412a6b62e8497edf46449f9852bf037552cfa9150749e3ff6964b5b8d7
-build/baselines/CredProx.Identity.0.15.1.nupkg      587942e54d382a03754ecd81b481293dc2656cc54c72b4426937d37e73131aac
-build/baselines/CredProx.Operations.0.15.1.nupkg    d16598f409bddf6d91ba409ce52668811bb15381ca9e165220ba7d21a0e8bc22
-build/baselines/CredProx.Testing.0.15.1.nupkg       d179f261263b473cedd33dc3977c3239b5e374c2170016543b23621b80f47dfd
+build/baselines/CredProx.0.15.2.nupkg               aa333c098f5173f8c89c23db607d3d55a72718b6e5ed3eb0dd8d3b7d61089ac3
+build/baselines/CredProx.Abstractions.0.15.2.nupkg  5720d840070e71e87288611073eb264cfef8861edc7b5fef3b11ff769165b0dd
+build/baselines/CredProx.Azure.0.15.2.nupkg         caa5bb9daf92e3c69992b064693873fcf8ab3ddc7549d5221115520017d3fd3d
+build/baselines/CredProx.Identity.0.15.2.nupkg      07dbc08f5ed52693f6681a2a8363a615b7ca69d8ea5929eb6cbc72b47b00029a
+build/baselines/CredProx.Operations.0.15.2.nupkg    5a91c95200db4e2c9e4058f73b4a15b741d601fc6a976e748cc916605eb206a3
+build/baselines/CredProx.Testing.0.15.2.nupkg       35baa6f1d4810857ec596599c365448d03965c3856f37a13ff0e3c4d2d56a0c6
 ```
 
 The files are the bytes downloaded from the registry that published them (sha256 above;
@@ -37,7 +37,7 @@ non-empty `PackageValidationBaselinePath` **skips the feed-based restore entirel
 (`Microsoft.NET.ApiCompat.targets`); the version property stays as the baseline identity
 and the filename convention. Each release bumps the baseline to the previously published
 version: download its published nupkgs from the registry (four through `0.11.0`, ten
-from `0.12.0`, four from `0.14.0`, all six ids from `0.15.0` and `0.15.1`, the packages that keep their identity under ADR-0007), replace the folder, update this list.
+from `0.12.0`, four from `0.14.0`, all six ids from `0.15.0`, `0.15.1` and `0.15.2`, the packages that keep their identity under ADR-0007), replace the folder, update this list.
 Rotations executed: `0.6.0` at M25 (2026-10-30, hashes in git history at that commit);
 `0.7.0` for the 0.7.1 metadata release (2026-10-30; hashes in git history at that
 commit). `0.7.1` **deliberately skipped** for the 0.8.0 release (2026-11-04, release
@@ -111,7 +111,12 @@ the two baseline-less csproj overrides are gone. `0.15.1` rotated at the `0.15.2
 prep (2026-11-25, owner release approval d-9ce00ea4): those registry-served `0.15.1`
 bytes — all six, sha256 verified 6/6 equal to the published artifacts recorded in
 PUBLISHING.md's release history — replace the `0.15.0` set, whose entries are in git
-history at that commit. Pack the
+history at that commit. `0.15.2` rotated at the `0.16.0` prep (2026-12-01, owner
+decision 8 in `docs/release/owner-decisions.md`): those registry-served `0.15.2` bytes —
+all six, downloaded through a scratch restore with an isolated cache and sha256 verified
+6/6 equal to the pushed artifacts recorded in PUBLISHING.md's release history, then
+disclosure-scanned member by member (no home path, no internal reference id, no private
+mail) — replace the `0.15.1` set, whose entries are in git history at that commit. Pack the
 **fresh**
 `obj/` after rotating (see
 Consequences): a repack on an untouched obj skips validation silently.

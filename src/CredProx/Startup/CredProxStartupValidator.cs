@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using CredProx.Abstractions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,6 +27,10 @@ namespace CredProx;
 /// checks every caller operation <c>Route</c> reference against the configured routes;</item>
 /// <item>binds <c>CredProx:KillSwitch</c>, so a switch that cannot be read is
 /// a startup failure and never an unarmed switch;</item>
+/// <item>once the gate passes, logs one Information line naming the live caller
+/// admission mechanisms — names and types only, never configuration values — so a
+/// mechanism missing from the configuration is visible at startup (an empty section
+/// and an absent one bind the same);</item>
 /// <item>refuses <c>CredProx:Throttling</c> / <c>CredProx:Resilience</c> /
 /// <c>CredProx:Health</c> / <c>CredProx:Metering</c> configuration whose feature is not
 /// registered — those sections ship in the CredProx.Operations add-on (ADR-0005), and a
@@ -162,6 +167,122 @@ public sealed class CredProxStartupValidator : IHostedService
         {
             throw new OptionsValidationException("CredProx", typeof(object), errors);
         }
+
+        // The line describes the EFFECTIVE configuration, so it follows the gate: a
+        // refused startup has no effective configuration to name.
+        WarnUnwrappedProxyConfigProviders();
+        LogSecretSourceShape();
+        await LogCallerAdmissionMechanismsAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// F-5 (fold): a host that replaces <see cref="Abstractions.ISecretSource"/> with a
+    /// source not backed by configuration (a vault, an external store) takes the secret
+    /// part out of the completeness hold's reach — the hold watches configuration files,
+    /// and a non-configuration source is not one. The marker interface is the truth, not
+    /// a type list: any source carrying the hold's own
+    /// <see cref="IConfigurationBackedSecretSource"/> is watched; everything else gets
+    /// one Information line naming the source type and which hold parts still apply —
+    /// the shape of the non-configuration-root line in ConfigurationCompleteness, which
+    /// is exactly the precedent for announcing an inactive part instead of leaving the
+    /// operator to assume it is watching. In this shape the whole hold is inactive, not
+    /// just the secret part: the completeness tracker is constructed only inside the
+    /// configuration-backed source, so a replaced source leaves no tracker for the
+    /// registry gates or the route-table wrapper to consult — nothing is held over the
+    /// configuration files, and the single-watch registries rebind only when the host
+    /// source's own token fires (the caller and kill-switch registries additionally follow
+    /// configuration reloads — flipping a switch is a configuration edit). The line says
+    /// exactly that; it must not promise more. Names only.
+    /// </summary>
+    private void LogSecretSourceShape()
+    {
+        var source = _services.GetService<Abstractions.ISecretSource>();
+        if (source is IConfigurationBackedSecretSource)
+        {
+            return;
+        }
+
+        _logger.LogInformation(
+            "CredProx completeness hold: the secret source {Source} is not backed by configuration, so no completeness tracker exists on this host and the completeness hold is inactive: registry rebinds and route-table rebuilds against the configuration files are not held when a watched file fails to load, and the credential, destination and connection registries rebind only when that source's own change token fires (the caller and kill-switch registries also follow configuration reloads).",
+            source?.GetType().FullName ?? "none registered");
+    }
+
+    /// <summary>
+    /// Unit three (ruling 19:04Z): <c>AddCredProx(IReverseProxyBuilder)</c> wraps every proxy
+    /// configuration provider registered at that point in the completeness hold, but a provider
+    /// registered after it — or supplied outside the CredProx chain — cannot be wrapped. The
+    /// documented shape (README.md:24, <c>LoadFromConfig</c> then <c>AddCredProx</c>) is
+    /// covered; this is the honest gap named at startup, not silently unprotected: while the
+    /// completeness hold is up, an unwrapped provider still rebuilds its route table from the
+    /// cleared file data and its routes drop while the held tables keep serving.
+    /// F-4 (fold ruling): keyed registrations the wrapping pass left in place are invisible
+    /// to the unkeyed enumerable resolved here — an unresolvable provider is not in it — so
+    /// the names recorded at registration time by <see cref="ProxyConfigUnwrappedRegistrations"/>
+    /// are merged in. The distinct merge is what keeps one Warning line: a provider named by
+    /// either source appears once, never twice.
+    /// </summary>
+    private void WarnUnwrappedProxyConfigProviders()
+    {
+        var unwrapped = _proxyConfigProviders
+            .Where(p => p.GetType() != typeof(CompletenessHeldProxyConfigProvider))
+            .Select(p => p.GetType().FullName ?? p.GetType().Name);
+        IEnumerable<string> skipped =
+            _services.GetService<ProxyConfigUnwrappedRegistrations>() is { } marker ? marker.Names : [];
+        var all = unwrapped
+            .Concat(skipped)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (all.Count > 0)
+        {
+            _logger.LogWarning(
+                "CredProx completeness hold: proxy configuration provider(s) {Providers} are not wrapped by the completeness hold (registered after AddCredProx, keyed, or outside its chain); their route tables are not protected when a configuration file fails to load.",
+                string.Join(", ", all));
+        }
+    }
+
+    /// <summary>
+    /// One Information line at startup naming the caller admission mechanisms that are
+    /// live: <c>caller keys</c> when the caller-key machinery is registered (it registers
+    /// itself from a configured key hash, so the registration marker — not who called
+    /// what — is the truth), <c>caller tokens</c> when the caller-token scheme is present
+    /// (scheme presence covers a host-supplied handler under the same scheme name), and
+    /// every further registered authenticator by type name. Names and types only, never
+    /// configuration values: a configured hash is credential material and an authority or
+    /// audience is not a log's business. An empty <c>CredProx:CallerToken</c> section and
+    /// an absent one bind the same and register the same, which is exactly why the gate
+    /// cannot gate on it — this line is what makes a mechanism an operator forgot, or
+    /// never installed, visible on every start. No caller-admission mTLS mechanism exists
+    /// in CredProx: client certificates are outbound vendor presentation only (see the
+    /// coverage map), so the line names what can be live and stays honest by silence about
+    /// what never can be.
+    /// </summary>
+    private async Task LogCallerAdmissionMechanismsAsync()
+    {
+        var mechanisms = new List<string>();
+        if (_services.GetService<CallerKeyMachineryRegistered>() is not null)
+        {
+            mechanisms.Add("caller keys");
+        }
+
+        if (_services.GetService<IAuthenticationSchemeProvider>() is { } schemes
+            && await schemes.GetSchemeAsync(CredProxAuth.CallerTokenScheme).ConfigureAwait(false) is not null)
+        {
+            mechanisms.Add("caller tokens");
+        }
+
+        // The built-in token authenticator lives in CredProx.Identity; the core matches
+        // it by full type name, the same doctrine as the guard above and the Operations
+        // marker check below — the core must not know the add-on's types.
+        mechanisms.AddRange(_services.GetServices<ICallerAuthenticator>()
+            .Select(authenticator => authenticator.GetType().FullName!)
+            .Where(name => name != typeof(CallerKeyAuthenticator).FullName
+                && name != "CredProx.CallerTokenAuthenticator")
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal));
+
+        _logger.LogInformation(
+            "CredProx caller admission mechanisms live at startup: {Mechanisms}.",
+            mechanisms.Count > 0 ? string.Join(", ", mechanisms) : "none");
     }
 
     /// <summary>
@@ -209,17 +330,39 @@ public sealed class CredProxStartupValidator : IHostedService
     /// R2 (ADR-0007): a configured section whose feature never arrived refuses startup in
     /// the same shape as a credential Type without its package — the section names the
     /// package and the one call that brings the feature.
+    /// A section written without settings under it (scalar value, null value, or empty
+    /// object — all of them materialize as key entries, none as children) is the same
+    /// trap by another road: it carries the operator's intent but registers no leg, so
+    /// serving would leave the intended control silently inert. It refuses too, naming
+    /// the shape; only the genuinely absent key leaves the leg off.
     /// </summary>
     private void RejectIfSectionConfigured(List<string> errors, string path, bool registered)
     {
-        if (registered || !_configuration.GetSection(path).GetChildren().Any())
+        if (registered)
         {
             return;
         }
 
-        errors.Add(
-            $"The '{path}' section needs the CredProx.Operations package: install it and call .AddOperations().");
+        var section = _configuration.GetSection(path);
+        if (section.GetChildren().Any())
+        {
+            errors.Add(
+                $"The '{path}' section needs the CredProx.Operations package: install it and call .AddOperations().");
+            return;
+        }
+
+        if (section.Value is not null || KeyPresent(path))
+        {
+            errors.Add(
+                $"The '{path}' section carries no settings under it: it was written as a single value "
+                + "or an empty section, which registers nothing. Give the leg's options as child keys "
+                + $"under '{path}', or remove the key to leave that leg off.");
+        }
     }
+
+    /// <summary>True when the configuration materializes the key at all, value or no value.</summary>
+    private bool KeyPresent(string path) =>
+        _configuration.AsEnumerable().Any(kv => kv.Key.Equals(path, StringComparison.OrdinalIgnoreCase));
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

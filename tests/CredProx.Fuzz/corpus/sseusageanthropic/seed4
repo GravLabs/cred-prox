@@ -1,0 +1,4 @@
+data: {"usage":{"input_tokens":9,"output_tokens":9}}
+
+event: ping
+data: {"type":"ping"}

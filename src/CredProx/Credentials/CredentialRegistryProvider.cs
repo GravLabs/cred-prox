@@ -11,8 +11,11 @@ namespace CredProx;
 /// change token fires (config reload). Rebinding
 /// recreates each credential's scoped <see cref="ISecretAccessor"/>, so a reload that adds
 /// a <c>secret:</c> reference to a credential's section takes effect without a restart —
-/// the accessor allow-lists are snapshots by design. A rebind that fails
-/// keeps the previous registry and logs: a bad reload must not take down a running proxy.
+/// the accessor allow-lists are snapshots by design. The config-backed secret source
+/// refreshes its snapshot only from a completely-loaded configuration (see
+/// <see cref="IConfigurationBackedSecretSource.CaptureConfigurationValues"/>): on a failed
+/// load, the previous registry AND its secrets are kept - a bad reload must not take down
+/// a running proxy, and the kept registry keeps resolving.
 /// </summary>
 /// <remarks>
 /// The initial bind happens in the constructor — the startup validator resolves this
@@ -46,6 +49,15 @@ public sealed class CredentialRegistryProvider
         // registration lives as long as this singleton.
         ChangeToken.OnChange(secretSource.GetChangeToken, () =>
         {
+            // Completeness hold (lead ruling 2026-11-27 18:03Z): while a watched config file
+            // failed to load, this trigger comes from some OTHER provider's successful reload -
+            // binding now would rebuild the registry without everything the broken file defines.
+            // The hold's own Warning/Error lines name the episode; the previous registry serves.
+            if (secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
+            {
+                return;
+            }
+
             try
             {
                 _current = binder.Bind();

@@ -89,7 +89,8 @@ type, so the two variants' credential blocks cannot be layered (the [MicrosoftGr
 
 - **Two hosts, one config:** the token endpoint is `login.microsoftonline.com/<tenant-id>`
   while the API host is `graph.microsoft.com` — both appear in the block (verified in
-  the MicrosoftGraph sample, which needs "two host values" per its README).
+  the MicrosoftGraph sample: its OAuth config names both, the login host at
+  `TokenEndpoint` and Graph at `Scope`).
 - Sovereign clouds (US Gov, China…) use different login/API hosts — **UNVERIFIED:**
   confirm against vendor docs and change both.
 - **Admin consent:** app permissions must be consented by an admin before tokens

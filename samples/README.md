@@ -5,6 +5,14 @@ demonstrates, what you need, the exact config, and a `curl` showing the request 
 a credential going in and the upstream receiving one. Vendor integrations are **config
 only**, with no vendor-specific C#.
 
+One rule about Docker: on every page except the three Keycloak ones,
+`docker compose` runs stock published images against volumes inside the sample
+folder and needs no repo tree. OAuthKeycloak, PerCallerCredentials and
+TokenExchange instead build the sample's own proxy and stand-in images with
+`docker compose up --build` from `context: ../..` — that step is the
+clone-and-pack path and **needs a clone of the repo**; run from outside one it
+fails at a `COPY`.
+
 **Start here:** AgentTokens for AI agents on Entra, then AgentEgress, AiGateway,
 MicrosoftGraph, OAuthKeycloak, ADP, TokenExchange and CallerApiKey. QuickStart is the
 smallest host. The README's "Start here" table maps each one to the problem it solves.
@@ -58,6 +66,14 @@ for p in src/*/; do dotnet pack "$p" -c Release -o artifacts/packages; done
 
 (Or just run the CI `examples` job's first step. Once a version is published to a real
 feed, `samples/nuget.config` drops the local source.)
+
+To run one example against a **published** package without cloning the repo: copy the
+example's folder out and make two edits to its `.csproj` — give the CredProx
+`PackageReference` an explicit `Version` (inside the repo the versions are managed
+centrally in `Directory.Packages.props`, and a version-less reference outside it fails
+restore with `NU1015`) and set `<ImplicitUsings>enable</ImplicitUsings>` (normally
+supplied by the repo's `Directory.Build.props`) — then restore and run from whatever
+feed serves the published packages.
 
 ## No real secrets, ever
 

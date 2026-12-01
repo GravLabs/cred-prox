@@ -1,0 +1,4 @@
+data: {"choices":[{"delta":{"content":"x"}}]}
+
+data: {"choices":[],"finish_reason":null,"usage":{"prompt_tokens":7,"completion_tokens":9}}
+

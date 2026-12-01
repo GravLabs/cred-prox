@@ -9,10 +9,14 @@ namespace CredProx.Tests;
 /// These cells pin the instrument identity (name, unit) and the fixed tag shape at the
 /// instrument level; the pipeline-level emission (who fills which tags, the byte counts
 /// and the usage gating) is asserted on a real host in
-/// <c>CredProxMeteringPipelineTests</c>. The instruments are static and this collection
-/// runs in parallel with others that may emit on the same meter, so cells emit unique
-/// caller values and assert presence, never absence or counts.
+/// <c>CredProxMeteringPipelineTests</c>. The instruments are static. This class is a
+/// defensive member of the runs-alone UsageMetricsIsolation collection (it enables every
+/// credprox.* instrument, so it holds the meter open while it runs), which means it does
+/// NOT run in parallel with other classes - but the cells keep the shape that immunity
+/// needs in case the collection flag is ever dropped: emit unique caller values and assert
+/// presence, never absence or counts.
 /// </summary>
+[Collection(UsageMetricsIsolation.Name)]
 public sealed class CredProxMeteringInstrumentsTests
 {
     private sealed record Measurement(string Instrument, long Value, Dictionary<string, object?> Tags);

@@ -291,8 +291,35 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok-1", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), victim, default));
         Assert.Equal("down-tok-0", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), attacker, default));
 
-        Assert.Equal("p:p1|u:x|u:victim", attacker.CachePartition);
-        Assert.Equal("p:p1|u:victim", victim.CachePartition);
+        Assert.Equal("p:2:p1|u:10:x|u:victim", attacker.CachePartition);
+        Assert.Equal("p:2:p1|u:6:victim", victim.CachePartition);
+        Assert.Equal(2, ExchangeCalls(handler));
+    }
+
+    [Fact]
+    public async Task PartitionCarryingCacheKeyDelimiter_CannotCollideWithAnotherUser()
+    {
+        // The mirror of the cell above: the partition half of the composite.
+        // Both partition values stand in for allow-listed operator strings —
+        // the provider receives the partition pre-admitted, exactly as runtime
+        // hands it over — and a subject can carry the delimiter too. If the
+        // composites of (partition "x", subject "alice|u:bob") and
+        // (partition "x|u:alice", subject "bob") collapse to one key, the
+        // second principal is served the first one's delegated vendor token.
+        // A second exchange call is the only acceptable outcome.
+        var responses = 0;
+        var (provider, handler) = CreateProvider((req, _) => req.RequestUri!.AbsolutePath.Contains("/jwks")
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JwksJson()) }
+            : new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""{"access_token":"down-tok-{{Interlocked.Increment(ref responses) - 1}}","expires_in":300}"""),
+            });
+
+        var first = Context(IssueToken(IssuerRsa, subject: "alice|u:bob"), partition: "x");
+        var second = Context(IssueToken(IssuerRsa, subject: "bob"), partition: "x|u:alice");
+
+        Assert.Equal("down-tok-0", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), first, default));
+        Assert.Equal("down-tok-1", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), second, default));
         Assert.Equal(2, ExchangeCalls(handler));
     }
 
@@ -332,7 +359,7 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), context, default));
 
         Assert.Equal(1, ExchangeCalls(handler));
-        Assert.Equal("p:p1|u:user-A", context.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-A", context.CachePartition);
     }
 
     [Fact]
@@ -356,8 +383,8 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok-1", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), contextB, default));
 
         Assert.Equal(2, ExchangeCalls(handler));
-        Assert.Equal("p:p1|u:user-A", contextA.CachePartition);
-        Assert.Equal("p:p1|u:user-B", contextB.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-A", contextA.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-B", contextB.CachePartition);
     }
 
     [Fact]

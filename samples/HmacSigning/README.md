@@ -16,6 +16,27 @@ vendor's verifier does.
 - Signing runs at `Stage.Sign` — after header shaping and credential attachment — so
   the signature covers exactly what the vendor receives.
 
+## Run it
+
+```bash
+dotnet run
+```
+
+Host and stub vendor are one process on `http://localhost:5098` — no environment
+variables, no stubs to start, no Docker. From a second terminal:
+
+```bash
+curl -s -X POST localhost:5098/api/verify -d 'hello'
+# signature valid
+
+curl -s -X POST localhost:5098/small/verify -d 'this body is comfortably longer than the sixteen-byte cap'
+# {"type":"urn:credprox:errors:proxy","title":"The request body is too large to sign.","status":413,"extensions":{"code":"credprox.body_too_large_to_sign"}}
+```
+
+The first call is signed with the `signer` credential and the stub's independent
+verifier answers `signature valid`; the second routes through `signer-small`
+(`MaxBodyBytes: 16`) and CredProx answers the 413 without forwarding anything.
+
 ## Run the check (CI, no Docker)
 
 One cell per behavior, driving the host over real sockets from

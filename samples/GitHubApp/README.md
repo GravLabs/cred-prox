@@ -27,9 +27,12 @@ makes). A real GitHub App for the live run.
 
 ```bash
 cd samples/GitHubApp
-export CredProx__Secrets__github-app-signing-key="$(cat /path/to/github-app-private-key.pem)"
-dotnet run
+env "CredProx__Secrets__github-app-signing-key=$(cat /path/to/github-app-private-key.pem)" dotnet run
 ```
+
+The key goes through `env` rather than `export`: the secret's name contains `-`, which no
+shell allows in a variable name — `export` refuses it and the value never reaches the
+process.
 
 Offline, use `./smoke.sh`: the stand-in this sample checks against is the cells' private
 project, and its documented offline path runs it for you.
@@ -45,6 +48,25 @@ redaction marker** (the response scrubber): a reflecting upstream is scrubbed
 caller-side. The raw token still verifiably reaches the vendor — the stand-in's
 `/exact` endpoint answers `ok` only when the header that arrived is byte-exactly
 `Bearer <installation token>`, and never echoes it.
+
+## Run it right now, without an App key
+
+The full exchange needs the stand-in the cells run, but the credential-failure path is
+consumer-checkable with nothing but the sample: start the host with no key in the
+environment and call through the proxy.
+
+```bash
+cd samples/GitHubApp
+dotnet run
+```
+
+```bash
+curl -s http://localhost:5081/github/repos/octocat/hello-world
+# {"type":"urn:credprox:errors:proxy","title":"The outbound credential could not be obtained.","status":502,"extensions":{"code":"credprox.credential_unavailable"}}
+```
+
+With no signing key the app JWT cannot be minted, so CredProx answers the 502 above and
+nothing leaves the machine — the host log carries no `Proxying` line for the request.
 
 ## The exact config
 

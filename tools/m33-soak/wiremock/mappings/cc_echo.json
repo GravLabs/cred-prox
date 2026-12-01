@@ -4,7 +4,7 @@
   "response": {
     "status": 200,
     "headers": { "Content-Type": "application/json" },
-    "body": "{\"marker\":\"cc\",\"auth\":\"{{request.headers.Authorization}}\",\"probe\":\"{{request.query.probe}}\"}",
+    "body": "{\"marker\":\"cc\",\"auth\":\"{{request.headers.Authorization}}\",\"probe\":\"{{request.query.probe}}\",\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":7}}",
     "transformers": ["response-template"]
   }
 }

@@ -62,6 +62,15 @@
          the whole time - the same failure shape foundry-local live run 1 showed
          at 7ae9bf8. Same build-only discipline as above. -->
     <ProjectReference Include="..\..\samples\AzureOpenAI\AzureOpenAI.csproj" ReferenceOutputAssembly="false" />
+    <!-- The Google and OpenAI fixtures exec these stub and host dlls as their own
+         processes for the offline scaffold cells and the live cells; the offline-only
+         leg builds just this project, so without these build-only references the
+         scaffold legs die in the fixture ctor with no built stub or host dll. Same
+         discipline as above. -->
+    <ProjectReference Include="..\..\samples\Google\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\Google\Google.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\OpenAI\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\OpenAI\OpenAI.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="Witness\CredProx.LiveWitness.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>

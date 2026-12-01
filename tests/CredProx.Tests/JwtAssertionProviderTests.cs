@@ -1098,6 +1098,34 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.Equal(2, handler.Requests.Count);
     }
 
+    [Fact]
+    public async Task M38_CapAbsolute_MintedLifetimePinnedByValue()
+    {
+        // The far-future clamp pinned BY VALUE from both ends, not only by the +20 h refresh
+        // above: a cache hit at +1 h proves the minted expiry is strictly after now (kills
+        // 'now - MaxLifetime'), a refresh at +19.5 h proves it is below ~24.4 h (80 % of a
+        // larger cap would not have expired yet). The +20 h pin alone left the :499 return
+        // value unasserted: every shifted cap re-minted at 20 h too, or at any time.
+        var time = new FakeTimeProvider();
+        var absolute = time.GetUtcNow().UtcDateTime.AddDays(30).ToString("O");
+        var (provider, _, handler) = CreateProvider(new StubHttpHandler(
+            HttpStatusCode.OK,
+            $$"""{"access_token":"tok-1","expires_at":"{{absolute}}"}"""), time);
+        var options = AssertionOptions();
+        options.ExpiresAtField = "expires_at";
+
+        await provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default);
+        Assert.Single(handler.Requests);
+
+        time.Advance(TimeSpan.FromHours(1));                 // well inside 80 % of 24 h
+        await provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default);
+        Assert.Single(handler.Requests);                     // cache hit: minted expiry is in the future
+
+        time.Advance(TimeSpan.FromHours(18.5));              // 19.5 h total: past 80 % of 24 h
+        await provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default);
+        Assert.Equal(2, handler.Requests.Count);             // refresh: the cap is not materially larger
+    }
+
     // ---- M38: an absolute expiry at or before now (ISO or epoch, epoch 0 and exactly-now
     // included) is UNUSABLE — the same class as a negative expires_in (M33 fault 7: never act
     // on a token whose stated expiry is already dead). When it is the only stated expiry left,

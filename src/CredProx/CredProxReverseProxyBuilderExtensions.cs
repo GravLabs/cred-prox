@@ -227,7 +227,8 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddSingleton(sp => new KillSwitchRegistryProvider(
             sp.GetRequiredService<KillSwitchBinder>(),
             sp.GetRequiredService<ISecretSource>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<KillSwitchRegistryProvider>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<KillSwitchRegistryProvider>>(),
+            configuration));
         services.AddTransient(sp => sp.GetRequiredService<KillSwitchRegistryProvider>().Current);
 
         // Built-in request features; the pipeline orders them by declared stage.
@@ -251,7 +252,8 @@ public static class CredProxReverseProxyBuilderExtensions
             sp => new CredProxTransformProvider(
                 sp.GetRequiredService<CredProxPipeline>(),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxTransformProvider>>(),
-                sp.GetRequiredService<CredProxAuditRecorder>())));
+                sp.GetRequiredService<CredProxAuditRecorder>(),
+                scrubbingOptions)));
 
         // The CredProx forwarder client factory replaces YARP's default (registered by
         // AddReverseProxy before this call, hence Replace).
@@ -298,6 +300,136 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, CallerAuthenticatorStartupGuard>());
 
+        // Unit three (lead ruling 2026-11-27 19:03Z): the completeness hold extended to the
+        // YARP route table. Every IProxyConfigProvider registered up to this point is wrapped
+        // in the hold - in the documented chain (README.md:24) LoadFromConfig runs first, so
+        // its provider is covered. A provider registered after AddCredProx cannot be wrapped
+        // here; the startup validator detects one and warns that it is not protected.
+        WrapProxyConfigProviders(services, configuration);
+
         return builder;
     }
+
+    /// <summary>
+    /// Decorates each <see cref="Yarp.ReverseProxy.Configuration.IProxyConfigProvider"/>
+    /// registration present at call time with <see cref="CompletenessHeldProxyConfigProvider"/>.
+    /// The original registration moves to its own implementation type (MS DI builds internal
+    /// types such as YARP's <c>ConfigurationConfigProvider</c> without reflection) behind a
+    /// <see cref="ProxyConfigOriginalHolder"/>; the wrapper resolves its inner from the holder
+    /// with the same registration index, since enumerables preserve registration order. With no
+    /// file-backed secret source there is no completeness tracker, and the wrapper passes
+    /// through. The configuration is closed over from this leg's argument — the same instance
+    /// every other registration here reads and the instance the completeness tracker observes —
+    /// never resolved from the provider: a web host registers <see cref="IConfiguration"/> by
+    /// factory and a hand-built container may not register it at all, so resolving it would
+    /// fail exactly where the no-argument overload's marker comment says the collection's
+    /// <see cref="IConfiguration"/> cannot be trusted. The provider list YARP consumes is
+    /// otherwise untouched.
+    /// F-4 (fold ruling): a descriptor this pass cannot re-add exactly is never removed.
+    /// Keyed registrations report <see cref="ServiceDescriptor.ImplementationType"/>,
+    /// <see cref="ServiceDescriptor.ImplementationInstance"/> and
+    /// <see cref="ServiceDescriptor.ImplementationFactory"/> all null (their data lives
+    /// behind the Keyed* properties) and a re-add would drop the key, so they stay in place
+    /// unwrapped; so does any other unrecognized shape. Their names go to the startup
+    /// validator through <see cref="ProxyConfigUnwrappedRegistrations"/>, which merges them
+    /// into the one Warning that names unprotected providers. Two registrations of one
+    /// implementation type stay two instances: each holder takes its own slot of that
+    /// implementation type's enumerable instead of <c>GetRequiredService</c>'s last.
+    /// </summary>
+    private static void WrapProxyConfigProviders(IServiceCollection services, IConfiguration configuration)
+    {
+        var originals = services.Where(d => d.ServiceType == typeof(IProxyConfigProvider)).ToArray();
+        if (originals.Length == 0)
+        {
+            return;
+        }
+
+        var skippedNames = new List<string>();
+        var readdable = new List<ServiceDescriptor>();
+        foreach (var descriptor in originals)
+        {
+            if (descriptor.ServiceKey is not null)
+            {
+                var keyedType = descriptor.KeyedImplementationType
+                    ?? descriptor.KeyedImplementationInstance?.GetType()
+                    ?? descriptor.KeyedImplementationFactory?.Method.ReturnType;
+                skippedNames.Add(
+                    $"{keyedType?.FullName ?? "a keyed factory registration"} (key \"{descriptor.ServiceKey}\")");
+                continue;
+            }
+
+            if (descriptor.ImplementationType is null
+                && descriptor.ImplementationInstance is null
+                && descriptor.ImplementationFactory is null)
+            {
+                skippedNames.Add("a registration of an unrecognized descriptor shape");
+                continue;
+            }
+
+            readdable.Add(descriptor);
+        }
+
+        foreach (var descriptor in readdable)
+        {
+            services.Remove(descriptor);
+        }
+
+        if (skippedNames.Count > 0)
+        {
+            services.AddSingleton(new ProxyConfigUnwrappedRegistrations(skippedNames));
+        }
+
+        var wrappedIndex = 0;
+        var sameTypeSlots = new Dictionary<Type, int>();
+        foreach (var descriptor in readdable)
+        {
+            if (descriptor.ImplementationType is { } implementationType)
+            {
+                services.Add(ServiceDescriptor.Describe(
+                    implementationType, implementationType, descriptor.Lifetime));
+                // GetRequiredService(type) hands back only the LAST registration of a
+                // double-registered type; the implementation-type enumerable is registration
+                // ordered, so each holder takes its own slot and same-type doubles survive.
+                var slot = sameTypeSlots.TryGetValue(implementationType, out var seen) ? seen : 0;
+                sameTypeSlots[implementationType] = slot + 1;
+                services.AddSingleton<ProxyConfigOriginalHolder>(
+                    sp => new ProxyConfigOriginalHolder(
+                        sp.GetServices(implementationType).Cast<IProxyConfigProvider>().ElementAt(slot)));
+            }
+            else if (descriptor.ImplementationInstance is { } instance)
+            {
+                services.AddSingleton(new ProxyConfigOriginalHolder((IProxyConfigProvider)instance));
+            }
+            else if (descriptor.ImplementationFactory is { } factory)
+            {
+                services.AddSingleton(sp => new ProxyConfigOriginalHolder(
+                    (IProxyConfigProvider)factory(sp)));
+            }
+            else
+            {
+                continue; // unreachable: the pre-pass above kept only re-addable shapes here
+            }
+
+            var index = wrappedIndex++;
+            services.AddSingleton<IProxyConfigProvider>(sp => new CompletenessHeldProxyConfigProvider(
+                sp.GetServices<ProxyConfigOriginalHolder>().ElementAt(index).Inner,
+                (sp.GetRequiredService<ISecretSource>() as IConfigurationBackedSecretSource)?.Completeness,
+                configuration,
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()
+                    .CreateLogger(typeof(CompletenessHeldProxyConfigProvider).FullName!)));
+        }
+    }
+}
+
+/// <summary>
+/// F-4 (fold ruling): names the <see cref="Yarp.ReverseProxy.Configuration.IProxyConfigProvider"/>
+/// registrations the wrapping pass left in place unwrapped because it could not re-add them
+/// exactly — keyed registrations and unrecognized descriptor shapes. Registered only when at
+/// least one was skipped. The startup validator merges these names with the providers it finds
+/// unwrapped at runtime, so a skipped provider is never silently unprotected and, through the
+/// merged distinct set, never named twice.
+/// </summary>
+internal sealed class ProxyConfigUnwrappedRegistrations(IReadOnlyList<string> names)
+{
+    public IReadOnlyList<string> Names { get; } = names;
 }

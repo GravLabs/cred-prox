@@ -70,11 +70,15 @@ usage is counted normally but stays unmetered for tokens. The peek is bounded by
 caller's bytes are unaffected, and the request stays unmetered. Other vendors add tokens by
 registering their own `IUsageReader` (`CredProx.Operations`, experimental) — no core change.
 
-Raising the window is not free CPU: the non-streaming JSON reader re-walks the whole held
-prefix as each chunk arrives, so cost grows super-linearly with the window — measured at
-19 ms for a full 1 MiB window against 1334 ms at 16 MiB (16× the bytes, about 70× the time).
-At the 64 MiB validator ceiling, an opted-in JSON response whose usage arrives late can cost
-tens of CPU-seconds; keep the 1 MiB default unless a provider really reports usage beyond it.
+Raising the window is not free: the non-streaming JSON reader is single-pass — every byte
+is walked a bounded number of times no matter where the upstream cuts the stream, so CPU
+cost is linear in the window: measured at 9 ms for a full 1 MiB window against 62 ms at
+16 MiB (16× the bytes, under 7× the time; usage reported last, fed in 4 KiB chunks; the
+pre-F-2 engine measured 19 ms against 1334 ms at these same windows, about 70×,
+super-linear). What stays linear is memory: the reader holds up to the window's bytes per
+metered JSON response until usage closes, so at the 64 MiB validator ceiling plan for tens
+of megabytes held per in-flight metered response, not tens of CPU-seconds. Keep the 1 MiB
+default unless a provider really reports usage beyond it.
 A metered streaming response also allocates about 2.7 KiB more than the same response
 unmetered — the cost of the opt-in is bytes and CPU, never the caller's bytes.
 

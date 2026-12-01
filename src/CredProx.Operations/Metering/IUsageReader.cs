@@ -61,4 +61,13 @@ public interface IUsageReader
 
     /// <summary>Output tokens the provider reported, or <see langword="null"/> when none was reported.</summary>
     long? OutputTokens { get; }
+
+    /// <summary>
+    /// How many token fields this reader refused as reports above
+    /// <see cref="CredProxMeteringOptions.MaxReportedTokensPerField"/> (M56 F-1). A refused
+    /// report never reaches the counters and is never clamped; a non-zero count also makes
+    /// the metering leg log one warning per route per process. Readers that impose no
+    /// ceiling keep the default of zero.
+    /// </summary>
+    int RejectedReportedFields => 0;
 }

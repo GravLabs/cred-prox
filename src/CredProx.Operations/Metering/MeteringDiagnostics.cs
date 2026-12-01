@@ -24,6 +24,14 @@ internal static class MeteringDiagnostics
     internal const string DestinationTag = "credprox.destination";
     internal const string RouteTag = "credprox.route";
     internal const string StatusClassTag = "credprox.status_class";
+    internal const string RejectedReasonTag = "credprox.reason";
+
+    /// <summary>The only <see cref="RejectedReasonTag"/> value the built-in readers emit today (M56 F-1); fixed values keep the tag cardinality at one.</summary>
+    internal const string AboveCeilingReason = "above_ceiling";
+
+    /// <summary>The two <see cref="RejectedReasonTag"/> values the read-failure counter emits (M56 F-3): which swallow arm caught — feeding a body chunk, or the final observation at completion. Fixed values keep the tag cardinality at two.</summary>
+    internal const string FeedArmReason = "feed";
+    internal const string CompleteArmReason = "complete";
 
     /// <summary>Forwarded requests; tags: <c>credprox.caller</c>, <c>credprox.credential</c>, <c>credprox.destination</c>, <c>credprox.route</c>, <c>credprox.status_class</c>.</summary>
     internal static readonly Counter<long> Requests = OperationsDiagnostics.Meter.CreateCounter<long>(
@@ -53,6 +61,18 @@ internal static class MeteringDiagnostics
         "credprox.usage.output_tokens",
         unit: "{token}",
         description: "Output tokens reported by the provider's own usage report (opted-in routes only); a response that reports no usage is not recorded.");
+
+    /// <summary>Token reports refused by the built-in readers (M56 F-1); tag: <c>credprox.reason</c> (fixed values only).</summary>
+    internal static readonly Counter<long> RejectedReports = OperationsDiagnostics.Meter.CreateCounter<long>(
+        "credprox.usage.rejected_reports",
+        unit: "{report}",
+        description: "Token report fields refused because the value exceeded CredProx:Metering:MaxReportedTokensPerField (opted-in routes only); a refused report is never metered, never clamped. Tag credprox.reason carries fixed values (above_ceiling).");
+
+    /// <summary>Swallowed usage-reader exceptions (M56 F-3); tag: <c>credprox.reason</c> (fixed values only: feed, complete).</summary>
+    internal static readonly Counter<long> ReadFailures = OperationsDiagnostics.Meter.CreateCounter<long>(
+        "credprox.usage.read_failures",
+        unit: "{failure}",
+        description: "Times a usage reader threw on a metered response and metering degraded it to unmetered (opted-in routes only); the caller's bytes are never affected. Tag credprox.reason carries fixed values (feed, complete).");
 
     /// <summary>The fixed status-class bucket for a status code — one of <c>1xx</c>…<c>5xx</c>.</summary>
     internal static string StatusClass(int statusCode) => statusCode switch

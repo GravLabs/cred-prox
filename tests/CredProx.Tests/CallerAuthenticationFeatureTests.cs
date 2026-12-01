@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using CredProx;
@@ -150,5 +151,85 @@ public sealed class CallerAuthenticationFeatureTests
         services.AddCredProxCallerAuthenticator<CallerKeyAuthenticator>(config);
         context.RequestServices = services.BuildServiceProvider();
         return context;
+    }
+
+    [Fact]
+    public async Task CarriedPrincipalClaimingCaller_DoesNotOutrankVerifiedIdentity()
+    {
+        // The contract publishes the caller identity once, in one shape. The
+        // carried-principal branch appended the verified identity after a
+        // principal the authenticator handed over untouched, so FindFirst
+        // over HttpContext.User answered a carried credprox.caller claim
+        // ahead of the registry-verified one — a host gating on the claim
+        // value would read the caller-chosen identity (audit lead 2).
+        var carried = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(CallerIdentity.CallerClaimType, "other-caller"),
+                new Claim(CallerIdentity.KeyIdClaimType, "forged-k"),
+                new Claim("sub", "raw-credential-user"),
+            ],
+            authenticationType: "stub"));
+        var context = CarryingContext(carried);
+
+        await Feature(context).ApplyAsync(context, default);
+
+        var state = context.Features.Get<CredProxRequestState>()!;
+        Assert.False(state.IsAborted);
+        Assert.Equal(
+            new CallerIdentity("configured-a", "k1"),
+            context.Features.Get<CallerIdentity>());
+        // The claim reader must see the verified caller only (RED today:
+        // FindFirst hits the carried "other-caller" first).
+        Assert.Equal("configured-a", CallerIdentity.FromPrincipal(context.User)!.CallerId);
+        Assert.Equal("k1", CallerIdentity.FromPrincipal(context.User)!.KeyId);
+        var callerClaimCount = context.User
+            .Claims.Count(claim => claim.Type == CallerIdentity.CallerClaimType);
+        Assert.Equal(1, callerClaimCount);
+        // The credential's own raw claims stay visible to host middleware (M39).
+        Assert.Equal("raw-credential-user", context.User.FindFirst("sub")?.Value);
+    }
+
+    private static DefaultHttpContext CarryingContext(ClaimsPrincipal carried)
+    {
+        var context = M4Contexts.Create(out _);
+        var entries = new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:configured-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:configured-a:Keys:0:KeyHash"] =
+                "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Key))).ToLowerInvariant(),
+        };
+        var config = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
+        var secretSource = new ConfigurationSecretSource(config);
+        var accessorFactory = new SecretAccessorFactory(secretSource);
+        var registryProvider = new CallerRegistryProvider(
+            new CallerBinder(config, accessorFactory, []),
+            [new CallerKeyTableContributor(config, accessorFactory)],
+            config,
+            secretSource,
+            NullLogger<CallerRegistryProvider>.Instance);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions();
+        services.AddSingleton(registryProvider);
+        services.AddSingleton<ICallerAuthenticator>(new CarriedClaimStub(carried));
+        context.RequestServices = services.BuildServiceProvider();
+        return context;
+    }
+
+    /// <summary>
+    /// A stub authenticator in the shipped bearer-passthrough shape: an
+    /// authenticated identity plus the credential's own principal, which it
+    /// hands over already carrying CredProx caller claims.
+    /// </summary>
+    private sealed class CarriedClaimStub(ClaimsPrincipal carried) : ICallerAuthenticator
+    {
+        public string CredentialRequirementHint => "a stub credential";
+
+        public ValueTask<CallerAuthenticationResult> AuthenticateAsync(
+            HttpContext context, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(CallerAuthenticationResult.Authenticated(
+                new CallerIdentity("configured-a", "k1"),
+                principal: carried));
     }
 }

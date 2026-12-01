@@ -1,0 +1,6 @@
+event: done
+data: {"choices":[],"usage":{"prompt_tokens":"abc","completiens":7,"completion_tokens":9}}
+
+: kee
+
+data

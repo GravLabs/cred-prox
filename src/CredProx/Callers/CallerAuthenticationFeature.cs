@@ -104,7 +104,22 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             {
                 // The credential's own principal stays visible so host middleware keeps
                 // seeing its raw claims (M39); the caller identity is added as one more
-                // identity, in the same shape the synthesized principal uses.
+                // identity, in the same shape the synthesized principal uses. The
+                // credprox.* claims belong to this stage alone: a carried principal
+                // that already names a caller would outrank the registry-verified
+                // identity through FindFirst insertion order, so every carried CredProx
+                // caller claim is dropped first — publication is once, in one shape.
+                foreach (var carriedIdentity in carried.Identities)
+                {
+                    foreach (var staleClaim in carriedIdentity.Claims
+                                 .Where(claim => claim.Type is CallerIdentity.CallerClaimType
+                                     or CallerIdentity.KeyIdClaimType
+                                     or CallerIdentity.ClientIdClaimType)
+                                 .ToList())
+                    {
+                        carriedIdentity.RemoveClaim(staleClaim);
+                    }
+                }
                 carried.AddIdentity(BuildCallerIdentity(identity));
                 context.User = carried;
             }

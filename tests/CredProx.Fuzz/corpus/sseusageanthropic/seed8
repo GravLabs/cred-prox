@@ -1,0 +1,4 @@
+event: message_delta
+data: {"type":"message_delta","usage":{"output_tokens":1,"deep":{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"usage":{"output_tokens":7}}}}}}}}}}}
+
+data: {"type":"message_delta","usage":{"output_tokens":2}}

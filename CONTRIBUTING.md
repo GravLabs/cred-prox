@@ -89,7 +89,7 @@ the definition of "tested".
 
 ## Versions
 
-`main` carries the next version with a `-dev` suffix (say `0.16.0-dev`). Release prep
+`main` carries the next version with a `-dev` suffix (say `0.x.y-dev` for the next planned `x.y`). Release prep
 sets the real number at tag time; until then nothing on `main` is publishable. The
 public API is stable within a minor version (`0.x.*`); API still settling carries
 `[Experimental("CREDPROX001")]` until 1.0.

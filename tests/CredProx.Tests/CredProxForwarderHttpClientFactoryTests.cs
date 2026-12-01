@@ -380,4 +380,24 @@ public sealed class CredProxForwarderHttpClientFactoryTests
         return (config, (ReloadableMemoryConfigurationProvider)config.Providers
             .OfType<ReloadableMemoryConfigurationProvider>().Single());
     }
+
+    [Fact]
+    public void ConfigureHandler_UnknownReferencedConnection_FailsClosed()
+    {
+        // Startup refuses a cluster referencing an unknown connection and the token
+        // client path throws on the identical state, but a refused connection
+        // rebind (the live registry keeps the previous generation) left the
+        // cluster client built with no certificate and no signal at all.
+        // Fail closed: the build names the connection it could not resolve.
+        var registry = new ConnectionRegistry(new Dictionary<string, ClientCertificateConnection>());
+        var collection = new ServiceCollection();
+        collection.AddSingleton(registry);
+        using var services = collection.BuildServiceProvider();
+        var factory = new TestFactory(services);
+        var metadata = new Dictionary<string, string> { [CredProxMetadata.Connection] = "ghost" };
+        using var handler = new SocketsHttpHandler();
+        var error = Assert.Throws<InvalidOperationException>(
+            () => factory.Configure(Context(metadata: metadata), handler));
+        Assert.Contains("ghost", error.Message);
+    }
 }

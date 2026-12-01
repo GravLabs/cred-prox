@@ -57,7 +57,7 @@ public sealed class ThrottleResilienceCompositionTests
     {
         var time = new FakeTimeProvider();
         var throttle = new CredProxThrottleFeature(new ClusterThrottleRegistry(new ThrottleOptions(), time), time);
-        var resilience = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions()));
+        var resilience = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance));
         return (throttle, resilience);
     }
 

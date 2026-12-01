@@ -24,8 +24,11 @@ Four properties the smoke checks:
 
 ## What you need
 
-Docker (`docker compose up`). No accounts — Keycloak 26 runs locally with an imported
-realm (standard token exchange is built in since 26.2). Users `alice`/`alice` and
+Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
+builds the sample's proxy and stand-in images from the repo tree
+(`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
+Keycloak 26 runs locally with an imported realm (standard token exchange is
+built in since 26.2). Users `alice`/`alice` and
 `bob`/`bob`; every secret here is a throwaway demo value inside containers that exist
 only for this example.
 

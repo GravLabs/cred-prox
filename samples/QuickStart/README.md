@@ -24,13 +24,16 @@ Then, in another terminal — note there is **no credential in this request**:
 curl -s http://localhost:5080/echo/headers
 ```
 
-The response is postman-echo's JSON, and it contains:
+The response is postman-echo's JSON. The key reaches the upstream, and response
+scrubbing — on by default — redacts its value before the caller sees the body:
 
 ```json
-{ "headers": { "x-api-key": "demo-static-key", ... } }
+{ "headers": { "X-API-Key": "[redacted]", ... } }
 ```
 
-The `X-API-Key` header was added by CredProx. The caller never had it.
+The `X-API-Key` header was added by CredProx. The caller never had it — and never
+sees it. (The offline check below proves both halves: the stub's journal shows the
+plain key arrived, the caller's echo shows it redacted.)
 
 ## The exact config
 

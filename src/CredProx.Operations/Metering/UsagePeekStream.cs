@@ -23,6 +23,12 @@ internal sealed class UsagePeekStream(Stream inner, IUsageReader reader, long ma
     private bool _feeding = true;
     private bool _completed;
 
+    /// <summary>Set once either reader-exception arm has caught (M56 F-3): the response kept
+    /// every byte, but metering degraded it to unmetered. The route's completion path reads
+    /// this to warn once per route; each catch also increments
+    /// <c>credprox.usage.read_failures</c>.</summary>
+    internal bool ReadFailed { get; private set; }
+
     public override bool CanRead => _inner.CanRead;
     public override bool CanSeek => false;
     public override bool CanWrite => false;
@@ -112,8 +118,13 @@ internal sealed class UsagePeekStream(Stream inner, IUsageReader reader, long ma
         }
         catch (Exception)
         {
-            // Metering failure never changes the caller's bytes; the response counts unmetered.
+            // Metering failure never changes the caller's bytes; the response counts
+            // unmetered. F-3 made the swallow observable, never louder on the wire: the
+            // failure is counted and flagged for the route's once-per-route warning.
             _feeding = false;
+            ReadFailed = true;
+            MeteringDiagnostics.ReadFailures.Add(1, new KeyValuePair<string, object?>(
+                MeteringDiagnostics.RejectedReasonTag, MeteringDiagnostics.FeedArmReason));
         }
     }
 
@@ -183,7 +194,12 @@ internal sealed class UsagePeekStream(Stream inner, IUsageReader reader, long ma
         }
         catch (Exception)
         {
-            // As in Feed: a reader that fails at completion changes nothing on the wire.
+            // As in Feed: a reader that fails at completion changes nothing on the wire —
+            // counted on the complete arm and flagged (F-3), same observability, same silence
+            // toward the caller.
+            ReadFailed = true;
+            MeteringDiagnostics.ReadFailures.Add(1, new KeyValuePair<string, object?>(
+                MeteringDiagnostics.RejectedReasonTag, MeteringDiagnostics.CompleteArmReason));
         }
     }
 }

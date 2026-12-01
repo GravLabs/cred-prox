@@ -92,6 +92,67 @@ under 0.11 → 0.12 is that shape.
 3. **Moved contracts are binary-breaking:** `ICallerStore` and `CallerKeyMatch` now
    live in `CredProx.Abstractions`; recompile against them.
 
+## 0.15 → 0.16: startup refusals and fail-closed behaviour
+
+No packages moved and nothing was renamed, so most hosts recompile clean. What
+changed is what is accepted: inputs a working 0.15.2 configuration could start
+with now refuse startup or fail closed at runtime. Every line maps to a
+`CHANGELOG.md` `[Unreleased]` entry; after recompiling, run your configuration's
+startup path once and your request tests.
+
+1. **A childless operations section now refuses startup.** Written as a single
+   value, a null entry, or an empty object, it registers nothing and used to
+   start and go silent at runtime; startup now refuses it and names the path.
+   Write the leg's options as settings under it, or remove the key to leave
+   that leg off.
+2. **Matrix-parameter dot segments are refused by the path gate.** The gate
+   strips `;parameter` from a segment before judging it, so a path like
+   `/v1/..;x/admin` is refused exactly like `/v1/../admin`; a literal `a..;x`
+   stays legal. A client that sent the disguised form now gets a refusal —
+   fix the client; no knob reopens this.
+3. **A cluster whose referenced connection cannot load fails closed.** When a
+   cluster references a connection the live registry does not hold, the cluster
+   client build is refused with a named error instead of building without its
+   client certificate. Fix the connection entry or remove the reference; other
+   clusters keep serving on their previous certificates through such a reload.
+4. **The completeness hold.** When a watched JSON config file fails to load,
+   CredProx now holds its last good registries, secrets, and (in the documented
+   YARP shape) route table until that file loads successfully again — the next
+   unrelated reload no longer rebinds against the partial file. A host that
+   relied on an unrelated reload applying a half-written file sees a held
+   state instead: one Error line per broken watched file and one Warning for
+   the episode total. Keep settings that must survive a broken file in a file
+   that loads; other consumers of the same file are not protected.
+5. **Carried `credprox.*` caller claims are stripped.** A token that already
+   carries CredProx's caller claim types no longer publishes them as part of
+   the verified identity — only claims CredProx minted survive. Anything that
+   forged caller claims inside a token it presented stops working; issue them
+   through CredProx.
+6. **Token client ids are honoured only from an accepted registry generation.**
+   A refused rebind can no longer retarget which client ids belong to which
+   caller. Nothing to do when client ids are registered through the documented
+   configuration; a live config edit that the validators refuse now changes
+   nothing.
+7. **Persistent token caches re-mint once.** The exchanged-token cache key
+   format changed (length-prefixed parts), so a host whose `ITokenCache`
+   persists across the upgrade sees every delegated token re-minted once,
+   after which caching resumes on the new keys (the CHANGELOG Known-issues
+   entry). Budget one round of vendor calls per credential and partition.
+8. **`DefaultCallerTokenMapper`'s three-argument constructor is obsolete.** It
+   still compiles but ignores its `IConfiguration` argument; move to the
+   two-argument constructor.
+9. **Response trailers are scrubbed like response headers.** A credential a
+   vendor echoes in an HTTP trailer no longer reaches an HTTP/2 caller. Names
+   are not scrubbed, values only: judge scrub coverage knowing a secret in a
+   header or trailer name still forwards.
+10. **Two new knobs bound metering and cache memory.**
+    `CredProx:Metering:MaxReportedTokensPerField` (default 100000000) refuses a
+    single reported token field above the ceiling and counts it in
+    `credprox.usage.rejected_reports`; `TokenCacheOptions.MaxTrackedKeys`
+    (default 10 000, `0` disables the sweep) bounds the token cache's
+    tracked-key table by sweeping only content-free entries. Nothing is
+    required; set them when a deployment's dimensions need other ceilings.
+
 ## 0.10 → 0.11, in one line
 
 Recompile only: the caller contract surface collapsed to single constructors with

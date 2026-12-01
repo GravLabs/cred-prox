@@ -160,8 +160,10 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // silent no-match impossible are owned here, with the key. The rules ride the
         // core's registry validation: host start AND every live rebind (ADR-0004), so a
         // configuration that drifts into a refused shape after start cannot take effect
-        // either. The core still accepts TokenClientIds as a caller key (a 0.11.0 config
-        // must bind) but reads no values.
+        // either. The core accepts TokenClientIds as a caller key (a 0.11.0 config must
+        // bind) and freezes each generation's accepted listing into the registry, so the
+        // mapper follows the accepted mapping — never live configuration a refused
+        // rebind left behind.
         services.AddCredProxCallerRegistryValidator<CallerTokenClientIdRules>();
 
         // AddSingleton, not TryAddSingleton: the config-bound options are what the token

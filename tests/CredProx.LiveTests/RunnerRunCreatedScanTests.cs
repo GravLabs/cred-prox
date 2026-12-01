@@ -307,10 +307,14 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
         var marked = typeof(RunnerRunCreatedScanTests).Assembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(ExecutesLiveRunner).IsAssignableFrom(t))
             .ToList();
-        // equality, not a floor (m46u finding 3): eight measured 2026-11-22, twelve
-        // measured 2026-11-25 - a dropped marker must not stay GREEN as merely
-        // the ninth of "at least eight":
-        Assert.True(marked.Count == 12, $"expected 12 classes deriving ExecutesLiveRunner, found {marked.Count} (twelve measured 2026-11-25)");
+        // equality, not a floor (m46u finding 3): eight measured 2026-11-22,
+        // twelve measured 2026-11-25, thirteen measured 2026-11-29 (the arms
+        // guard reads the runner through LocateRunner()) - a dropped marker
+        // must not stay GREEN as merely the ninth of "at least eight":
+        Assert.True(
+            marked.Count == 13,
+            $"expected 13 classes deriving ExecutesLiveRunner, found {marked.Count} "
+            + "(thirteen measured 2026-11-29)");
 
         foreach (var type in marked)
         {
@@ -437,7 +441,9 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
             }
         }
 
-        Assert.True(seen == 12, $"source text declares {seen} marked classes, expected 12 (measured 2026-11-25)");
+        Assert.True(
+            seen == 13,
+            $"source text declares {seen} marked classes, expected 13 (measured 2026-11-29)");
         Assert.True(offenders.Count == 0,
             $"marked class names carrying a runner filter token would be selected by that leg: {string.Join(", ", offenders)}");
     }

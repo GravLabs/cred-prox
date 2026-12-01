@@ -14,7 +14,7 @@ namespace CredProx;
 /// event's terminator is held for exactly that. Events whose <c>data</c> payload is not
 /// valid JSON, or holds no usage, are unmetered.
 /// </summary>
-internal sealed class AnthropicSseUsageReader : IUsageReader
+internal sealed class AnthropicSseUsageReader(CredProxMeteringOptions? options = null) : IUsageReader
 {
     internal const int MaxEventBytes = 64 * 1024;
 
@@ -26,6 +26,14 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
     private byte[] Frame => _frameBuffer ??= new byte[MaxEventBytes];
     private int _length;
     private int _scanStart;
+    private int _frameStart; // window head; consumed bytes stay as dead headroom until an append reclaims them
+
+    /// <summary>
+    /// Bytes the frame buffer has physically moved. Witness for the vendor-burst copy
+    /// bound test (the UsageJsonWalker.BytesScanned shape established for the JSON path);
+    /// the per-event full-remainder drain copy is what that bound pins.
+    /// </summary>
+    internal long FrameCopyBytes { get; private set; }
 
     // While an oversized event is being skipped, the last three bytes are kept: an event
     // terminator (longest spelling \r\n\r\n is four bytes, so three held plus one new is
@@ -34,9 +42,27 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
     private int _tailLength;
     private bool _skipEvent;
 
+    // M56 F-1: a single reported field above this ceiling is refused, never clamped. The
+    // default-options fallback exists only for direct constructions (tests, fuzz): the
+    // metering path resolves this reader through DI, which passes the live options
+    // singleton. The fallback must not allocate per instance — readers are constructed
+    // per response to probe selection — hence the shared static.
+    private static readonly CredProxMeteringOptions DefaultOptions = new();
+    private readonly long _maxTokensPerField =
+        options?.MaxReportedTokensPerField ?? DefaultOptions.MaxReportedTokensPerField;
+
     public long? InputTokens { get; private set; }
 
     public long? OutputTokens { get; private set; }
+
+    public int RejectedReportedFields { get; private set; }
+
+    private void ReportRejection()
+    {
+        RejectedReportedFields++;
+        MeteringDiagnostics.RejectedReports.Add(1, new KeyValuePair<string, object?>(
+            MeteringDiagnostics.RejectedReasonTag, MeteringDiagnostics.AboveCeilingReason));
+    }
 
     public string Format => "anthropic";
 
@@ -70,13 +96,24 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
                 _tailLength = 0;
                 _length = 0;
                 _scanStart = 0;
+                _frameStart = 0;
                 position += Math.Max(boundaryStart + boundaryLength - tailLength, 0);
                 continue;
             }
 
-            var room = MaxEventBytes - _length;
-            var take = Math.Min(room, rest.Length);
-            rest[..take].CopyTo(Frame.AsSpan(_length));
+            var take = Math.Min(MaxEventBytes - _length, rest.Length);
+            if (MaxEventBytes - (_frameStart + _length) < take)
+            {
+                // The cursor left dead headroom blocking this append: reclaim it. This is
+                // the frame's only physical move, and at most one per delivered chunk —
+                // the per-event down-shift it replaces made a burst of tiny events
+                // quadratic work on the response copy path (vendor-burst bound cell).
+                Frame.AsSpan(_frameStart, _length).CopyTo(Frame);
+                FrameCopyBytes += _length;
+                _frameStart = 0;
+            }
+
+            rest[..take].CopyTo(Frame.AsSpan(_frameStart + _length));
             _length += take;
             position += take;
             DrainFrame();
@@ -86,8 +123,9 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
         {
             // A trailing incomplete event: parse attempt anyway — a provider that ends the
             // stream after a final event without its blank line still gets that event read.
-            ObserveEvent(Frame.AsSpan(0, _length));
+            ObserveEvent(Frame.AsSpan(_frameStart, _length));
             _length = 0;
+            _frameStart = 0;
         }
     }
 
@@ -101,10 +139,10 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
         var consumedAny = false;
         while (true)
         {
-            // Scan only the valid window: bytes beyond _length are stale frame memory
-            // (down-shifted copies leave their predecessor behind) and must never read as
-            // a boundary.
-            var index = IndexOfBoundary(Frame.AsSpan(_scanStart, _length - _scanStart));
+            // Scan only the valid window: bytes past the window are stale frame memory
+            // (the cursor leaves its predecessor behind) and must never read as a
+            // boundary.
+            var index = IndexOfBoundary(Frame.AsSpan(_frameStart + _scanStart, _length - _scanStart));
             if (index < 0)
             {
                 _scanStart = Math.Max(0, _length - 3);
@@ -113,10 +151,9 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
 
             index += _scanStart;
             var frame = Frame;
-            var boundaryLength = BoundaryLength(frame.AsSpan(index), _length - index);
-            ObserveEvent(frame.AsSpan(0, index));
-            frame.AsSpan(index + boundaryLength, _length - index - boundaryLength)
-                .CopyTo(frame);
+            var boundaryLength = BoundaryLength(frame.AsSpan(_frameStart + index), _length - index);
+            ObserveEvent(frame.AsSpan(_frameStart, index));
+            _frameStart += index + boundaryLength;
             _length -= index + boundaryLength;
             _scanStart = 0;
             consumedAny = true;
@@ -128,9 +165,10 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
             // terminator is still recognised while skipping.
             _skipEvent = true;
             _tailLength = 0;
-            KeepTail(Frame.AsSpan(_length - 3, 3));
+            KeepTail(Frame.AsSpan(_frameStart + _length - 3, 3));
             _length = 0;
             _scanStart = 0;
+            _frameStart = 0;
         }
 
         return consumedAny;
@@ -347,21 +385,47 @@ internal sealed class AnthropicSseUsageReader : IUsageReader
     {
         // A non-positive count is not a report: the field stays as it was (null when never
         // reported), the stance the counter descriptions advertise. A hostile or buggy
-        // vendor body must never drive a monotonic counter down.
+        // vendor body must never drive a monotonic counter down. F-1: a count above
+        // CredProx:Metering:MaxReportedTokensPerField is refused too — counted in
+        // credprox.usage.rejected_reports, never clamped into the field.
+        // F-8: a value that is not a JSON number is not a report either. The documented
+        // contract of JsonElement.TryGetInt64: it throws InvalidOperationException when
+        // ValueKind is not Number, and it does not parse a JSON string value; it returns
+        // false on range overflow or on a lossy value such as a fractional number.
+        // Witnessed on net10.0 across every non-Number kind. So the kind is checked
+        // first and nothing escapes ApplyUsage; the same
+        // decline-is-not-failure stance INFO-a recorded and the single-pass JSON walker
+        // keeps, where only Number tokens are ever metered.
         if (usage.TryGetProperty("input_tokens", out var input)
+            && input.ValueKind == JsonValueKind.Number
             && input.TryGetInt64(out var inputTokens)
             && inputTokens > 0)
         {
-            InputTokens = inputTokens;
+            if (inputTokens > _maxTokensPerField)
+            {
+                ReportRejection();
+            }
+            else
+            {
+                InputTokens = inputTokens;
+            }
         }
 
         // message_delta reports output usage cumulatively: the last positive value seen is
         // final, and a zero or negative that arrives later does not overwrite one.
         if (usage.TryGetProperty("output_tokens", out var output)
+            && output.ValueKind == JsonValueKind.Number
             && output.TryGetInt64(out var outputTokens)
             && outputTokens > 0)
         {
-            OutputTokens = outputTokens;
+            if (outputTokens > _maxTokensPerField)
+            {
+                ReportRejection();
+            }
+            else
+            {
+                OutputTokens = outputTokens;
+            }
         }
     }
 }

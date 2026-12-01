@@ -21,6 +21,9 @@ public sealed class CredProxStartupValidatorTests
     {
         public List<string> Messages { get; } = [];
 
+        /// <summary>Level-pinned witness for cells that pin a line to one level (the caller-admission line).</summary>
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -30,7 +33,12 @@ public sealed class CredProxStartupValidatorTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+            Func<TState, Exception?, string> formatter)
+        {
+            var message = formatter(state, exception);
+            Messages.Add(message);
+            Entries.Add((logLevel, message));
+        }
     }
 
     /// <summary>A proxy configuration face for the stub provider (YARP exposes no concrete one).</summary>
@@ -682,6 +690,73 @@ public sealed class CredProxStartupValidatorTests
         await validator.StartAsync(default); // no throw: the section is accepted with the add-on
     }
 
+    [Theory]
+    [InlineData("CredProx:Throttling", "true")] // JSON "Throttling":"true" or env CredProx__Throttling=true
+    [InlineData("CredProx:Resilience", "on")]
+    [InlineData("CredProx:Health", "")]         // empty env value — the key is still present
+    [InlineData("CredProx:Metering", "true")]
+    public async Task OperationsSectionWrittenAsOneValue_RefusesAtStartup(string path, string value)
+    {
+        // An operations section written as a scalar carries the operator's intent but
+        // has no child keys, so AddOperations registers no leg for it. Serving anyway
+        // would leave the intended throttle/resilience/health/metering control inert —
+        // exactly what the leg guard exists to prevent — so startup must refuse it by
+        // name instead of only refusing the with-children shape.
+        var configuration = Config((path, value));
+        using var services = BuildServices(configuration);
+        var validator = Validator(services, configuration);
+
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => validator.StartAsync(default));
+        Assert.Contains(
+            $"The '{path}' section carries no settings under it",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task OperationsSectionWrittenAsNullEntry_RefusesAtStartup()
+    {
+        // "CredProx": { "Health": null } — the key is materialized with a null value.
+        // Same inert-control trap as the scalar: present, childless, no leg registered.
+        var configuration = Config(("CredProx:Health", null));
+        using var services = BuildServices(configuration);
+        var validator = Validator(services, configuration);
+
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => validator.StartAsync(default));
+        Assert.Contains(
+            "The 'CredProx:Health' section carries no settings under it",
+            error.Message);
+    }
+
+    [Fact]
+    public void OperationsSectionsWrittenWithoutSettings_AreAllMaterializedAsKeys()
+    {
+        // Observed configuration-layer fact behind the refusal's predicate: every
+        // childless shape the audit names — scalar value, null value, and empty object
+        // — materializes as a key entry (the empty object and the null as null-valued
+        // keys), none as children. So a key-presence check reaches all three shapes,
+        // and none of them is the truly-absent shape the leg stays off for. Checked
+        // once here at the layer that decides it, not assumed.
+        var json = """{"CredProx":{"Metering":{},"Health":null,"Throttling":"true"}}""";
+        var root = new ConfigurationBuilder()
+            .AddJsonStream(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
+            .Build();
+
+        foreach (var path in new[] { "CredProx:Metering", "CredProx:Health", "CredProx:Throttling" })
+        {
+            var section = root.GetSection(path);
+            Assert.Empty(section.GetChildren());
+            Assert.Contains(
+                root.AsEnumerable(),
+                kv => kv.Key.Equals(path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.Equal("true", root["CredProx:Throttling"]);
+        Assert.Null(root["CredProx:Metering"]);
+        Assert.Null(root["CredProx:Health"]);
+    }
+
     [Fact]
     public async Task AllThreeOperationsSections_WithoutTheAddOn_RefuseTogether()
     {
@@ -728,5 +803,263 @@ public sealed class CredProxStartupValidatorTests
         var validator = Validator(services, configuration);
 
         await validator.StartAsync(default);
+    }
+
+    [Fact]
+    public async Task CoreOnlyHost_EnumerableFeatureReadsAreNull_SectionStillRefused()
+    {
+        // F-5 (4c) validator :296/:299/:302 (mutants 5107/5109/5111, fold survivors).
+        // A core-only host has no registrations for the add-on's abstractions, and
+        // MS.DI GetService(typeof(IEnumerable<T>)) returns NULL at zero registrations
+        // (GetServices<T>() is the non-null API) - the "?? []" fallbacks are live code,
+        // not dead: remove one and the gate NREs before the operator ever sees the
+        // missing-package refusal. The full test host keeps these ids alive because
+        // something there registers the contracts; this wrapper makes the host
+        // observably core-only for exactly the three reads the gate performs.
+        var configuration = Config(("CredProx:Throttling:PermitsPerInterval", "10"));
+        using var services = BuildServices(configuration);
+        var validator = Validator(new CoreOnlyHost(services), configuration);
+
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => validator.StartAsync(default));
+        Assert.Equal("CredProx", error.OptionsName); // :168 - the name every refusal carries
+        Assert.Contains(
+            "The 'CredProx:Throttling' section needs the CredProx.Operations package: ",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task UnwrappedProviderWarning_MergesBothSourcesJoinedByCommaSpace()
+    {
+        // F-5 (4c) validator :231-233 (mutant 5076, fold survivor): the runtime-unwrapped
+        // provider (a constructor provider that is not completeness-held) and the
+        // registration-time skipped names merge into ONE warning, joined with ", ".
+        // Emptying the separator glues operator-visible names together; Contains checks
+        // each name survives that, so the whole formatted line is pinned here.
+        var configuration = Config();
+        using var services = BuildServices(configuration, mutateServices: s =>
+            s.AddSingleton(new ProxyConfigUnwrappedRegistrations(["Zeta.Provider", "Alpha.Provider"])));
+        var validator = Validator(services, configuration, new ProxySpec(
+            [new RouteConfig
+            {
+                RouteId = "r1",
+                ClusterId = "c1",
+                Match = new RouteMatch { Path = "/r1/{**catch-all}" },
+                Metadata = new Dictionary<string, string>
+                {
+                    [CredProxMetadata.Credential] = "contoso",
+                    [CredProxMetadata.Destination] = "acme",
+                },
+            }],
+            [new ClusterConfig { ClusterId = "c1" }]));
+
+        await validator.StartAsync(default); // the gap is a warning, not a failure
+
+        var warning = Assert.Single(_logger.Entries,
+            e => e.Level == LogLevel.Warning && e.Message.Contains("not wrapped", StringComparison.Ordinal));
+        Assert.Equal(
+            "CredProx completeness hold: proxy configuration provider(s) "
+            + $"{typeof(StubProxyConfigProvider).FullName}, Zeta.Provider, Alpha.Provider "
+            + "are not wrapped by the completeness hold (registered after AddCredProx, keyed, "
+            + "or outside its chain); their route tables are not protected when a configuration "
+            + "file fails to load.",
+            warning.Message);
+    }
+
+    /// <summary>
+    /// F-5 (4c): observably core-only. Returns null for exactly the three enumerable
+    /// feature reads RejectUnregisteredOperationsSections makes - what MS.DI itself
+    /// returns for those types on a host without the add-on - and delegates everything
+    /// else unchanged, so the rest of the gate runs against the real services.
+    /// </summary>
+    private sealed class CoreOnlyHost(IServiceProvider inner) : IServiceProvider
+    {
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(IEnumerable<IPipelineFeature>)
+                || serviceType == typeof(IEnumerable<ICredentialHealthProbe>)
+                || serviceType == typeof(IEnumerable<IResponseFeature>))
+            {
+                return null;
+            }
+
+            return inner.GetService(serviceType);
+        }
+    }
+
+    // ---- the caller-admission startup line: one Information line naming the LIVE
+    // admission mechanisms, so a missing one is visible (configuration cannot tell an
+    // empty section from an absent one). Names only — never configuration values. ----
+
+    private sealed class F4StubAuthenticator : ICallerAuthenticator
+    {
+        public string CredentialRequirementHint => "f4 stub credential";
+
+        public ValueTask<CallerAuthenticationResult> AuthenticateAsync(
+            Microsoft.AspNetCore.Http.HttpContext context, CancellationToken cancellationToken)
+            => ValueTask.FromResult(CallerAuthenticationResult.NoCredential());
+    }
+
+    private List<(LogLevel Level, string Message)> AdmissionLines() => _logger.Entries
+        .Where(e => e.Level == LogLevel.Information && e.Message.Contains("caller admission", StringComparison.Ordinal))
+        .ToList();
+
+    [Fact]
+    public async Task CallerAdmissionLine_KeysAndTokens_AreBothNamedAndNoConfigValueAppears()
+    {
+        var keyHash = "sha256:" + new string('b', 64);
+        var extras = new (string Key, string? Value)[]
+        {
+            ("CredProx:Callers:app-a:Keys:0:KeyId", "k-f4"),
+            ("CredProx:Callers:app-a:Keys:0:KeyHash", keyHash),
+            ("CredProx:Callers:app-a:Operations:0:Route", "r1"),
+            ("CredProx:Callers:app-a:Operations:0:Methods:0", "GET"),
+            ("CredProx:CallerToken:Authority", "https://authority-f4.sentinel.example"),
+            ("CredProx:CallerToken:Audience", "audience-f4-sentinel"),
+        };
+        var configuration = Config(extras);
+        using var services = BuildServices(
+            configuration,
+            mutate: e => { foreach (var (key, value) in extras) e[key] = value; },
+            mutateServices: s =>
+            {
+                s.AddCredProxCallerAuthentication(Config(extras));
+                s.AddCredProxCallerTokenAuthentication(Config(extras));
+            });
+        var validator = Validator(
+            services,
+            configuration,
+            new ProxySpec([new RouteConfig { RouteId = "r1" }]));
+
+        await validator.StartAsync(default);
+
+        var line = Assert.Single(AdmissionLines());
+        Assert.Equal("CredProx caller admission mechanisms live at startup: caller keys, caller tokens.", line.Message);
+        Assert.DoesNotContain(_logger.Entries, e =>
+            e.Message.Contains("authority-f4", StringComparison.Ordinal)
+            || e.Message.Contains("audience-f4-sentinel", StringComparison.Ordinal)
+            || e.Message.Contains(keyHash, StringComparison.Ordinal));
+    }
+
+    // ---- F-5: a secret source not backed by configuration gets one Information line
+    // naming which hold parts still apply (the non-configuration-root line's shape);
+    // a configuration-backed host gets no such line — the announcement is per shape,
+    // not noise on every start. ----
+
+    private sealed class ManualSecretSource : ISecretSource
+    {
+        public string Scheme => "secret";
+
+        public ValueTask<string?> GetSecretAsync(string name, CancellationToken cancellationToken)
+            => ValueTask.FromResult<string?>(name == "contoso-key" ? "value" : null);
+
+        public Microsoft.Extensions.Primitives.IChangeToken GetChangeToken()
+            => new Microsoft.Extensions.Primitives.CancellationChangeToken(new CancellationTokenSource().Token);
+    }
+
+    private List<(LogLevel Level, string Message)> SecretSourceLines() => _logger.Entries
+        .Where(e => e.Level == LogLevel.Information
+            && e.Message.Contains("secret source", StringComparison.Ordinal))
+        .ToList();
+
+    [Fact]
+    public async Task NonConfigSecretSource_OneInformationLineNamesSourceAndInactiveHold()
+    {
+        // Replaced from the old wording (slice-7 Tier B): the previous text claimed the
+        // registry and route-table parts stay active with a replaced source. Nothing
+        // can — the completeness tracker exists only inside the configuration-backed
+        // source, so a replaced host leaves no tracker anywhere. One line, named and true.
+        var configuration = Config();
+        using var services = BuildServices(
+            configuration,
+            mutateServices: s => s.AddSingleton<ISecretSource, ManualSecretSource>());
+        var validator = Validator(
+            services,
+            configuration,
+            new ProxySpec([new RouteConfig { RouteId = "r1" }]));
+
+        await validator.StartAsync(default);
+
+        var line = Assert.Single(SecretSourceLines());
+        Assert.Equal(
+            $"CredProx completeness hold: the secret source {typeof(ManualSecretSource).FullName} "
+            + "is not backed by configuration, so no completeness tracker exists on this host "
+            + "and the completeness hold is inactive: registry rebinds and route-table rebuilds "
+            + "against the configuration files are not held when a watched file fails to load, "
+            + "and the credential, destination and connection registries rebind only "
+            + "when that source's own change token fires (the caller and kill-switch registries "
+            + "also follow configuration reloads).",
+            line.Message);
+    }
+
+    [Fact]
+    public async Task ConfigBackedSecretSource_GetsNoSecretSourceLine()
+    {
+        var configuration = Config();
+        using var services = BuildServices(configuration);
+        var validator = Validator(
+            services,
+            configuration,
+            new ProxySpec([new RouteConfig { RouteId = "r1" }]));
+
+        await validator.StartAsync(default);
+
+        Assert.Empty(SecretSourceLines());
+    }
+
+    [Fact]
+    public async Task CallerAdmissionLine_KeysOnly_OmitsCallerTokens()
+    {
+        var extras = new (string Key, string? Value)[]
+        {
+            ("CredProx:Callers:app-a:Keys:0:KeyId", "k1"),
+            ("CredProx:Callers:app-a:Keys:0:KeyHash", "sha256:" + new string('a', 64)),
+            ("CredProx:Callers:app-a:Operations:0:Route", "r1"),
+            ("CredProx:Callers:app-a:Operations:0:Methods:0", "GET"),
+        };
+        var configuration = Config(extras);
+        using var services = BuildServices(
+            configuration,
+            mutate: e => { foreach (var (key, value) in extras) e[key] = value; },
+            mutateServices: s => s.AddCredProxCallerAuthentication(Config(extras)));
+        var validator = Validator(
+            services,
+            configuration,
+            new ProxySpec([new RouteConfig { RouteId = "r1" }]));
+
+        await validator.StartAsync(default);
+
+        var line = Assert.Single(AdmissionLines());
+        Assert.Equal("CredProx caller admission mechanisms live at startup: caller keys.", line.Message);
+    }
+
+    [Fact]
+    public async Task CallerAdmissionLine_NothingRegistered_SaysNone()
+    {
+        var configuration = Config();
+        using var services = BuildServices(configuration);
+        var validator = Validator(services, configuration);
+
+        await validator.StartAsync(default);
+
+        var line = Assert.Single(AdmissionLines());
+        Assert.Equal("CredProx caller admission mechanisms live at startup: none.", line.Message);
+    }
+
+    [Fact]
+    public async Task CallerAdmissionLine_ThirdPartyAuthenticator_IsNamedByType()
+    {
+        var configuration = Config();
+        using var services = BuildServices(
+            configuration,
+            mutateServices: s => s.AddSingleton<ICallerAuthenticator>(new F4StubAuthenticator()));
+        var validator = Validator(services, configuration);
+
+        await validator.StartAsync(default);
+
+        var line = Assert.Single(AdmissionLines());
+        Assert.Contains("F4StubAuthenticator", line.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("caller keys", line.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("caller tokens", line.Message, StringComparison.Ordinal);
     }
 }

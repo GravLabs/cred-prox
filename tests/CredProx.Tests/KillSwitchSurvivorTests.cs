@@ -265,4 +265,35 @@ public sealed class KillSwitchSurvivorTests
             logs);
         Assert.True(provider.Current.IsClusterDisabled("acme")); // previous state still serving
     }
+
+    [Fact]
+    public void Reload_KillSwitchEdit_FollowsConfigurationReloads_WithAReplacedSecretSource()
+    {
+        // Flipping a switch IS editing configuration. A host that replaces ISecretSource with
+        // a plain implementation resolves secrets from the same configuration, but that
+        // source's change token fires only when the host itself raises it — so a
+        // configuration reload must still rebind the switch, the way the caller registry
+        // already follows reloads. Otherwise an operator edit leaves the switch stuck on the
+        // previous setting with no way to flip it short of a restart. This stub source's
+        // token is NEVER fired: only the configuration reload can rebind the provider.
+        var source = new ReloadableMemoryConfigurationSource(
+            new Dictionary<string, string?> { ["CredProx:KillSwitch:Clusters:0"] = "acme" });
+        var config = new ConfigurationBuilder().Add(source).Build();
+        var provider = new KillSwitchRegistryProvider(
+            new KillSwitchBinder(config),
+            new StubSecretSource(new ManualChangeToken()),
+            NullLogger<KillSwitchRegistryProvider>.Instance,
+            configuration: config);
+
+        Assert.True(provider.Current.IsClusterDisabled("acme")); // initial bind from the reloadable source
+        Assert.False(provider.Current.IsClusterDisabled("beta"));
+
+        ((ReloadableMemoryConfigurationProvider)config.Providers
+            .OfType<ReloadableMemoryConfigurationProvider>().Single()).Set("CredProx:KillSwitch:Clusters:0", "beta");
+        ((ReloadableMemoryConfigurationProvider)config.Providers
+            .OfType<ReloadableMemoryConfigurationProvider>().Single()).Reload();
+
+        Assert.True(provider.Current.IsClusterDisabled("beta")); // the reload re-armed the switch
+        Assert.False(provider.Current.IsClusterDisabled("acme"));
+    }
 }

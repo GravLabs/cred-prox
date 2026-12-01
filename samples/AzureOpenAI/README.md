@@ -40,6 +40,45 @@ cd samples/AzureOpenAI
 The stand-in (`StubApi/`) answers `POST /openai/deployments/<name>/chat/completions` only with a
 bearer token, refuses `api-key`, and returns a canned completion with a `usage` object.
 
+### Run the same world yourself (no repo tests, no Azure, no billable call)
+
+Terminal 1 — the stand-in on `:8106`:
+
+```bash
+cd samples/AzureOpenAI
+dotnet run --project StubApi
+```
+
+Terminal 2 — the host, repointed at the stand-in. `AZURE_POD_IDENTITY_AUTHORITY_HOST`
+makes the ambient `DefaultAzureCredential` take its token from the stub's managed-identity
+endpoint (nothing touches `az login`), and the two config overrides move **both** the
+destination template (what admits the request) and the cluster address (where it
+forwards) to the stub:
+
+```bash
+env AZURE_POD_IDENTITY_AUTHORITY_HOST=http://localhost:8106 \
+    CredProx__Destinations__azureopenai__Template=http://localhost:8106 \
+    ReverseProxy__Clusters__azureopenai__Destinations__azureopenai__Address=http://localhost:8106/ \
+    dotnet run
+```
+
+Terminal 3 — call through the proxy and read the stand-in's witnesses:
+
+```bash
+curl -sS 'http://localhost:5108/aoai/openai/deployments/gpt-4o/chat/completions?api-version=2024-06-01' \
+  -H "X-CredProx-Key: azureopenai-demo-chat-key-1" -H "content-type: application/json" \
+  -d '{"messages":[{"role":"user","content":"ping"}]}'
+# {"id":"chatcmpl-standin","object":"chat.completion","created":1730000000,"model":"gpt-4o","choices":[{"index":0,"message":{"role":"assistant","content":"offline stand-in completion"},"finish_reason":"stop"}],"usage":{"prompt_tokens":9,"completion_tokens":7,"total_tokens":16}}
+
+curl -s http://localhost:8106/__last
+# {"path":"/openai/deployments/gpt-4o/chat/completions","authorization":"Bearer aoai-offline-canned-bearer-token","api_key_present":false}
+```
+
+`__last` is the keyless promise at the vendor: an Entra-style bearer arrived and no
+`api-key` was present. The deployment allow-list is checkable the same way — `gpt-41`
+with the same `chat-app` key answers 403 `credprox.operation_not_allowed`, and
+`curl http://localhost:8106/__calls` still counts only the one admitted chat call.
+
 ## Point it at a real resource
 
 1. Give the host's identity a role on the resource (e.g. **Cognitive Services OpenAI User** —

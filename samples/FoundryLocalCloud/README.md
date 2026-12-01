@@ -26,11 +26,16 @@ bodies.
 ## Run it offline (stub upstreams)
 
 ```bash
-dotnet run --project samples/FoundryLocalCloud --environment Development
+dotnet run --project samples/FoundryLocalCloud/StubApi    # stand-in for both arms: 8103 local shape, 8104 Anthropic shape
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project samples/FoundryLocalCloud
 ```
 
 `StubApi/` answers both arms on loopback (local shape on 8103, Anthropic shape behind a
-demo key on 8104). With `Metrics__Console=true` the CredProx meter prints to the console:
+demo key on 8104) — run it first, in its own terminal. The Development repoint must come
+from `ASPNETCORE_ENVIRONMENT`: `dotnet run --environment` takes a `NAME="VALUE"` pair and
+does not set it, so with that flag the offline run still sends the cloud call to the real
+`api.anthropic.com` and the local call to your real Foundry Local. With
+`Metrics__Console=true` the CredProx meter prints to the console:
 
 ```bash
 curl -sS http://localhost:5106/gateway/v1/chat/completions \

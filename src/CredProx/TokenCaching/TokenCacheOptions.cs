@@ -11,6 +11,7 @@ public sealed class TokenCacheOptions
     private double _refreshFraction = 0.8;
     private TimeSpan _skew = TimeSpan.FromSeconds(30);
     private TimeSpan _negativeCacheTtl = TimeSpan.FromSeconds(5);
+    private int _maxTrackedKeys = 10_000;
 
     /// <summary>
     /// The fraction of a token's lifetime after which it is refreshed early, counting from
@@ -63,6 +64,30 @@ public sealed class TokenCacheOptions
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
             _negativeCacheTtl = value;
+        }
+    }
+
+    /// <summary>
+    /// The ceiling the cache aims at for the number of <c>(credential, partition)</c> keys
+    /// it tracks. Once the table passes it, an entry that holds nothing servable — an
+    /// expired token, an expired negative-cache entry, a key cleared by
+    /// <see cref="InMemoryTokenCache.Invalidate"/> with no fetch in flight — is dropped on
+    /// the next fetch, so per-key bookkeeping cannot grow without bound along a
+    /// caller-influenced partition dimension. Entries that still serve — a live token, a
+    /// negative entry inside <see cref="NegativeCacheTtl"/>, a fetch in flight — are never
+    /// dropped, so the table may exceed this ceiling by the number of keys that are
+    /// actually serving; dropping a content-free entry only costs a fetch that had to
+    /// happen anyway. The default is 10 000; <c>0</c> disables sweeping entirely, for hosts
+    /// that bound key cardinality themselves.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int MaxTrackedKeys
+    {
+        get => _maxTrackedKeys;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
+            _maxTrackedKeys = value;
         }
     }
 }

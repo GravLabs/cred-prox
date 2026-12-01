@@ -128,7 +128,14 @@ public static class CredProxServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.TryAddSingleton<ISecretSource>(new ConfigurationSecretSource(configuration));
+        // The completeness hold logs through the host's logging (same pattern as the registry
+        // registrations below); AddLogging is idempotent where the host already configured it.
+        services.AddLogging();
+
+        // Factory, not instance: the source's completeness hold logs through the host's logging.
+        services.TryAddSingleton<ISecretSource>(sp => new ConfigurationSecretSource(
+            configuration,
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConfigurationCompleteness>>()));
         services.TryAddSingleton<SecretAccessorFactory>();
         services.TryAddSingleton<SecretReferenceValidator>();
         return services;

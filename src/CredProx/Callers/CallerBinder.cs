@@ -101,6 +101,7 @@ internal sealed class CallerBinder
     {
         var errors = new List<string>();
         var callers = new Dictionary<string, CallerDefinition>(StringComparer.OrdinalIgnoreCase);
+        var tokenClientIds = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var entries = new List<CallerRegistryEntry>();
 
         foreach (var section in _configuration.GetSection("CredProx:Callers").GetChildren())
@@ -109,6 +110,18 @@ internal sealed class CallerBinder
             if (TryBindOne(section, errors, out var definition))
             {
                 callers[section.Key] = definition;
+                // Freeze the accepted token client id listing with this generation:
+                // the token mapper follows the generation that serves, so an edit
+                // the validators refused cannot retarget which caller owns an id.
+                var listedClients = new List<string>();
+                foreach (var client in section.GetSection("TokenClientIds").GetChildren())
+                {
+                    if (!string.IsNullOrEmpty(client.Value))
+                    {
+                        listedClients.Add(client.Value);
+                    }
+                }
+                tokenClientIds[section.Key] = listedClients;
             }
         }
 
@@ -122,7 +135,7 @@ internal sealed class CallerBinder
             errors.AddRange(validator.Validate(entries));
         }
 
-        return (errors.Count == 0 ? new CallerRegistry(callers) : null, errors);
+        return (errors.Count == 0 ? new CallerRegistry(callers, tokenClientIds) : null, errors);
     }
 
     private bool TryBindOne(IConfigurationSection section, List<string> errors, out CallerDefinition definition)
@@ -130,9 +143,10 @@ internal sealed class CallerBinder
         var callerId = section.Key;
         RejectUnknownKeys(section, callerId, errors);
 
-        // Keys and TokenClientIds are accepted-but-unread configuration sections: each
-        // feature package validates its own entries through ICallerRegistryValidator, on
-        // this bind and on every rebind. The core binds the policy only.
+        // Keys is accepted-but-unread, and TokenClientIds is frozen into the accepted
+        // generation by the bind loop but not checked here: each feature package
+        // validates its own entries through ICallerRegistryValidator, on this bind and
+        // on every rebind. The core binds the policy only.
         var operations = new List<CallerOperationRule>();
         foreach (var ruleSection in section.GetSection("Operations").GetChildren())
         {

@@ -23,6 +23,9 @@ namespace CredProx;
 /// fails — refused shape, or a contributor (key table)
 /// that cannot build — keeps the previous generation and logs one error line naming the
 /// reason: a bad reload must not turn a running proxy into one that authenticates nobody.
+/// The config-backed secret source refreshes its snapshot only from a completely-loaded
+/// configuration (see <see cref="IConfigurationBackedSecretSource.CaptureConfigurationValues"/>)
+/// — on a failed load, the previous registry AND its secrets are kept.
 /// </summary>
 [Experimental("CREDPROX001")]
 public sealed class CallerRegistryProvider
@@ -148,6 +151,15 @@ public sealed class CallerRegistryProvider
     {
         lock (_rebindGate)
         {
+            // Completeness hold (lead ruling 2026-11-27 18:03Z): while a watched config file
+            // failed to load, bind against the partial configuration would drop the callers it
+            // defines. Skipped BEFORE the stamp and token bookkeeping: the recovery reload's
+            // next trigger still sees its own fresh signal and rebinds normally.
+            if (_secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
+            {
+                return;
+            }
+
             var secretToken = _secretToken;
             var secretChanged = secretToken is null || secretToken.HasChanged;
             var stamp = ComputeAttemptStamp();

@@ -34,7 +34,10 @@ public sealed class PackageDependencyPinTests
     // the shared framework directory), so they are part of the pinned set, not drift.
     private static readonly Dictionary<string, string[]> InFrameworkReferences = new(StringComparer.Ordinal)
     {
-        ["CredProx"] = ["Microsoft.Extensions.Http", "Microsoft.Extensions.Hosting.Abstractions"],
+        // FileExtensions joins at slice 4b: the completeness hold observes file load failures
+        // (lead ruling 2026-11-27 18:03Z, ADR-0010); in the shared framework like its neighbors,
+        // a new nuspec dependency line - disclosed in the CHANGELOG.
+        ["CredProx"] = ["Microsoft.Extensions.Http", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Configuration.FileExtensions"],
         ["CredProx.Abstractions"] = [],
         ["CredProx.Identity"] = [],
         ["CredProx.Azure"] = [],

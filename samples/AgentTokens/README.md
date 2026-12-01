@@ -62,7 +62,7 @@ same core package — declare key hashes under `CredProx:Callers` and nothing mo
 | `CredProx:Callers:<name>:Operations[].Name` | The rule's name; a token is admitted only where its `roles` claim carries it. |
 | `CredProx:Destinations:<name>:Template` | The real upstream each route may reach — the guard's allow-list. A route no operation names is refused with 403 before a connection is made (the `meta` route exists to show exactly that). |
 | `CredProx:Credentials:<name>` | The model route's Anthropic key: `Type: StaticKey`, `Location: Header`, `Name: x-api-key`, `Secret: secret:anthropic-key`. CredProx attaches it outbound; the agent can neither read nor override it (an inbound `x-api-key` is stripped like the bearer). The route also SETS `anthropic-version: 2023-06-01` outbound — the agent sends no version header of its own, and an inbound one is replaced, not forwarded (both pinned by the AgentTokens smokes). |
-| `CredProx:Secrets:<name>` | The key's value. Demo placeholder committed; supply the real one via your secret source (env `CredProx__Secrets__anthropic-key`, a vault provider, …) — never commit a live key. |
+| `CredProx:Secrets:<name>` | The key's value. No committed value by design — supply the real one via your secret source (env `CredProx__Secrets__anthropic-key`, a vault provider, …); an unresolvable reference refuses startup, so a never-supplied key fails at once rather than on the first outbound call. The offline runs read a stub value from `appsettings.Development.json`. Never commit a live key. |
 | route metadata `CredProx.Metering.Usage: "anthropic"` | The opt-in: the value NAMES the usage format (M54); readers declaring it parse this route's provider usage numbers, counted onto the calling agent's meter. |
 
 A caller that lists `TokenClientIds` but names no operation rule logs a startup warning —
@@ -108,9 +108,11 @@ no named operations`); the response body never carries one.
 6. **Run the agent.** It authenticates with its own Entra token and speaks the Anthropic
    Messages protocol through the proxy:
    ```bash
-   AGENT_TENANT_ID=... AGENT_CLIENT_ID=... AGENT_CLIENT_SECRET=... \
-   AGENT_API_SCOPE=api://YOUR-AGENT-API/.default \
+   export AGENT_TENANT_ID=... AGENT_CLIENT_ID=... \
+          AGENT_API_SCOPE=api://YOUR-AGENT-API/.default
+   read -rs AGENT_CLIENT_SECRET && export AGENT_CLIENT_SECRET   # prompted, never typed on the command line
    dotnet run --project samples/AgentTokens/Agent
+   unset AGENT_CLIENT_SECRET
    ```
    A run makes a few billable Anthropic calls on your API credits — cheapest default model
    (`claude-haiku-5-5`, override with `AGENT_MODEL`), small `max_tokens`, fixed short prompt,
@@ -122,6 +124,95 @@ no named operations`); the response body never carries one.
 and the next token stops carrying the role or authenticating at all; tokens already issued
 die within `MaxTokenAge + clock skew` at the latest — and the per-caller kill switch turns
 off that caller immediately if you need faster than that.
+
+## Run it
+
+The whole offline story — real signature validation, real host, real tool loop, no
+tenant and no network — from `samples/AgentTokens/`:
+
+```bash
+docker compose up -d    # stub issuer :8085, stub upstream :8086
+```
+
+The stub issuer ships its discovery metadata but no signing key: the run mints one and
+registers its public half as the issuer's JWKS through the admin API — the same thing
+the smoke fixture does, with plain `openssl` and the Python standard library:
+
+```bash
+openssl genrsa -out agent-key.pem 2048 2>/dev/null && openssl rsa -in agent-key.pem -pubout -out agent-pub.pem 2>/dev/null
+openssl asn1parse -in agent-pub.pem -strparse 28 -noout -out agent-n.bin 2>/dev/null   # DER INTEGER content of the modulus
+python3 - <<'PY'
+import base64, json, subprocess, time
+b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")
+n = open("agent-n.bin", "rb").read().lstrip(b"\0")     # strip the DER sign byte
+jwk = {"kty": "RSA", "kid": "demo-agent-key", "use": "sig", "alg": "RS256",
+       "n": b64(n), "e": "AQAB"}
+mapping = {"priority": 0, "request": {"method": "GET", "urlPath": "/jwks"},
+           "response": {"status": 200, "headers": {"Content-Type": "application/json"},
+                        "jsonBody": {"keys": [jwk]}}}
+subprocess.run(["curl", "-fsS", "-X", "POST", "http://localhost:8085/__admin/mappings",
+                "--data", json.dumps(mapping)], check=True, stdout=subprocess.DEVNULL)
+now = int(time.time())
+header = b64(json.dumps({"alg": "RS256", "typ": "JWT", "kid": "demo-agent-key"}, separators=(",", ":")).encode())
+payload = b64(json.dumps({"iss": "http://localhost:8085", "aud": "credprox-agent-api",
+                          "azp": "demo-agent-client", "sub": "demo-agent-client",
+                          "roles": ["docs-read", "model-call"],
+                          "nbf": now - 5, "iat": now, "exp": now + 300}, separators=(",", ":")).encode())
+open("si.bin", "wb").write(f"{header}.{payload}".encode())
+subprocess.run(["openssl", "dgst", "-sha256", "-sign", "agent-key.pem", "-out", "agent-sig.bin", "si.bin"], check=True)
+d = open("agent-sig.bin", "rb").read()
+if d[0] == 0x30:                       # older OpenSSL wraps the signature in DER; JWS wants raw r||s
+    i = 3 if d[1] == 0x81 else 2
+    rl = d[i + 1]; r = d[i + 2:i + 2 + rl].lstrip(b"\0")
+    j = i + 2 + rl; sl = d[j + 1]; s = d[j + 2:j + 2 + sl].lstrip(b"\0")
+    d = r.rjust(32, b"\0") + s.rjust(32, b"\0")
+open("agent.jwt", "w").write(f"{header}.{payload}.{b64(d)}" + "\n")   # trailing newline: the read below ends at it
+PY
+```
+
+In a second terminal, start the host on `http://localhost:5096` — the Development
+config repoints issuer, audience, caller and destinations at the stubs:
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development dotnet run
+```
+
+Before the minted token enters the picture, one untokened call witnesses the gate from
+the outside:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5096/docs/readme   # 401
+```
+
+Then run the agent, holding only the minted token:
+
+```bash
+IFS= read -r AGENT_TOKEN < agent.jwt && export AGENT_TOKEN   # from the file, never on the command line
+dotnet run --project Agent
+unset AGENT_TOKEN
+```
+
+```text
+tool fetch_docs -> OK (HTTP 200)
+tool github_meta -> refused: the proxy answered HTTP 403
+agent: The docs readme says the docs service received the request, and the GitHub meta call did not work: the proxy refused it with 403.
+```
+
+The stand-in scripts one turn sequence (`agent-loop`); to run the agent again, run
+`docker compose down -v && docker compose up -d` first.
+
+The host validates that token against the stub's JWKS — a token signed by any other
+key (or naming another `kid`) gets `401`, and an untokened call gets `401` before the
+token is ever consulted — and the `roles` claim does the rest: `fetch_docs` is named in
+the caller's allow-list and goes through, the GitHub meta call is refused `403` before a
+connection is made and reaches the agent as a tool error, and the scripted chain ends in
+the final answer. No `MaxTokenAge` worry: the mint is fresh, and one older than
+`CredProx:CallerToken:MaxTokenAge` (15 min here) would not pass. When you are done:
+
+```bash
+docker compose down -v
+rm agent-key.pem agent-pub.pem agent-n.bin agent-sig.bin si.bin agent.jwt
+```
 
 ## Running the offline check
 

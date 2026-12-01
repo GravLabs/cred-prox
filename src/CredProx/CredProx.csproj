@@ -9,6 +9,10 @@
     <PackageReference Include="Yarp.ReverseProxy" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <!-- Completeness hold: observes FileConfigurationProvider load failures (M56 slice 4b,
+         lead ruling 2026-11-27 18:03Z); justified by correctness, every AddJsonFile host
+         already carries it. Disclosed as a new package dependency. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" />
   </ItemGroup>
 
   <ItemGroup>

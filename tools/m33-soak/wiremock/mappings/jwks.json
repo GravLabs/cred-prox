@@ -1,0 +1,13 @@
+{
+  "priority": 5,
+  "request": { "method": "GET", "urlPath": "/idp/jwks" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "keys": [
+        { "kty": "RSA", "use": "sig", "alg": "RS256", "kid": "soak", "n": "JWKS-N", "e": "AQAB" }
+      ]
+    }
+  }
+}

@@ -68,4 +68,12 @@ internal static class OperationsDiagnostics
     public static readonly Counter<long> CircuitOpened = Meter.CreateCounter<long>(
         "credprox.resilience.circuit_opened",
         description: "Times a cluster's circuit breaker opened.");
+    /// <summary>Circuit-breaker half-opens for a probe; tag: <c>credprox.cluster</c>.</summary>
+    public static readonly Counter<long> CircuitHalfOpened = Meter.CreateCounter<long>(
+        "credprox.resilience.circuit_half_opened",
+        description: "Times a cluster's circuit breaker half-opened to probe the upstream.");
+    /// <summary>Circuit-breaker closes after a successful probe; tag: <c>credprox.cluster</c>.</summary>
+    public static readonly Counter<long> CircuitClosed = Meter.CreateCounter<long>(
+        "credprox.resilience.circuit_closed",
+        description: "Times a cluster's circuit breaker closed after a successful probe.");
 }

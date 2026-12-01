@@ -237,7 +237,7 @@ case "$verb" in
         # Owner safety: the fixed group name must be FREE. A pre-existing group
         # of that name is not ours - this run creates its own group and this
         # script never deletes a group it did not create. The refusal names the
-        # group and says how to clear it BY HAND; the person confirms the group
+        # group and says how to clear it BY HAND; the owner confirms the group
         # holds only credprox-m52 resources, then removes it themselves.
         pre_exists="$(az group exists --name "$RG" -o tsv 2>/dev/null | tr '[:upper:]' '[:lower:]')"
         [ "$pre_exists" != "true" ] \

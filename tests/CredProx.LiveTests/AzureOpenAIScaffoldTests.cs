@@ -110,8 +110,15 @@ public sealed class AzureOpenAIScaffoldTests
             StringComparison.Ordinal);
 
         // Named where a vendor is listed: the unknown-vendor help and the dead-file note.
-        Assert.Contains("agenttokens, foundrylocal, aca, azureopenai)", runner, StringComparison.Ordinal);
-        Assert.Contains("graph agenttokens foundrylocal aca azureopenai; do", runner, StringComparison.Ordinal);
+        Assert.Contains(
+            "agenttokens, foundrylocal, aca, azureopenai, google, openai)", runner,
+            StringComparison.Ordinal);
+        // the dead-file sweep enumerates the same vendors (the list wraps across
+        // two lines of the loop header; both fragments must carry):
+        Assert.Contains(
+            "githubapp aigateway graph agenttokens foundrylocal aca azureopenai", runner,
+            StringComparison.Ordinal);
+        Assert.Contains("google openai; do", runner, StringComparison.Ordinal);
 
         // The gates: azureopenai LEFT the shared az sign-in chain (its zero-spend
         // run creates and dials nothing and needs no az); its armed create leg
@@ -858,7 +865,10 @@ public sealed class AoaiRunnerWitnessTests : ExecutesLiveRunner, IDisposable
     {
         var run = Run("nopevendor", NamesLines, "401");
         Assert.True(run.Exit == 2, $"an unknown vendor must SKIP: exit={run.Exit} out={run.Out}");
-        Assert.Contains("known vendors: githubapp, aigateway, graph, agenttokens, foundrylocal, aca, azureopenai)", run.Out, StringComparison.Ordinal);
+        Assert.Contains(
+            "known vendors: githubapp, aigateway, graph, agenttokens, foundrylocal, aca, "
+            + "azureopenai, google, openai)",
+            run.Out, StringComparison.Ordinal);
     }
 
     private static Dictionary<string, string> Capture(string captureFile)

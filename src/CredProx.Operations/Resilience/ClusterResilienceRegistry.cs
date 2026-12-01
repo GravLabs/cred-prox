@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging;
 using Polly;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
@@ -14,7 +15,11 @@ namespace CredProx;
 /// state survives cluster-client recreation. Options are bound once at startup; changing
 /// them takes a restart.
 /// </summary>
-internal sealed class ClusterResilienceRegistry(ResilienceOptions options)
+/// <param name="options">Resilience settings, merged per cluster when its pipelines are
+/// created; changing them takes a restart.</param>
+/// <param name="logger">Logs circuit transitions; names the cluster and durations,
+/// never request data. Internal type, so this logger is not part of the public surface.</param>
+internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogger<ClusterResilienceRegistry> logger)
 {
     private readonly ConcurrentDictionary<string, ClusterResilienceState> _states = new(StringComparer.OrdinalIgnoreCase);
 
@@ -55,7 +60,15 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options)
         var effective = GetEffective(clusterId);
         var clusterTag = new KeyValuePair<string, object?>("credprox.cluster", clusterId);
 
-        // Innermost: the shared breaker. It sees raw attempt outcomes; a rejection
+        // When the breaker opened (UTC ticks, 0 = closed), so the recovery line can name
+        // how long the circuit was actually broken AND to recognise the recovery itself:
+        // Polly 8.4 fires OnClosed on every successful outcome while closed and its args
+        // carry no transition flag, so only the outcome that clears this value is an event.
+        long openedAtUtcTicks = 0L;
+
+        // The shared breaker wraps the per-attempt timeout (added first = outermost of
+        // the two, inside retry): it sees attempt outcomes INCLUDING per-attempt timeouts
+        // as TimeoutRejectedException, which IsTransient counts. A rejection
         // (BrokenCircuitException) is not transient, so retries never hammer an open
         // circuit and the handler answers 503 credprox.upstream_unavailable.
         var breaker = new ResiliencePipelineBuilder<HttpResponseMessage>()
@@ -67,22 +80,66 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options)
                 BreakDuration = effective.BreakDuration,
                 ShouldHandle = args =>
                     new ValueTask<bool>(IsTransient(args.Outcome, args.Context.CancellationToken)),
-                OnOpened = _ =>
+                OnOpened = args =>
                 {
                     OperationsDiagnostics.CircuitOpened.Add(1, clusterTag);
+                    Interlocked.Exchange(ref openedAtUtcTicks, DateTimeOffset.UtcNow.Ticks);
+                    logger.LogWarning(
+                        "CredProx circuit breaker OPENED for cluster '{Cluster}': requests fail fast " +
+                        "with 503 upstream_unavailable for {BreakDuration} before the next probe.",
+                        clusterId,
+                        args.BreakDuration);
+                    return default;
+                },
+                OnHalfOpened = _ =>
+                {
+                    OperationsDiagnostics.CircuitHalfOpened.Add(1, clusterTag);
+                    logger.LogInformation(
+                        "CredProx circuit breaker HALF-OPENED for cluster '{Cluster}': " +
+                        "one probe attempt may reach the upstream.",
+                        clusterId);
+                    return default;
+                },
+                OnClosed = _ =>
+                {
+                    // Only the outcome that clears the open timestamp is the recovery
+                    // transition; the rest are ordinary successes (see above).
+                    var openedTicks = Interlocked.Exchange(ref openedAtUtcTicks, 0L);
+                    if (openedTicks != 0L)
+                    {
+                        OperationsDiagnostics.CircuitClosed.Add(1, clusterTag);
+                        var brokenFor = DateTimeOffset.UtcNow - new DateTimeOffset(openedTicks, TimeSpan.Zero);
+                        logger.LogInformation(
+                            "CredProx circuit breaker CLOSED for cluster '{Cluster}': the probe succeeded, " +
+                            "the circuit was broken for {BrokenDuration}.",
+                            clusterId,
+                            brokenFor);
+                    }
+
                     return default;
                 },
             })
             .Build();
 
+        // 4b (drill d1): the timeout sits INSIDE the breaker. With the old order (timeout
+        // outside) a timed-out attempt surfaced to the breaker as an
+        // OperationCanceledException whose token was the timeout's — indistinguishable
+        // from caller walk-away at IsTransient — while TimeoutRejectedException was raised
+        // outside the breaker and never counted: a sustained slow vendor never opened the
+        // circuit. Order is the Polly-native discriminator here (a predicate inside the
+        // inner breaker cannot see which token cancelled); caller cancellation still
+        // reaches the breaker as a cancellation with the CALLER token cancelled and stays
+        // never-counted.
         var plainPipeline = new ResiliencePipelineBuilder<HttpResponseMessage>()
-            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
             .AddPipeline(breaker)
+            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
             .Build();
 
-        // Retry (outermost) → per-attempt timeout → breaker. A timeout gets a fresh
-        // attempt budget on each retry; exhausted timeouts surface as 504. MaxRetries=0
-        // means "no retries": Polly rejects AddRetry with zero attempts, so the retry
+        // Retry (outermost) → breaker → per-attempt timeout. A timeout gets a fresh
+        // attempt budget on each retry and counts once per attempt in the breaker;
+        // exhausted timeouts surface as 504, and once the breaker is open the next
+        // attempt is rejected without reaching the upstream (503). MaxRetries=0 means
+        // "no retries": Polly rejects AddRetry with zero attempts, so the retry
         // pipeline is simply the plain one.
         var retryPipeline = effective.MaxRetries == 0
             ? plainPipeline
@@ -101,8 +158,8 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options)
                         return default;
                     },
                 })
-                .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
                 .AddPipeline(breaker)
+                .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
                 .Build();
 
         return new ClusterResilienceState(retryPipeline, plainPipeline, effective);

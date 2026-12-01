@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 // so replacing the file rotates the certificate live — see the rotation walkthrough in the
 // README.
 builder.Configuration.AddKeyPerFile(
-    Path.Combine(builder.Environment.ContentRootPath, "secrets.d"), optional: true);
+    Path.Combine(builder.Environment.ContentRootPath, "secrets.d"), optional: true, reloadOnChange: true);
 
 if (builder.Configuration["CredProx:Secrets:client-cert"] is null)
 {

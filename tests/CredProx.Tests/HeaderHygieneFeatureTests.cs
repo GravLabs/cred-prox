@@ -127,4 +127,26 @@ public sealed class HeaderHygieneFeatureTests
         Assert.False(proxyRequest.Headers.Contains("X-Tenant-Key"));
         Assert.True(proxyRequest.Headers.Contains("X-API-Key"));
     }
+
+    [Fact]
+    public async Task ConfiguredCallerAuthHeaderName_IsStripped_DefaultNameStays()
+    {
+        // 1c smalls C — kills HeaderHygieneFeature.cs:56 String (config key literal -> ""), :57
+        // Conditional (IsNullOrEmpty forced true) and :57 String (the "X-CredProx-Key" default ->
+        // ""): every one of them ends in the feature stripping the DEFAULT name, so only a request
+        // carrying BOTH names distinguishes them. Distinct from CustomInboundKeyHeader_IsHonored,
+        // which drives the CredProxCoreOptions.InboundKeyHeader knob, not the CallerAuth config key.
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["CredProx:CallerAuth:HeaderName"] = "X-Tenant-Key" })
+            .Build();
+
+        var context = M4Contexts.Create(out var proxyRequest);
+        proxyRequest.Headers.Add("X-Tenant-Key", "caller-key");
+        proxyRequest.Headers.Add("X-CredProx-Key", "default-name-stays");
+
+        await new HeaderHygieneFeature(new CredProxCoreOptions(), configuration).ApplyAsync(context, default);
+
+        Assert.False(proxyRequest.Headers.Contains("X-Tenant-Key"));
+        Assert.True(proxyRequest.Headers.Contains("X-CredProx-Key"));
+    }
 }

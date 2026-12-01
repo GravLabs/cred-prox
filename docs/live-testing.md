@@ -76,7 +76,8 @@ needs neither `az` nor `curl`: the create, the authenticated role-wait probe
 and both those gates belong to the armed leg, and the single tiny chat spends
 only under `CREDPROX_M52_BILLABLE=1`.
 Every outward step (create, destroy,
-deploy) is a lead action; build seats prove only the offline legs. The PASS line names what was
+deploy) is live, billable and runs on the maintainer's own credentials, so it belongs to the
+maintainer; everyone else proves only the offline legs. The PASS line names what was
 observed — for githubapp the exchange count, cache hits and the two forwarded
 calls and their 200s; for aigateway the forwarded models call, its 200 and the two
 refusal statuses; for graph the two credential styles' Graph statuses; for
@@ -112,6 +113,12 @@ mode **exactly 600** (the runner refuses any other mode). Flat `KEY=VALUE` lines
 | `CREDPROX_M52_BILLABLE` | azureopenai | set to `1` to arm the whole billable run: create the resource, spend one tiny chat through it, destroy it again; absent or any other value creates nothing and skips the chat |
 | `CREDPROX_M52_AOAI_ROLE_WAIT_SECONDS` | azureopenai | OPTIONAL: how long the armed run waits for its role assignment to go live on the created endpoint (default 300); must be a positive whole number of seconds or the run refuses |
 | `CREDPROX_M52_AOAI_PURGE_WAIT_SECONDS` | azureopenai | OPTIONAL: how long destroy polls the soft-deleted list for the run's account name to go absent (default 300); must be a positive whole number of seconds or destroy refuses before issuing any write |
+| `GOOGLE_SA_EMAIL` | google | the service-account email whose RS256 assertion the run mints |
+| `GOOGLE_SA_PRIVATE_KEY_BASE64` | google | base64 of the JSON key file's `private_key` PEM |
+| `GOOGLE_PROJECT_ID` | google | the GCP project id the service account belongs to (not a secret) |
+| `OPENAI_API_KEY` | openai | an OpenAI API key (starts with `sk-`), the bearer value |
+| `CREDPROX_M56_BILLABLE` | openai | `1` arms the billable chat+stream cell (2 calls); else skips |
+| `OPENAI_CHAT_MODEL` | openai | OPTIONAL model id; overrides run-time choice (not a secret) |
 
 A file holding only some vendors' variables is normal, not an error: each run
 SKIPs listing its own missing names and says nothing about the rest. Vendor
@@ -124,7 +131,11 @@ when `CREDPROX_M54_BILLABLE=1`, so a stray key can never arm a billable call;
 azureopenai armed runs hand their children `CREDPROX_M52_BILLABLE` plus the endpoint
 and deployment THE RUN CREATED (runner-exported from the scratch handoff) — a stray
 `AZURE_OPENAI_ENDPOINT` or `AZURE_OPENAI_DEPLOYMENT` sitting in the file is simply
-ignored, the standing-resource form is gone —
+ignored, the standing-resource form is gone — and openai children receive
+`CREDPROX_M56_BILLABLE` only inside an openai run and only when this file carries it
+set to `1`, so a stray value can never arm a billable chat, plus the OPTIONAL
+`OPENAI_CHAT_MODEL` when this file carries it (again only inside an openai run;
+a plain name, and the chat cell's outright override of its run-time model choice);
 and the runner's leak scan
 covers the loaded values of every secret variable present, whoever put it there.
 Old per-vendor files are no longer read; if one still sits beside the central
@@ -326,7 +337,8 @@ Everything the live test does against GitHub is read-only.
   registry, Consumption execution for app and job — and the resource set lives for
   minutes; after destroy nothing bills. A what-if plan of the resource set
   (`infra/azure/credprox-m46-aca-sub.bicep`) is available before apply; like every
-  other live step, running it is a lead action.
+  other live step, running it is a live, billable, outward action for the maintainer
+  holding the credentials.
 
 ## Proving the scaffold without any secrets
 

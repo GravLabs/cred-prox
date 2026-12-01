@@ -11,7 +11,10 @@ public sealed class AgentTokensAgentSmokeTests
 {
     // The committed demo vendor key (appsettings.json Secrets). It must reach the provider
     // stub (attached by CredProx) and must NEVER appear in the agent's output.
-    private const string DemoVendorKey = "credprox-agent-sample-demo-key-replace-me";
+    // The stub vendor key the OFFLINE run attaches: appsettings.Development.json supplies it,
+    // the committed appsettings.json carries no value (security pass F-5 — a slot a reader
+    // copies must never hold a live-shaped literal).
+    private const string DemoVendorKey = "offline-stub-anthropic-key";
 
     private readonly AgentTokensFixture _stub;
 
