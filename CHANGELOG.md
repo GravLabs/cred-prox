@@ -7,6 +7,8 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [Unreleased]
+
 ## [0.16.0] - 2026-12-01
 
 ### Added
@@ -27,7 +29,7 @@ For package id moves and per-version migration steps, see
   broken), and `credprox.resilience.circuit_half_opened` / `circuit_closed` counters join
   `circuit_opened`, all tagged `credprox.cluster`. Hosts that add JSON config files also get
   an operator line when a save fails to parse — the library observes load failures itself
-  and holds the last-good state, README "Seeing a bad config save" — instead of swallowing
+  and holds the last-good state, `docs/production.md` §10 — instead of swallowing
   the signal. (slice 4b drills)
 - **The completeness hold: an incomplete configuration can no longer gut a registry**
   (`CredProx`): while a watched JSON config file failed to load, the *next unrelated*

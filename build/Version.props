@@ -29,6 +29,6 @@
        tools/m33-soak/SoakHost props — the soak host tracks this number without
        inheriting the library's build policy. -->
   <PropertyGroup>
-    <Version>0.16.0</Version>
+    <Version>0.16.1-dev</Version>
   </PropertyGroup>
 </Project>

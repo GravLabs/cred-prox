@@ -1,18 +1,50 @@
 # CredProx
 
-Outbound credential and policy brokering for third-party APIs, built on
-[YARP](https://github.com/dotnet/yarp).
+**Keep API secrets out of your apps and AI agents.**
 
-Callers send requests without secrets. CredProx attaches the right credential (OAuth tokens,
-API keys, client certificates, signatures), enforces per-caller policy, and forwards the
-request. Vendor integration is **configuration only**, with no vendor-specific C#.
+CredProx is a credential-injecting reverse proxy for .NET, built on
+[YARP](https://github.com/dotnet/yarp). Your callers send plain requests; CredProx attaches the
+right credential, enforces what each caller may do, and forwards the call to the vendor API.
 
-**Built for AI agents and other short-lived workers.** An agent never holds a vendor secret,
-and it doesn't need a long-lived CredProx secret either. It presents a short-lived Microsoft
-Entra (or any OpenID Connect) access token, obtained through a managed identity or workload
-identity federation, and Entra app roles narrow what it may call. See
-[`samples/AgentTokens`](samples/AgentTokens) and
-[ADR-0004](docs/adr/0004-short-lived-scoped-caller-tokens.md).
+[![NuGet](https://img.shields.io/nuget/v/CredProx.svg?label=NuGet)](https://www.nuget.org/packages/CredProx)
+[![Downloads](https://img.shields.io/nuget/dt/CredProx.svg)](https://www.nuget.org/packages/CredProx)
+[![CI](https://github.com/GravLabs/cred-prox/actions/workflows/ci.yml/badge.svg)](https://github.com/GravLabs/cred-prox/actions/workflows/ci.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+```mermaid
+flowchart LR
+    A["Your app or AI agent<br/>(no vendor secrets)"] -->|plain request| P["CredProx<br/>caller policy · credential attach · scrubbing"]
+    P -->|request + credential| V["Vendor API<br/>(Graph, OpenAI, Salesforce, …)"]
+    S[("Secrets<br/>config · Key Vault")] -.-> P
+```
+
+## Why CredProx
+
+- **Secrets stay in one place.** Apps, scripts and agents never see an API key, client secret
+  or certificate. CredProx holds them, mints and caches the tokens, and refreshes them.
+- **Made for AI agents.** An agent can authenticate with a short-lived Microsoft Entra (or any
+  OpenID Connect) token, so it needs no long-lived secret at all. Its roles narrow exactly
+  which vendor operations it may call.
+- **Vendors are configuration, not code.** OAuth, API keys, HMAC signatures, mTLS and token
+  exchange are built-in credential types. Adding a vendor is a config block, not a C# class.
+- **Fails closed.** A route that names an unknown credential or destination stops startup
+  instead of running half-configured. Turn on caller authentication and unknown callers get a
+  `401`, and calls outside a caller's allow-list are refused. A vendor that echoes your
+  credential back has it scrubbed from the response.
+
+## Install
+
+```bash
+dotnet add package CredProx
+dotnet add package CredProx.Identity   # if your vendors use OAuth, or your callers use Entra/OIDC tokens
+```
+
+Requires .NET 10. See [Packages](#packages) for the optional add-ons.
+
+## Quick start
+
+Register CredProx next to YARP, then describe the credential and the route in configuration:
 
 ```csharp
 // One call registers the core defaults: token cache, the configuration-backed secret
@@ -58,7 +90,9 @@ builder.Services.AddReverseProxy()
 A caller calls `/graph/v1.0/users` with no `Authorization` header; Microsoft Graph receives
 an Entra access token that CredProx obtained, cached and refreshed.
 
-## Start here
+The smallest complete host is [`samples/QuickStart`](samples/QuickStart).
+
+## Examples
 
 | If you want to… | Example |
 |---|---|
@@ -72,210 +106,83 @@ an Entra access token that CredProx obtained, cached and refreshed.
 | Exchange a user's token for a per-user downstream token | [TokenExchange](samples/TokenExchange) |
 | Authenticate callers with API keys kept as config | [CallerApiKey](samples/CallerApiKey) |
 
-Smallest possible host: [`samples/QuickStart`](samples/QuickStart). Every example, with
-what it needs and how it is verified, is listed in [samples/README.md](samples/README.md).
-Each vendor is one isolated sample with its full setup in plain config; the library ships
-no built-in vendor presets.
+More samples, with what each one needs and how it is verified, are in
+[samples/README.md](samples/README.md).
 
-## What's in the box
+## Features
 
-- **Credential types**: built-in `StaticKey`, `Hmac` and `LoginExchange` ship in the
-  core; `TokenCredential` registers through the `CredProx.Azure` extension, and the
-  three OAuth types (`OAuthClientCredentials`, `TokenExchange`, `JwtAssertion`) ship in
-  `CredProx.Identity` — every vendor is plain config, and a
-  community **preset** (`CredProx:Presets` or a custom `IPresetSource`) can package the
-  fixed facts of a vendor so a credential is a few lines.
-- **Token cache** with per-credential/per-partition scoping, single-flight refresh, early
-  refresh, negative caching.
-- **Secret sources** with per-credential scoping; `secret:` references validated at
-  startup; Key Vault and other external stores plug in as a host-side `IConfiguration`
-  provider (the Azure SDK's own is `src/CredProx.Azure/README.md`'s worked example).
-- **Destinations & connections**: static or templated with fail-closed allow-lists;
-  client certificates and mTLS per cluster, with reload.
-- **Caller authentication**: short-lived Entra / OpenID Connect access tokens whose roles
-  narrow the caller's rules, inbound API keys, per-caller vendor accounts, and fail-closed
-  operation allow-lists.
-- **Operations**: throttling with `Retry-After`, per-cluster retries/circuit breakers
-  and credential health probes (the `CredProx.Operations` add-on), audit log with
-  redaction and pluggable sinks.
-- **Safety nets**: a per-vendor and per-caller **kill switch** by configuration alone,
-  `401 credprox.consent_required` when a user still has to grant consent, and **response
-  scrubbing** that removes an echoed credential before the caller sees it.
-- **Plugins**: `CredProx.Abstractions` is the contract; `CredProx.Testing` ships the
-  fakes and conformance suites the built-ins themselves are tested with.
+| | |
+|---|---|
+| **Credential types** | `StaticKey`, `Hmac` and `LoginExchange` in the core; `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` in `CredProx.Identity`; Azure `TokenCredential` (managed identity, service principal) in `CredProx.Azure` |
+| **Token cache** | Per credential and partition (per user for token exchange), with single-flight refresh, early refresh and negative caching |
+| **Secrets** | `secret:` references checked at startup; Key Vault and other stores plug in as an `IConfiguration` provider |
+| **Caller identity** | Short-lived Entra / OIDC tokens with role-based rules, or API keys; per-caller vendor accounts; fail-closed operation allow-lists |
+| **Destinations** | Static or templated, with fail-closed allow-lists; client certificates and mTLS per cluster, reloaded live |
+| **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes, usage metering for AI APIs (`CredProx.Operations`) |
+| **Safety nets** | Per-vendor and per-caller kill switch from configuration; response scrubbing; an audit log with redaction; `401 credprox.consent_required` when a user still has to consent |
+| **Live reload** | Configuration changes apply without a restart; while a watched config file fails to load, CredProx keeps serving its last good state ([details](docs/production.md#10-a-bad-config-save--what-the-library-does)) |
+| **Extensible** | Write your own credential type, caller authenticator or secret source against `CredProx.Abstractions`; `CredProx.Testing` ships the conformance suites the built-ins use; a community preset can package a vendor's fixed settings (the library itself ships none) |
 
 ## Vendors
 
-[docs/vendors/](docs/vendors/) carries a copy-paste `CredProx:` config block per
-vendor: [Microsoft Graph](docs/vendors/graph.md), [ADP](docs/vendors/adp.md),
-[Workday](docs/vendors/workday.md), [Salesforce](docs/vendors/salesforce.md),
-[ServiceNow](docs/vendors/servicenow.md), [GitHub Apps](docs/vendors/github-apps.md),
-[OpenAI](docs/vendors/openai.md), [Slack](docs/vendors/slack.md),
-[Stripe](docs/vendors/stripe.md), [Atlassian](docs/vendors/atlassian.md) and
-[Google APIs](docs/vendors/google.md).
-Each one covers the auth model, required secret names, scopes and gotchas.
-Every block is bound and validated through the real
-fail-closed startup path by a CI test, so a snippet with a wrong or misspelled key
-fails the build, not your deploy. Facts are sample-traceable, cited to vendor docs,
-or explicitly marked unverified. These are docs, not built-ins — the library still
-ships no vendor presets.
-
-## Seeing a bad config save (what the library does)
-
-A malformed save to a JSON config file is silent by default: the file provider
-clears that file's data, calls its `OnLoadException` hook, and rethrows — with
-no subscriber the operator sees nothing. And silence used to be the smaller
-half: while the file stayed broken, the *next unrelated* configuration reload
-(a Key Vault poll tick, any other provider) fired the change token, and
-CredProx rebinds then would rebuild the registries from the configuration
-missing that whole file — silently dropping the credentials defined in it,
-whose `secret:` references then resolved to null.
-
-CredProx now detects an incomplete configuration itself and holds its last
-good state until it is complete again (`ConfigurationCompleteness`). It chains
-an observer onto every file source's `OnLoadException` — a handler the host
-already set is kept and called — and walks chained roots and picks up files
-added after `AddCredProx`. On a failed load: one Error line naming the file and
-the error type. While the file is broken: every registry rebind is skipped and
-the `secret:` snapshot is frozen — the previous registries AND the secrets they
-resolve keep serving — announced once at Warning, not once per reload. A file
-counts as complete again only when its own reload token has fired, which
-happens only after a successful load; recovery is checked lazily, so change
-callback order proves nothing. When the last broken file recovers: one
-Information line, then rebinds and recapture resume normally. Two edges are
-stated rather than hidden: a configuration that is not a root cannot surface a
-file failure, so the hold is inactive there and says so once at startup; and
-non-file providers are out of scope because their failures keep their data (a
-Key Vault provider serves its last polled values through a failed poll).
-
-The hold extends to the YARP route table when the proxy configuration comes
-from a watched file: `AddCredProx(IReverseProxyBuilder)` wraps the proxy
-configuration providers registered before it, so while a file stays broken YARP
-keeps serving the last complete route table, and recovery fires exactly one
-reload that applies it — route edits made in the fix land with it. Two
-Information lines mark each episode, naming the held route count: one when the
-hold begins, one when it releases. A provider
-registered after `AddCredProx` is named at startup as not protected. What the
-hold does not cover: other consumers of the same file — the host's own
-`IOptionsMonitor` bindings and any other library reading it — rebind from the
-cleared data; keep host settings that must survive a broken file in another
-file.
-
-You can still add your own `OnLoadException` handler — CredProx keeps and
-calls yours. Never set `context.Ignore`: by the time the callback runs the
-provider has ALREADY cleared the file's data, and letting the reload through
-fires the change token against a configuration missing the whole file. If your
-handler does set `Ignore`, that is your call and CredProx steps back from the
-hold for it. `tests/CredProx.Tests/ConfigurationCompletenessHoldTests.cs`
-asserts all of it — hold, recovery, two files recovering one at a time, host
-handlers, callback order, chained roots, late-added files;
-`tests/CredProx.Tests/YarpRouteTableCompletenessHoldTests.cs` covers the route
-table — routes keep serving through the tick, recovery reloads once and applies
-the fix's edits, good edits apply as before, a late-registered provider is
-warned as unprotected, and hosts without a file source pass through unchanged;
-`tests/CredProx.Tests/ConfigLoadFailureRecipeTests.cs` keeps the host-handler
-shape and the `Ignore = true` negative control.
+Copy-paste configuration for [Microsoft Graph](docs/vendors/graph.md), [OpenAI](docs/vendors/openai.md),
+[Google APIs](docs/vendors/google.md), [Salesforce](docs/vendors/salesforce.md),
+[ServiceNow](docs/vendors/servicenow.md), [Workday](docs/vendors/workday.md),
+[ADP](docs/vendors/adp.md), [GitHub Apps](docs/vendors/github-apps.md),
+[Slack](docs/vendors/slack.md), [Stripe](docs/vendors/stripe.md) and
+[Atlassian](docs/vendors/atlassian.md). Each guide covers the auth model, the secrets it needs,
+scopes and gotchas. Each guide's main config block is bound through the real startup validation
+in CI, so a misspelled key or a dangling reference fails the build rather than your deploy.
 
 ## Packages
 
-| Package | What it does | You need it when… |
+| Package | NuGet | Use it for |
 |---|---|---|
-| `CredProx` | The core: proxy pipeline, token cache, `secret:` references, the built-in `StaticKey` type, caller policy plumbing, audit — plus caller API keys, `Hmac` signing and `LoginExchange` as features that work from configuration alone | Every host — it is the host |
-| `CredProx.Abstractions` | The public contracts (credential types, authenticators, secret sources, pipeline seams) | You write your own extension, or compile against the contract |
-| `CredProx.Identity` | The `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` credential types, plus inbound caller authentication via short-lived Entra / OIDC access tokens, roles narrowing the caller's rules | The vendor speaks OAuth, or agents and other short-lived workers call you |
-| `CredProx.Operations` | Throttling with `Retry-After`, per-cluster retries and circuit breakers, credential health probes | You run real traffic through it |
-| `CredProx.Azure` | The `TokenCredential` credential type: trades an Azure token credential (managed identity, service principal) for Entra tokens | The vendor expects Entra tokens obtained through Azure identity |
-| `CredProx.Testing` | Fakes and the conformance suites the built-ins themselves are tested with | You test a credential type or authenticator you wrote |
+| `CredProx` | [![NuGet](https://img.shields.io/nuget/v/CredProx.svg)](https://www.nuget.org/packages/CredProx) | The core: proxy pipeline, token cache, secrets, caller API keys, `StaticKey`, `Hmac`, `LoginExchange`, audit. Every host needs it. |
+| `CredProx.Identity` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Identity.svg)](https://www.nuget.org/packages/CredProx.Identity) | OAuth credential types, and callers that authenticate with Entra / OIDC tokens |
+| `CredProx.Operations` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Operations.svg)](https://www.nuget.org/packages/CredProx.Operations) | Throttling, retries, circuit breakers, health probes and usage metering |
+| `CredProx.Azure` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Azure.svg)](https://www.nuget.org/packages/CredProx.Azure) | Entra tokens through Azure identity (managed identity, service principal) |
+| `CredProx.Abstractions` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Abstractions.svg)](https://www.nuget.org/packages/CredProx.Abstractions) | The public contracts, for writing your own extensions |
+| `CredProx.Testing` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Testing.svg)](https://www.nuget.org/packages/CredProx.Testing) | Fakes and conformance suites for testing an extension you wrote |
 
-CredProx.CallerKeys, CredProx.Hmac and CredProx.LoginExchange (now in CredProx),
-CredProx.OAuth and CredProx.CallerTokens (now CredProx.Identity) and
-CredProx.AzureKeyVault (now CredProx.Azure) have been removed from the package
-registry; reference the replacement package instead.
+Each package's own README has its install line, its one registration call and the
+configuration it reads.
 
-Install with `dotnet add package CredProx` plus the add-on packages you need; every
-package targets `net10.0`. Until the first public nuget.org release lands (M44
-readiness, PUBLISHING.md), the packages are served from the CredProx NuGet registry —
-the feed is machine-local; publishing machines declare it in their user-level NuGet
-config. Each package's own README carries its install line, its one registration call
-and the config it reads; the core's README is also the package map that ships inside
-the nupkg. See [CHANGELOG.md](CHANGELOG.md).
+## Documentation
 
-Before deploying: [docs/production.md](docs/production.md) — the fixed config
-topology, what fail-closed startup validates, and the kill switch. Upgrading an
-existing host: [docs/upgrading.md](docs/upgrading.md) — per-version steps.
-
-## Requirements and compatibility
-
-.NET 10 only — `net8.0`/`net9.0` consumers get an exact `NU1202` refusal at
-restore, not a surprise at runtime. Host shapes, dependency drift, container
-publish, trimming/AOT and the `CredProx.Testing` consumer story are measured,
-not assumed: see [docs/consumer-compatibility.md](docs/consumer-compatibility.md)
-and `scripts/consumer-compat.sh`. Trimming and NativeAOT are **not supported**
-yet; the standard DI-based proxy setup is warning-clean under
-`-warnaserror` without suppression.
+- [Production checklist](docs/production.md): hosting, secrets, startup validation, the kill
+  switch, scrubbing, and running several instances
+- [Upgrading](docs/upgrading.md): what changes between versions and what to do
+- [Extending CredProx](docs/extending.md): your own credential types, authenticators and secret sources
+- [Compatibility](docs/consumer-compatibility.md): supported host shapes; trimming and
+  NativeAOT are not supported yet
+- [Changelog](CHANGELOG.md)
 
 ## Status
 
-Pre-1.0 and actively developed. The [CHANGELOG](CHANGELOG.md) is the source of truth for the
-current version, what changed and any migration steps; read it before upgrading across a
-minor version. The public API is stable within a minor version (`0.x.*`). APIs marked
-`[Experimental]` may change before 1.0, and that covers the caller-authentication plugin
-points.
+CredProx is pre-1.0 and actively developed. Breaking changes land only in minor versions and are
+listed in the [CHANGELOG](CHANGELOG.md); [docs/upgrading.md](docs/upgrading.md) walks through the
+changes that need work on your side. APIs
+marked `[Experimental]` (including the caller-authentication extension points) may still change
+before 1.0.
 
 ## Security
 
-- Report vulnerabilities per [SECURITY.md](SECURITY.md).
-- **Caller API keys must be high-entropy random values** (128+ bits). The caller registry
-  stores them as **unsalted SHA-256 hashes** — a lookup index, not a password store.
-  Generate keys with a CSPRNG and rotate by adding a key entry and retiring the old one.
-- Audit records carry credential **names**, never values; redacted headers/JSON fields
-  are masked before any sink sees them. Caller key values never appear in audit records
-  or in CredProx log messages.
-- **Response scrubbing inspects text-like bodies.** A response whose media type is
-  `application/octet-stream` or another non-text type, that carries no media type,
-  that arrives with an unknown or chained `Content-Encoding`, or whose declared
-  charset the matcher cannot read (the `utf-16`/`utf-32` family, a stateful name like
-  `iso-2022-jp`, or an unknown name — the readable ASCII-compatible charsets `utf-8`/`utf8`,
-  `us-ascii`/`ascii`, `iso-8859-1` through `iso-8859-11` and `iso-8859-13` through
-  `iso-8859-16` (there is no iso-8859-12), and `windows-1250` through `windows-1258`,
-  matched by exact published name, are inspected like any other body) is
-  forwarded byte-identical — an echoed credential inside such a body reaches the
-  caller, and an event-stream boundary can split an echo across events; each class
-  logs one warning per route. The matcher reads UTF-8/ASCII bytes: a secret that
-  contains non-ASCII characters is matched only in its UTF-8 bytes. Alias spellings such as
-  latin1, l1, iso8859-1 and cp1252 are not on the readable list. With the fail-closed option
-  they are refused; in the default mode their bytes are searched as-is, which finds a plain
-  ASCII echo but is not guaranteed. Declare the canonical name. The gate reads the DECLARED
-  charset, never the bytes: a response that misreports its charset is not detected.
-  `CredProx:Scrubbing:FailClosed=true`
-  (default `false`) refuses those responses instead of forwarding them: a
-  `credprox.response_uninspectable` problem response replaces the body, a refused
-  success or redirect is answered `502`, and a vendor 4xx/5xx keeps its status; a
-  refusal logs one warning that says the body was refused, naming the class and the
-  route. A response with no body — an empty body, a `HEAD` response, a bodiless
-  redirect — is never refused (a declared non-zero `Content-Length` counts as a
-  body except on a `HEAD`, where the method alone decides), so redirects keep working with the option on. `FailClosed` requires
-  `CredProx:Scrubbing:Enabled=true`; the combination with scrubbing off is rejected
-  at startup.
-- **Header and trailer names are not scrubbed — values are.** Response scrubbing replaces
-  a secret found inside a response header or trailer value; the names themselves are not
-  matched against the secret set. A secret that a vendor puts in a header or trailer
-  *name* is forwarded as it arrived; name coverage is outside the current scrubber.
-- **The caller's own `Authorization` and `Cookie` do not ride to the vendor.** Header
-  hygiene removes them — alongside the presented credential, the caller-auth key and
-  the partition header — on every route; the credential CredProx itself attaches fills
-  the vendor's `Authorization` slot after the strip, and the caller's other headers
-  flow unchanged. A route that genuinely needs the caller's own `Authorization` or
-  `Cookie` opts out with route metadata `CredProx.CallerHeaderStrip = "off"`; YARP's
-  `RequestHeaderRemove` transform (one entry per header) remains the opposite door —
-  both proven end-to-end in the test host.
+- Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/GravLabs/cred-prox/security/advisories/new); see [SECURITY.md](SECURITY.md).
+- Caller API keys must be high-entropy random values (128 bits or more): the caller registry
+  stores them as unsalted SHA-256 hashes, a lookup index rather than a password store.
+- Audit records and logs carry credential **names**, never values.
+- The caller's own `Authorization` and `Cookie` headers are not forwarded to vendors.
+- Response scrubbing inspects text bodies, header values and trailer values. What it cannot
+  inspect, and the fail-closed option that refuses those responses, is in
+  [docs/production.md §11](docs/production.md#11-what-response-scrubbing-can-and-cannot-inspect).
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) — build, tests, coverage gates. To write your own
-credential type, authenticator or secret source, start with
-[docs/extending.md](docs/extending.md); presets and plugins are welcome.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the build, the tests and
+the coverage gates; [docs/extending.md](docs/extending.md) is the place to start for a new
+credential type, authenticator or secret source.
 
 ## License
 
-MIT
+[MIT](LICENSE)
