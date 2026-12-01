@@ -381,6 +381,12 @@ dotnet nuget locals http-cache --clear
 
 ## The nuget.org route (parallel to the registry route)
 
+> **Superseded as to the publishing mechanism since 2026-12-01.** The account API
+> key and the manual push loop below are replaced by Trusted Publishing, described
+> in "Trusted publishing (nuget.org)" further down. What stays in force from this
+> section: prefix reservation, the snupkg delivery witness, the validation and
+> indexing delay, unlist-not-delete, and the consumer check.
+
 The registry route above stays the default until the owner opens the nuget.org account.
 Everything below is the whole delta for publishing to nuget.org; the pack commands, the
 CI-path-mapping rule and the symbols sanity loop are shared with the registry route.
@@ -449,6 +455,53 @@ dotnet build
 The M44 readiness gate pre-proved this exact route at pack time (isolated restore of
 all ten packages against nuget.org alone, per-package provenance asserted from each
 `.nupkg.metadata`); at publish time repeat it once, against the real feed.
+
+## Trusted publishing (nuget.org)
+
+Since 2026-12-01 the push itself runs through nuget.org **Trusted Publishing**: the
+owner chose it over an API key, so no long-lived key exists anywhere. GitHub is the
+permanent home of this repository and Gitea a backup — which is also why the
+workflow sits on the GitHub side.
+
+**Policy fields** (on the nuget.org side, set by the owner): repository owner
+`GravLabs`, repository `cred-prox`, workflow file `publish-nuget.yml`, environment
+`nuget-release`, package glob `CredProx*`. The repository carries one secret,
+`NUGET_USER` — the nuget.org username. The `nuget-release` environment has the owner
+as a required reviewer: every run pauses for a human approval before any key is
+requested.
+
+**Attach, then dispatch:**
+
+1. Pack and verify locally exactly as the routes above require; then tag the
+   release commit and create the GitHub Release.
+2. Attach the twelve assets (six `.nupkg` plus six `.snupkg`) to that release with
+   `gh release upload <tag> …`, and record the six nupkg `sha256` values.
+3. Dispatch `.github/workflows/publish-nuget.yml` by hand with two inputs: the
+   `tag`, and the six `"<file> <sha256>"` lines. There is no push or tag trigger:
+   the dispatch is the first human gate, the environment reviewer the second.
+
+The workflow downloads the release assets (`gh release download`, patterns for both
+package kinds) and refuses unless exactly six nupkgs plus six snupkgs are present,
+named `CredProx*.<tag>.*`, and every nupkg hash equals its dispatched line — every
+guard an explicit named failure, so a partial or mismatched set never reaches a
+push. Only then it requests the short-lived key (`NuGet/login`, pinned to a full
+commit SHA; the key lives one hour) and pushes each nupkg over V3. No
+skip-duplicate flag: a duplicate version means the registry already carries bytes
+this run did not verify, and that must fail loudly. The adjacent `.snupkg` rides
+each push, same auto-push as the route above. The hash record covers the nupkgs
+only: snupkgs are checked for count and naming but not hash, riding the same
+release download.
+
+**Same bytes, always.** Packages are not byte-reproducible, and two byte sets under
+one version would split caches and lock files. nuget.org must receive exactly the
+bytes the GitHub Release carries — that is what the download-verify-push shape
+guarantees, and why the workflow builds nothing.
+
+**Still in force from the route above:** prefix reservation, the snupkg delivery
+witness, the validation and indexing delay (run the consumer check after the success
+email, not after the last push), and unlist-not-delete. The workflow file's offline
+shape — trigger, permissions, pins, and the hash-check step's fail-closed behavior
+against the real assets — is checked by `scripts/check-publish-workflow.py`.
 
 ## Rules
 
