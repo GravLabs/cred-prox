@@ -215,7 +215,7 @@ jobs:
 
       - name: Build all examples (Release, against the packages)
         run: |
-          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI; do
+          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI; do
             dotnet build "samples/$p" --configuration Release
           done
 
@@ -235,6 +235,10 @@ jobs:
 
       - name: Smoke ADP (nginx mTLS + WireMock + offline Key Vault witness)
         run: samples/ADP/smoke.sh
+      # Managed-identity caller shape, session-login vendor, and an mTLS vendor whose
+      # client certificate the front verifies on both hops (docker compose stand-ins).
+      - name: Smoke DataFactory (WireMock + nginx mTLS, docker compose)
+        run: samples/DataFactory/smoke.sh
 
       - name: Smoke PerCallerCredentials (Keycloak)
         run: samples/PerCallerCredentials/smoke.sh

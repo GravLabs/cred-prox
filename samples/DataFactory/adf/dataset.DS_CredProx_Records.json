@@ -1,0 +1,23 @@
+{
+  "//": "One dataset per vendor route, page number as a dataset parameter.",
+  "//2": "Cites connector-rest: dataset type RestResource, typeProperties.",
+  "//3": "relativeUrl with the {page} slot. The pagination rule itself lives on",
+  "//4": "the copy source (the current model); the page-name slot here matches",
+  "//5": "the QueryParameters key in PL_CredProxImport.",
+  "name": "DS_CredProx_Records",
+  "type": "Microsoft.DataFactory/factories/datasets",
+  "properties": {
+    "type": "RestResource",
+    "linkedServiceName": {
+      "referenceName": "LS_CredProxGateway",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "page": { "type": "string" }
+    },
+    "typeProperties": {
+      "relativeUrl": "records?page={page}"
+    },
+    "schema": []
+  }
+}

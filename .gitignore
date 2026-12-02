@@ -435,3 +435,4 @@ samples/AgentTokens/agent.jwt
 samples/AgentTokens/agent-n.bin
 samples/AgentTokens/agent-sig.bin
 samples/AgentTokens/si.bin
+samples/DataFactory/infra/main.json

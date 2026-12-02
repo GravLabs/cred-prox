@@ -1,0 +1,22 @@
+{
+  "//": "Landing files for the mTLS vendor route; same shape as DS_AdlsRecords,",
+  "//2": "separate folder so the two Copy activities never collide (shape cites",
+  "//3": "format-json and connector-azure-data-lake-storage).",
+  "name": "DS_AdlsOrders",
+  "type": "Microsoft.DataFactory/factories/datasets",
+  "properties": {
+    "type": "Json",
+    "linkedServiceName": {
+      "referenceName": "LS_AdlsGen2",
+      "type": "LinkedServiceReference"
+    },
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": "raw",
+        "folderPath": "credprox/orders",
+        "fileName": "orders.json"
+      }
+    }
+  }
+}

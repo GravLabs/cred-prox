@@ -1,0 +1,23 @@
+{
+  "//": "JSON landing files on ADLS Gen2. Cites format-json and",
+  "//2": "connector-azure-data-lake-storage: dataset type Json with location type",
+  "//3": "AzureBlobFSLocation (fileSystem, folderPath, fileName). The factory",
+  "//4": "writes these with its managed identity, not with a storage key.",
+  "name": "DS_AdlsRecords",
+  "type": "Microsoft.DataFactory/factories/datasets",
+  "properties": {
+    "type": "Json",
+    "linkedServiceName": {
+      "referenceName": "LS_AdlsGen2",
+      "type": "LinkedServiceReference"
+    },
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": "raw",
+        "folderPath": "credprox/records",
+        "fileName": "records.json"
+      }
+    }
+  }
+}

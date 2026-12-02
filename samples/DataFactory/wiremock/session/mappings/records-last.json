@@ -1,0 +1,16 @@
+{
+  "metadata": {
+    "//": "Beyond the last page: empty items - the stop signal the rule follows."
+  },
+  "priority": 2,
+  "request": {
+    "method": "GET",
+    "urlPath": "/records",
+    "headers": { "Authorization": { "matches": ".*" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "items": [], "page": 4, "totalPages": 3 }
+  }
+}

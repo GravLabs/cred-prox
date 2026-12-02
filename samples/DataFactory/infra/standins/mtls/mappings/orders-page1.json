@@ -1,0 +1,26 @@
+{
+  "metadata": {
+    "//": "Azure variant: the certificate check is the TLS handshake WireMock",
+    "//2": "itself enforces; only the credential header is matched here."
+  },
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/orders",
+    "queryParameters": { "page": { "equalTo": "1" } },
+    "headers": { "Authorization": { "matches": ".*" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "items": [
+        { "id": "o1", "total": 11 },
+        { "id": "o2", "total": 12 },
+        { "id": "o3", "total": 13 }
+      ],
+      "page": 1,
+      "totalPages": 3
+    }
+  }
+}

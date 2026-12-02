@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "//": "The vendor itself refuses an anonymous call: no session credential, no",
+    "//2": "records. Proves the exchange is load-bearing, not decorative."
+  },
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/records",
+    "headers": { "Authorization": { "absent": true } }
+  },
+  "response": {
+    "status": 401,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "error": "session credential required" }
+  }
+}

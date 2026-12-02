@@ -1,0 +1,21 @@
+{
+  "//": "The pipeline's only credential is the factory's own managed identity.",
+  "//2": "Cites learn.microsoft.com/en-us/azure/data-factory/connector-rest:",
+  "//3": "linked service type RestService, authenticationType",
+  "//4": "ManagedServiceIdentity, aadResourceId = the Entra resource the token is",
+  "//5": "requested for. Set it to the gateway registration's client id: the",
+  "//6": "registration asks for v2 tokens, whose aud is that client id (a GUID),",
+  "//7": "so it must equal CredProx:CallerToken:Audience. url = base URL (baseUrl",
+  "//8": "is the UI label only); replace the host with the deployed gateway. No",
+  "//9": "connectVia: the factory's default AutoResolve runtime applies.",
+  "name": "LS_CredProxGateway",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "type": "RestService",
+    "typeProperties": {
+      "url": "https://credprox-factory.example.com/",
+      "authenticationType": "ManagedServiceIdentity",
+      "aadResourceId": "DEMO-GATEWAY-CLIENT-ID"
+    }
+  }
+}
