@@ -1,0 +1,19 @@
+{
+  "metadata": {
+    "//": "Beyond the last page: empty items, the pagination stop signal."
+  },
+  "priority": 2,
+  "request": {
+    "method": "GET",
+    "urlPath": "/orders",
+    "headers": {
+      "X-Vendor-Client-Cert": { "matches": ".*" },
+      "Authorization": { "matches": ".*" }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "items": [], "page": 4, "totalPages": 3 }
+  }
+}

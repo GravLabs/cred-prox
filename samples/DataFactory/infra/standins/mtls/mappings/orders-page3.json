@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/orders",
+    "queryParameters": { "page": { "equalTo": "3" } },
+    "headers": { "Authorization": { "matches": ".*" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "items": [
+        { "id": "o7", "total": 31 },
+        { "id": "o8", "total": 32 },
+        { "id": "o9", "total": 33 }
+      ],
+      "page": 3,
+      "totalPages": 3
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks></TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Examples use the experimental contract on purpose. -->
+    <NoWarn>$(NoWarn);CREDPROX001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="adf/**" />
+    <Content Remove="adf/**" />
+    <None Remove="adf/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CredProx" />
+    <PackageReference Include="CredProx.Identity" />
+    <PackageReference Include="CredProx.Operations" />
+  </ItemGroup>
+
+</Project>

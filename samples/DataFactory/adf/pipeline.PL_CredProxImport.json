@@ -1,0 +1,94 @@
+{
+  "//": "The whole point of the example: two Copy activities, no secret in the",
+  "//2": "factory and no Azure Function glue. Pagination cites connector-rest",
+  "//3": "(current model: paginationRules on the RestSource; the",
+  "//4": "QueryParameters.<name> key matches the {page} slot in the dataset URL,",
+  "//5": "RANGE:start:end:step supplies the value of the FIRST request too (a live run",
+  "//6": "measured start 2 skipping page 1), so start is 1; EndCondition Empty on items",
+  "//7": "array is the stop signal; httpRequestTimeout and requestInterval pace",
+  "//8": "the loop). Sink shape cites format-json (JsonWriteSettings) and the",
+  "//9": "Gen2 connector page (AzureBlobFSSink, AzureBlobFSWriteSettings,",
+  "//10": "copyBehavior MergeFiles).",
+  "name": "PL_CredProxImport",
+  "type": "Microsoft.DataFactory/factories/pipelines",
+  "properties": {
+    "activities": [
+      {
+        "name": "Copy_Records_To_Adls",
+        "type": "Copy",
+        "policy": { "timeout": "1.00:00:00", "retry": 0 },
+        "inputs": [
+          {
+            "referenceName": "DS_CredProx_Records",
+            "type": "DatasetReference",
+            "parameters": { "page": "1" }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "DS_AdlsRecords",
+            "type": "DatasetReference"
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "RestSource",
+            "paginationRules": {
+              "QueryParameters.{page}": "RANGE:1:1000:1",
+              "EndCondition:$.items": "Empty"
+            },
+            "httpRequestTimeout": "00:01:00",
+            "requestInterval": "00:00:01"
+          },
+          "sink": {
+            "type": "AzureBlobFSSink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings",
+              "copyBehavior": "MergeFiles"
+            },
+            "formatSettings": { "type": "JsonWriteSettings" }
+          }
+        }
+      },
+      {
+        "name": "Copy_Orders_To_Adls",
+        "type": "Copy",
+        "dependsOn": [ { "activity": "Copy_Records_To_Adls",
+                         "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "1.00:00:00", "retry": 0 },
+        "inputs": [
+          {
+            "referenceName": "DS_CredProx_Orders",
+            "type": "DatasetReference",
+            "parameters": { "page": "1" }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "DS_AdlsOrders",
+            "type": "DatasetReference"
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "RestSource",
+            "paginationRules": {
+              "QueryParameters.{page}": "RANGE:1:1000:1",
+              "EndCondition:$.items": "Empty"
+            },
+            "httpRequestTimeout": "00:01:00",
+            "requestInterval": "00:00:01"
+          },
+          "sink": {
+            "type": "AzureBlobFSSink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings",
+              "copyBehavior": "MergeFiles"
+            },
+            "formatSettings": { "type": "JsonWriteSettings" }
+          }
+        }
+      }
+    ]
+  }
+}

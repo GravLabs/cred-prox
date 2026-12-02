@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "//": "X-Vendor-Client-Cert is set by the nginx front ONLY for a certificate it",
+    "//2": "verified against the sample CA; its presence here is the both-hops",
+    "//3": "witness for this call."
+  },
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/orders",
+    "queryParameters": { "page": { "equalTo": "1" } },
+    "headers": {
+      "X-Vendor-Client-Cert": { "matches": ".*" },
+      "Authorization": { "matches": ".*" }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "items": [
+        { "id": "o1", "total": 11 },
+        { "id": "o2", "total": 12 },
+        { "id": "o3", "total": 13 }
+      ],
+      "page": 1,
+      "totalPages": 3
+    }
+  }
+}

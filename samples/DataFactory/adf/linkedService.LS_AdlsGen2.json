@@ -1,0 +1,16 @@
+{
+  "//": "ADLS Gen2 sink store, authenticated by the factory's managed identity.",
+  "//2": "Cites connector-azure-data-lake-storage: linked service type",
+  "//3": "AzureBlobFS, url https://<account>.dfs.core.windows.net; managed",
+  "//4": "identity needs no further typeProperties, and as sink the identity must",
+  "//5": "hold at least Storage Blob Data Contributor on the account (infra/main.",
+  "//6": "bicep assigns it). Replace the account name with the deployed one.",
+  "name": "LS_AdlsGen2",
+  "type": "Microsoft.DataFactory/factories/linkedservices",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://credproxfactory.dfs.core.windows.net"
+    }
+  }
+}

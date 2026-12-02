@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/records",
+    "queryParameters": { "page": { "equalTo": "2" } },
+    "headers": { "Authorization": { "matches": ".*" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "items": [
+        { "id": "r4", "amount": 201 },
+        { "id": "r5", "amount": 202 },
+        { "id": "r6", "amount": 203 }
+      ],
+      "page": 2,
+      "totalPages": 3
+    }
+  }
+}

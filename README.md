@@ -103,6 +103,7 @@ The smallest complete host is [`samples/QuickStart`](samples/QuickStart).
 | Call Microsoft Graph or any Entra-protected API, with a secret or secretless | [MicrosoftGraph](samples/MicrosoftGraph) |
 | OAuth client credentials end to end (cache, single-flight, refresh) | [OAuthKeycloak](samples/OAuthKeycloak) |
 | OAuth plus a client certificate on every hop (ADP shape) | [ADP](samples/ADP) |
+| Let Azure Data Factory ingest an awkward-sign-in API without any vendor secret in the factory | [DataFactory](samples/DataFactory) |
 | Exchange a user's token for a per-user downstream token | [TokenExchange](samples/TokenExchange) |
 | Authenticate callers with API keys kept as config | [CallerApiKey](samples/CallerApiKey) |
 

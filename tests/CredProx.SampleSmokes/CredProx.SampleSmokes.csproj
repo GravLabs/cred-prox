@@ -65,6 +65,10 @@
     <ProjectReference Include="..\..\samples\FoundryLocalAgent\FoundryLocalAgent.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\FoundryLocalAgent\Agent\LocalAgent.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\FoundryLocalAgent\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <!-- The Data Factory fixture execs the produced host dll as its own process:
+         the managed-identity caller shape is what the cells drive. -->
+    <ProjectReference Include="..\..\samples\DataFactory\DataFactory.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

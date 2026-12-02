@@ -1,0 +1,22 @@
+{
+  "//": "The mTLS vendor route: the same plain REST dataset - the certificate",
+  "//2": "and the token exchange are CredProx's job, invisible to the pipeline.",
+  "//3": "Shape cites connector-rest (RestResource, relativeUrl with the {page}",
+  "//4": "slot), as with DS_CredProx_Records.",
+  "name": "DS_CredProx_Orders",
+  "type": "Microsoft.DataFactory/factories/datasets",
+  "properties": {
+    "type": "RestResource",
+    "linkedServiceName": {
+      "referenceName": "LS_CredProxGateway",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "page": { "type": "string" }
+    },
+    "typeProperties": {
+      "relativeUrl": "orders?page={page}"
+    },
+    "schema": []
+  }
+}
