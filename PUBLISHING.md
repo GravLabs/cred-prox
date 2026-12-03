@@ -13,7 +13,15 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-01): `0.16.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-03): `0.17.0` is **published on nuget.org, on GitHub and on the
+registry**. It adds an opt-in caller key from a named query parameter
+(`CallerDefinition.QueryParameterName`; configured names restricted to URL-unreserved
+characters, the parameter removed before forwarding and never logged) and three samples
+(PowerBI, SaaSConnector, WorkloadIdentityFederation); CHANGELOG `[0.17.0]`. No public API
+removed: APICompat against the published `0.16.0` baseline shows zero `CP000x`. Tag `0.17.0`
+sits on the squashed public commit `589065fb142d9e61c45edabac76add6532caacc2` (tree identical
+to the release commit `abdbc58`). `main` here is open at `0.17.1-dev`.
+Previously: `0.16.0` is **published on nuget.org, on GitHub and on the
 registry**, the first release on nuget.org. It carries the configuration-completeness hold
 that stops an incomplete config from gutting a registry, its secrets or the YARP route table
 (ADR-0010), operator-visible circuit-breaker transitions and startup admission disclosure, a
@@ -588,6 +596,82 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
   `README`/plan are the contract; changing one is a plan change, not a packaging fix.
 
 ## Release history
+
+- `0.17.0` (GitHub `589065fb142d9e61c45edabac76add6532caacc2`, release commit `abdbc58`):
+  **published 2026-12-03** (CHANGELOG `[0.17.0]`). A minor because it adds public API: the
+  opt-in caller key from a named query parameter (`CallerDefinition.QueryParameterName`),
+  approved by the owner with that reason on 2026-12-02. No public API removed; APICompat against
+  the published `0.16.0` baseline shows zero `CP000x`. The baseline was rotated to the six
+  published `0.16.0` nupkgs in the prep (sha256 6/6 against the `0.16.0` entry and against the
+  GitHub `0.16.0` Release assets; a planted removal proved the gate bites).
+  The feature's review found a key leak before merge: a name needing encoding, spelled with
+  `+`, authenticated while the strip missed it, so the key reached the vendor. It is fixed at
+  the source (names restricted to URL-unreserved characters) with a decoder belt, each half
+  witnessed two-sided. A scoped mutation run over the new code scored 88.35 %; every survivor
+  was killed by a new cell or argued equivalent, three of the report's verdicts were
+  overturned by planted mutants, and the checker's nine plants overturned none.
+  Gates at the release tree, run by the builder and re-derived independently by the checker:
+  - the build 0W/0E;
+  - `CredProx.Tests` 2877/2877; Security 36, Conformance 40, Load 7, E2E 3;
+  - the coverage gate passes (core line 98.5 %, branch 94.1 %);
+  - `CredProx.SampleSmokes` 159/159; LiveTests `Layer=Offline` 257/257;
+  - no vulnerable dependencies; package metadata audit, symbol loop, packaged-XML internal-id
+    scan, SBOM and licence gates pass. The licence table's version stamp had been skipped in
+    prep (caught at review); the release leg now runs `--check`.
+  Benchmark gate against `baselines/0.16.0`: `bench-compare: 17 methods compared, FAIL=0
+  WARN=4` (warn-mode timing ratios; overhead allocations flat).
+  **Known intermittent (a test, not the release path):** one battery in fifteen at identical
+  bytes failed `YarpRouteTableCompletenessHoldTests.Recovery_FiresExactlyOneReload_AndFixEditsApply`
+  (a 404 inside the held window). The code in that area is unchanged since `0.16.0`. A
+  hold-release drill at the release tree found no release-path failure: zero non-200 across 28
+  episodes that provably exercised a held release, 608,025 client requests with zero failures,
+  and 379,199 audit lines with zero anomalies. The release announcement lands 1-9 s after the
+  release write, and the cell asserts 1 s after its config write, so the evidence points at the
+  cell's fixed settle delay. The drill also found that the fault announces its route-table hold
+  late or not at all in some episodes. Attributed (two gated legs either side of the last
+  change to the hold wrap): the hold engages on every incomplete configuration, but its
+  announcement line waits for the next rebuild, which races the drill's own trigger. The rate
+  does not differ across that change, and non-200 is zero in all 60 episodes. The protection is
+  sound; the drill now gates on the load-failure Error line instead of the announcement.
+  Ceremony (2026-12-03):
+  - GitHub: ONE squashed commit `589065f` on `74506c5`, noreply author and committer, tree
+    identical to `abdbc58`; annotated tag `2369335` built with `git mktag`. CI on the public
+    commit, run 47028348508: all three jobs green.
+  - Packed **once** from a clean detached worktree at `589065f`, CI path mapping, fresh obj,
+    isolated package cache: six packages, zero `CP000x`, every nuspec names the public commit,
+    the dll reads `0.17.0+589065f`, `symbols OK`, metadata audit OK, SBOM and licence gates PASS,
+    zero home-path, private-mail or internal-id hits. Secret scan over the release range: the
+    only new hits are the samples' documented demo keys.
+  - Registry: nothing at `0.17.0` before the push; all twelve PUTs `201 Created`; the served
+    bytes match 6/6.
+  - GitHub Release `0.17.0`: six nupkgs, six snupkgs, six CycloneDX SBOMs, nupkg sha256 in the
+    notes; the assets download byte-identical.
+  - nuget.org by Trusted Publishing, run 47030713742 (approved on the owner's word):
+    `VERIFY-OK`, then twelve `Created`.
+  Nupkg sha256 as packed (registry and GitHub Release bytes):
+  `CredProx` `10a922c089e3a452bcd13ba55c899d48e8229fd2b3a4923bddc7773aa85f2266`,
+  `CredProx.Abstractions` `ea8e4f8bbcc05c486efe561c327d20d714799d89b3793fc8ed87180f249afb64`,
+  `CredProx.Azure` `c7f89e488ac5077820b7ac0e40663a6b168cae4b3120927e0b89ace622ba0a8a`,
+  `CredProx.Identity` `6f3599c6b2fb3d1621832f4da091c17c7a4da46eba7c47400a06b8206ca3e00f`,
+  `CredProx.Operations` `333b88e16c008fe78b77bcf5b6ad8b75b5212641a94d43ca6b4546229c869326`,
+  `CredProx.Testing` `521309c74126b26ec8dfebd6b90b19009509c2254618b7f3c2a9219e874b3535`.
+  nuget.org serves the same contents plus `.signature.p7s` (every other entry identical), so
+  its file hashes differ by design:
+  `CredProx` `1ae854a9abc2bc2f738c14eced73372e2d265d3e5c02fbd06119542f8a3e7a62`,
+  `CredProx.Abstractions` `3a356999147aaadc62db5a25704fe8e9ffb9c054b148ec96626cf6d035f79930`,
+  `CredProx.Azure` `61ed033c5dda60ff3bf3a31f37a69b7ae87623faeba1f899008107703c7d7bb6`,
+  `CredProx.Identity` `5c614879e05bfc5344f640f89a86e7960dd77223813d1de2cd8fcda25f37db2e`,
+  `CredProx.Operations` `e8b9fb05a8bad640df84ffeba2c43a77168dd34b9c7400359bca1c6e312e3efe`,
+  `CredProx.Testing` `241553c2874cdbdeb7716ab5f856a46cc3d2d282f0e97cb765013b1e0b36aac7`.
+  Consumer verification from nuget.org alone: a fresh `HOME` and package folder restored all six,
+  a net10.0 consumer built 0W/0E and started with a caller using `QueryParameterName`; names
+  needing encoding (`api key`, `a+b`) were refused at startup naming the caller. Debugger path:
+  the nuget.org dll's PDB is served by `symbols.nuget.org` (with the `SymbolChecksum` header);
+  its SourceLink names the public SHA, and two source files fetched through it answer `200`.
+  **Not verified at publish:** a hands-on Power BI Desktop refresh through the `ApiKeyName`
+  route (the owner's check, after the release); the Workload Identity Federation live demo; the
+  benchmark baseline was refreshed to `baselines/0.17.0/` after the publish (fresh full pass
+  at the release tree; gated against `0.16.0` first: `FAIL=0 WARN=4`).
 
 - `0.16.0` (GitHub `6c8107b23784fa13ce1fbc7a7959aa1cdcde36c6`, release commit `533543f`):
   **published 2026-12-01**, the first release on nuget.org (CHANGELOG `[0.16.0]`). Numbered
