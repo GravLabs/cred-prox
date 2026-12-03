@@ -34,6 +34,7 @@ public sealed class CallerAuthQueryParameterTests : IAsyncLifetime
     private readonly StubHttpHandler _tokenHandler;
     private readonly IHost _upstream;
     private readonly List<string> _upstreamUrls = [];
+    private readonly List<string> _outboundUris = [];
 
     public CallerAuthQueryParameterTests()
     {
@@ -150,7 +151,8 @@ public sealed class CallerAuthQueryParameterTests : IAsyncLifetime
             }
         }
 
-        var transport = _upstream.GetTestServer().CreateHandler();
+        var transport = new UriRecordingHandler(
+            _upstream.GetTestServer().CreateHandler(), _outboundUris);
         var logs = new List<(string, string?)>();
 
         var host = new HostBuilder()
@@ -188,6 +190,24 @@ public sealed class CallerAuthQueryParameterTests : IAsyncLifetime
         return (host, logs);
     }
 
+    // Records the outbound message's request URI at the wire layer: the in-memory
+    // transport drops a bare "?" before the parsed request is built, so the
+    // parsed-request capture cannot see an empty query that reached the message.
+    private sealed class UriRecordingHandler(HttpMessageHandler inner, List<string> uris)
+        : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri is { } uri)
+            {
+                uris.Add(uri.PathAndQuery);
+            }
+
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
     private sealed class StubTransportFactory(IServiceProvider services, HttpMessageHandler transport)
         : CredProxForwarderHttpClientFactory(services)
     {
@@ -214,6 +234,20 @@ public sealed class CallerAuthQueryParameterTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("/api/thing", Assert.Single(_upstreamUrls));
+    }
+
+    [Fact]
+    public async Task QueryParameterKey_SoleSegment_OutboundMessageUriHasNoTrailingMark()
+    {
+        _upstreamUrls.Clear();
+        _outboundUris.Clear();
+        var (host, _) = StartProxyHost();
+
+        var response = await host.GetTestClient()
+            .GetAsync($"http://proxy/api/thing?{Param}={KeyA}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("/api/thing", Assert.Single(_outboundUris));
     }
 
     [Fact]

@@ -297,7 +297,11 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         WriteAtomically(path, Truncated);
         await GutAndWait(p);
         p.Probe.Reload();
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        // The hold announcement is the event the old fixed one-second settle raced:
+        // measured under load it lands well past a second after the write, so the
+        // cell waits for the announcement itself with a generous ceiling.
+        await WaitUntil(() => Task.FromResult(RouteHoldLines(p.Logs) >= 1),
+            "the hold announcement for the truncated table", seconds: 30);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
         Assert.Equal(1, p.Listener.Applied);
 

@@ -423,6 +423,17 @@ pre-written bar's grep could never match — the judgment above is from the
 sum line's numbers and the 30 per-episode clear lines, and the field label
 has since been corrected; and the control leg stayed skipped by ruling, as
 above. The defect did not reproduce on the real path.
+**Instrument note (0.17.1):** that headline counted releases written on a fixed
+timer. The hold announcement is measured to land 23-53 s after the gut write, or
+never in some episodes, so "30 of 30" reads correctly as zero non-200 among however
+many releases provably ran while the table was held — the held denominator was
+never recorded. The drill now ships gated: `tools/m33-soak/scripts/hold-release-drill.sh`
+waits for the library's hold Error line (the completeness failure that engages the
+hold, which fires with the fault) before each release and prints
+`requested=`, `gated=` and `timeouts=` in its sum line; an episode whose hold never
+appears is counted, not hidden. The route-table announcement itself needs a rebuild
+after the incompleteness is observed and lands late or never in measured episodes,
+so it proves recovery, not the hold — the gate does not depend on it.
 
 The two NANO precisions from the slice-4 review were already folded in `478dadc`;
 nothing further owed there.
