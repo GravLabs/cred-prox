@@ -104,6 +104,23 @@ public sealed class CallerDefinition
         string callerId,
         IReadOnlyList<CallerOperationRule> operations,
         CallerLimits? limits = null)
+        : this(callerId, operations, limits, null)
+    {
+    }
+
+    /// <summary>Creates a caller definition, opting it into one query-parameter key name.</summary>
+    /// <param name="callerId">The configured caller id (the config key).</param>
+    /// <param name="operations">The operation allow-list entries; empty means unrestricted.</param>
+    /// <param name="limits">The request budget; <see langword="null"/> for unlimited.</param>
+    /// <param name="queryParameterName">
+    /// The one query parameter this caller may present its API key in (M61);
+    /// <see langword="null"/> means the header path only.
+    /// </param>
+    public CallerDefinition(
+        string callerId,
+        IReadOnlyList<CallerOperationRule> operations,
+        CallerLimits? limits,
+        string? queryParameterName)
     {
         ArgumentException.ThrowIfNullOrEmpty(callerId);
         ArgumentNullException.ThrowIfNull(operations);
@@ -111,6 +128,7 @@ public sealed class CallerDefinition
         CallerId = callerId;
         Operations = operations;
         Limits = limits;
+        QueryParameterName = queryParameterName;
     }
 
     /// <summary>The configured caller id; also the value the <c>caller:</c> partition source yields.</summary>
@@ -121,6 +139,17 @@ public sealed class CallerDefinition
 
     /// <summary>The caller's request budget; <see langword="null"/> means unlimited.</summary>
     public CallerLimits? Limits { get; }
+
+    /// <summary>
+    /// The exact name of the one query parameter this caller may present its caller API
+    /// key in (<c>QueryParameterName</c>, M61); <see langword="null"/> when the caller
+    /// takes the key from the configured header only. A URL-borne key is weaker than the
+    /// header — URLs reach proxy and server logs — so it is an opt-in per caller, meant
+    /// for clients that cannot send headers. Where set, the parameter is removed from
+    /// the outbound URL before forwarding and CredProx never writes its value to a log
+    /// (the URL itself remains subject to the host's own request logging).
+    /// </summary>
+    public string? QueryParameterName { get; }
 }
 
 /// <summary>

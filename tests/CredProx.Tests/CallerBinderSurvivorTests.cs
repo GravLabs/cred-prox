@@ -85,10 +85,35 @@ public sealed class CallerBinderSurvivorTests
         }).Bind());
 
         var failure = Assert.Single(ex.Failures);
-        Assert.Contains("Known keys at that level: Keys, Limits, Operations, TokenClientIds.", failure, StringComparison.Ordinal);
+        Assert.Contains(
+            "Known keys at that level: Keys, Limits, Operations, QueryParameterName, "
+            + "TokenClientIds.", failure, StringComparison.Ordinal);
         Assert.EndsWith(
             "silently weaken the caller's allow-list — fix the spelling or remove the key.",
             failure,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rebind_BrokenQueryParameterName_ThrowsOptionsValidation()
+    {
+        // A rebind that would drop the query-parameter opt-in on a bad name is a
+        // refusal, not a silent fall back to the header path — the same rule the
+        // startup Bind enforces, on the path that keeps serving.
+        var good = Binder(new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash("v1"),
+            ["CredProx:Callers:app-a:QueryParameterName"] = "code",
+        }).Bind();
+
+        var broken = Binder(new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash("v1"),
+            ["CredProx:Callers:app-a:QueryParameterName"] = " ",
+        });
+
+        Assert.Throws<OptionsValidationException>(() => broken.Rebind(good));
     }
 }

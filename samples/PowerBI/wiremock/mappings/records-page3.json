@@ -1,0 +1,26 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/records",
+    "queryParameters": {
+      "cursor": { "equalTo": "p3" }
+    },
+    "headers": {
+      "Authorization": { "matches": ".+" }
+    }
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "rows": [
+        { "id": 5, "product": "gadget", "region": "EMEA", "units": 63 },
+        { "id": 6, "product": "widget", "region": "APAC", "units": 311 }
+      ],
+      "hasMore": false
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

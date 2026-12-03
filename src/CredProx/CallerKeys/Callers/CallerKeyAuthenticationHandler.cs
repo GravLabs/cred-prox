@@ -4,6 +4,7 @@ using System.Text.Encodings.Web;
 using CredProx.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +19,11 @@ namespace CredProx;
 /// the key value never enters a log, a claim or an exception.
 /// The challenge writes the <c>401 credprox.caller_unauthenticated</c> problem
 /// document, so middleware-based enforcement answers the same body as the built-in
-/// pipeline enforcement.
+/// pipeline enforcement. Where a caller configures <c>QueryParameterName</c> (M61), the
+/// same key may be presented in that one query parameter: the configured header wins
+/// whenever it is present, a duplicated parameter name is refused rather than guessed,
+/// and a parameter counts only for the caller that configured exactly that name — the
+/// handler never logs the value either way.
 /// </summary>
 [Experimental("CREDPROX001")]
 public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<CallerKeyOptions>
@@ -44,14 +49,26 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var keyValue = Request.Headers[Options.HeaderName].ToString();
+        string? parameterName = null;
         if (string.IsNullOrEmpty(keyValue))
         {
-            return AuthenticateResult.Fail("No caller API key was presented.");
+            // M61: the query-parameter presentation is consulted only when the header is
+            // empty — the header wins wherever both are present.
+            (keyValue, parameterName) = TryReadQueryParameterKey();
+            if (string.IsNullOrEmpty(keyValue))
+            {
+                return AuthenticateResult.Fail("No caller API key was presented.");
+            }
         }
 
         var match = await _store.ResolveKeyAsync(keyValue, Context.RequestAborted).ConfigureAwait(false);
-        if (match is null)
+        if (match is null
+            || (parameterName is not null
+                && !CallerAcceptsQueryParameter(match.Identity.CallerId, parameterName)))
         {
+            // A key read from a parameter its resolved caller never configured fails on
+            // this identical path: the same problem body, the same log line, no signal
+            // about which half of the presentation was wrong.
             Logger.LogWarning("A caller API key failed authentication on this request.");
             return AuthenticateResult.Fail("The presented API key is not valid.");
         }
@@ -67,6 +84,54 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
 
         Logger.LogDebug("Caller '{Caller}' authenticated with key '{KeyId}'.", match.Identity.CallerId, match.Identity.KeyId);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+
+    // The query-parameter candidate (M61): every enabled name comes from the live
+    // registry, ordinal-sorted so config order cannot pick a different candidate on a
+    // rebind; the first present name with exactly one non-empty value is it. A duplicate
+    // presentation is ambiguous and skipped — never guessed — and an empty value presents
+    // no key. The registry is registered only by caller-auth hosts, so it is taken from
+    // RequestServices rather than the constructor: the public constructor shape is
+    // unchanged and a host without caller auth simply has no candidate.
+    private (string Value, string? ParameterName) TryReadQueryParameterKey()
+    {
+        if (Context.RequestServices.GetService<CallerRegistryProvider>() is not { } registry)
+        {
+            return (string.Empty, null);
+        }
+
+        var names = new List<string>();
+        foreach (var callerId in registry.Current.CallerIds)
+        {
+            if (registry.Current.TryGet(callerId, out var definition)
+                && definition.QueryParameterName is { } configured)
+            {
+                names.Add(configured);
+            }
+        }
+
+        names.Sort(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            var values = Request.Query[name];
+            if (values.Count == 1 && !string.IsNullOrEmpty(values[0]))
+            {
+                return (values[0]!, name);
+            }
+        }
+
+        return (string.Empty, null);
+    }
+
+    // The candidate counts only for the caller that configured exactly this name
+    // (ordinal) — a key that belongs to a caller without the option, or to the same
+    // option under a different name, fails as an unknown key.
+    private bool CallerAcceptsQueryParameter(string callerId, string parameterName)
+    {
+        var registry = Context.RequestServices.GetService<CallerRegistryProvider>();
+        return registry is not null
+            && registry.Current.TryGet(callerId, out var definition)
+            && string.Equals(definition.QueryParameterName, parameterName, StringComparison.Ordinal);
     }
 
     /// <inheritdoc />

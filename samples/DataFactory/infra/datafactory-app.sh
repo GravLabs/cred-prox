@@ -82,7 +82,11 @@ do_create() {
         [ -n "$found" ] || die "app lookup by name returned nothing readable"
         [ "$found" -le 1 ] 2>/dev/null \
             || die "$found registrations are named $RES_NAME - resolve that by hand first"
-        out="$(az ad app list --display-name "$RES_NAME" --query "[0].[appId, id]" -o tsv)"
+        out="$(az ad app list --display-name "$RES_NAME" --query "[0].[appId, id]" -o tsv)" \
+            || die "app lookup by name failed"
+        if [ "$found" = "1" ] && [ -z "$out" ]; then
+            die "one registration is named $RES_NAME but its ids were unreadable"
+        fi
         if [ -n "$out" ]; then
             # Adopt only a registration this script shaped: no identifier yet, or
             # exactly api://<its own appId>. Anything else is someone else's app.
@@ -202,8 +206,10 @@ do_destroy() {
     run az ad app delete --id "$app_id" || die "app delete failed for $app_id"
     if [ "$DRY" != 1 ]; then
         local left
-        left="$(az ad app list --display-name "$RES_NAME" \
-            --query '[].appId' -o tsv | wc -l | tr -d ' ')"
+        local listed
+        listed="$(az ad app list --display-name "$RES_NAME" --query '[].appId' -o tsv)" \
+            || die "destroy readback failed - registration state unknown; scratch kept"
+        left="$(printf '%s' "$listed" | grep -c . || true)"
         rm -rf "$SCRATCH"
         if [ "$left" != "0" ]; then
             echo "DESTROY-READBACK FAILED: registrations left for $RES_NAME = $left" >&2

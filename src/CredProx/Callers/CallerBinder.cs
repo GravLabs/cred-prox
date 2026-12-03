@@ -163,13 +163,68 @@ internal sealed class CallerBinder
             limits = TryBindLimits(callerId, limitsSection, errors);
         }
 
+        // M61: the optional query-parameter key name. Present-but-broken is a startup
+        // refusal, never a silent fall back to the header path: a name that could not
+        // survive the wire would leave the caller believing a key shape works while it
+        // only ever answers 401.
+        string? queryParameterName = null;
+        var queryParameterSection = section.GetSection("QueryParameterName");
+        if (queryParameterSection.Exists())
+        {
+            var declared = queryParameterSection.Value;
+            if (string.IsNullOrWhiteSpace(declared))
+            {
+                errors.Add($"The caller '{callerId}' declares 'QueryParameterName' with an empty value. "
+                    + "The option is honoured only with the exact parameter name; remove the key to keep "
+                    + "the header path.");
+            }
+            else if (!string.Equals(declared, declared.Trim(), StringComparison.Ordinal))
+            {
+                errors.Add($"The caller '{callerId}' declares 'QueryParameterName' with leading or "
+                    + "trailing whitespace — query parameter names are matched verbatim, so a padded "
+                    + "name admits nobody.");
+            }
+            else if (!IsUrlUnreservedName(declared))
+            {
+                errors.Add($"The caller '{callerId}' declares 'QueryParameterName' as '{declared}'. "
+                    + "The name must consist only of URL-unreserved characters (A-Z, a-z, 0-9, "
+                    + "'-', '.', '_', '~'): a name that needs encoding on the wire can be read "
+                    + "as two different segments by the two readers of the query, so one arm "
+                    + "would authenticate while the other misses the strip.");
+            }
+            else
+            {
+                queryParameterName = declared;
+            }
+        }
+
         definition = null!;
         if (errors.Count > 0)
         {
             return false;
         }
 
-        definition = new CallerDefinition(callerId, operations, limits);
+        definition = new CallerDefinition(callerId, operations, limits, queryParameterName);
+        return true;
+    }
+
+    // M61: a name outside the URL-unreserved set needs percent-encoding to travel, and
+    // the handler (which reads the parsed query) and the strip feature (which decodes the
+    // raw segment) can then read the same segment as two different names — the key
+    // authenticates on one read and reaches the vendor because of the other. Refuse such
+    // names at startup: an unreserved name encodes to itself, so no wire spelling can
+    // split the two reads. (The strip decodes the same way the parser does as the belt.)
+    private static bool IsUrlUnreservedName(string value)
+    {
+        foreach (var character in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(character)
+                && character is not ('-' or '.' or '_' or '~'))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -310,7 +365,10 @@ internal sealed class CallerBinder
     // entries at startup and on every rebind); the core keeps both names so a 0.11.0
     // config still binds.
     private static readonly HashSet<string> CallerLevelKeys =
-        new(StringComparer.OrdinalIgnoreCase) { "Keys", "Operations", "Limits", "TokenClientIds" };
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Keys", "Operations", "Limits", "TokenClientIds", "QueryParameterName",
+        };
 
     private static readonly HashSet<string> OperationEntryKeys =
         new(StringComparer.OrdinalIgnoreCase) { "Route", "Methods", "Paths", "Name" };

@@ -22,7 +22,10 @@
     <Project Path="samples/CallerApiKey/CallerApiKey.csproj" />
     <Project Path="samples/CustomPlugin/CustomPlugin.csproj" />
     <Project Path="samples/DataFactory/DataFactory.csproj" />
+    <Project Path="samples/PowerBI/PowerBI.csproj" />
     <Project Path="samples/GitHubApp/GitHubApp.csproj" />
+    <Project Path="samples/WorkloadIdentityFederation/WorkloadIdentityFederation.csproj" />
+    <Project Path="samples/WorkloadIdentityFederation/StubApi/StubApi.csproj" />
     <Project Path="samples/Google/Google.csproj" />
     <Project Path="samples/HmacSigning/HmacSigning.csproj" />
     <Project Path="samples/LoginExchange/LoginExchange.csproj" />
@@ -33,6 +36,8 @@
     <Project Path="samples/OpenAI/OpenAI.csproj" />
     <Project Path="samples/PerCallerCredentials/PerCallerCredentials.csproj" />
     <Project Path="samples/QuickStart/QuickStart.csproj" />
+    <Project Path="samples/SaaSConnector/SaaSConnector.csproj" />
+    <Project Path="samples/SaaSConnector/VendorStub/VendorStub.csproj" />
     <Project Path="samples/SessionCookie/SessionCookie.csproj" />
     <Project Path="samples/TokenExchange/TokenExchange.csproj" />
   </Folder>

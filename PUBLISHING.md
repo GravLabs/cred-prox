@@ -223,7 +223,12 @@ for prj in CredProx CredProx.Abstractions CredProx.Identity CredProx.Operations 
   dotnet tool run dotnet-CycloneDX src/$prj/$prj.csproj -o docs/release/sbom -fn $prj.cdx.json -F Json -sn $prj -sv <released-version> -st Library -dpr
 done
 python3 build/third-party-licences.py --sbom-compare docs/release/sbom --packs artifacts/publish
+python3 build/third-party-licences.py --check --packs artifacts/publish
 ```
+
+The licence table stamps the repo version too: if `--check` reports `DRIFT` on the
+version line alone, run `--write` with the same `--packs` and commit the one-line
+change in the release commit (`0.17.0` prep caught it at review).
 
 The regenerated BOMs land in the same release commit as the packages; the gate exits 1
 naming any BOM whose root component version differs from `build/Version.props`, and the

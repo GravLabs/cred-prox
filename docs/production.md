@@ -171,6 +171,23 @@ steps see [docs/upgrading.md](upgrading.md).
   is absent from logs and audit by construction: literal hashes are never echoed, the
   `secret:` indirection keeps plaintext out of configuration dumps, and audit redacts the
   built-in sensitive sets (`tests/CredProx.Tests` pin both the strip and the absence).
+- A caller key may also arrive in a query parameter where the caller opts in with
+  `CredProx:Callers:{id}:QueryParameterName` — off by default, and weaker than the
+  header: URLs reach proxy and server logs, so use it only for clients that cannot send
+  headers (Power Query's `ApiKeyName` credential shape, for example). The configured
+  header wins when both are present; a duplicated parameter name is refused, never
+  guessed at; the parameter is stripped from the outbound URL before forwarding —
+  segment names are decoded the way the request parser decodes them (a literal `+` is
+  a space, percent escapes are decoded) and the configured name is validated at startup
+  to URL-unreserved characters (`A-Za-z0-9-._~`), so a configured name never needs an
+  encoding the two readers could disagree about — and its value never appears in
+  CredProx's own log lines or the problem body. Two boundaries worth knowing: across
+  callers the candidate names are considered in ordinal order and the first name the
+  request presents is the one read, and the option binds from the configuration
+  registry only (`CredProx:Callers:{id}:QueryParameterName`) — never from anything
+  per-request. The URL itself still reaches whatever request logging the host runs —
+  ASP.NET Core logs the request line at `Information` — which is exactly why the option
+  is off by default and meant for clients that cannot send headers at all.
 - Recommendation, not library behaviour: keep production at `Information` or above and
   never log full configuration; `Debug`-level lines from ASP.NET Core and YARP can carry
   headers and URLs you would not want in a log pipeline. The audit record is the designed
