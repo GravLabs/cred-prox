@@ -153,6 +153,16 @@ startup path once and your request tests.
     tracked-key table by sweeping only content-free entries. Nothing is
     required; set them when a deployment's dimensions need other ceilings.
 
+## 0.16 → 0.17: nothing required
+
+One opt-in was added; every existing configuration behaves exactly as before. A caller
+may present its API key in a URL query parameter when
+`CredProx:Callers:{id}:QueryParameterName` names the parameter — off by default, the
+header stays the mechanism wherever both are present, and the parameter is stripped
+from the outbound URL. The library surface is additive (`CallerDefinition.QueryParameterName`);
+three new examples (`samples/PowerBI`, `samples/SaaSConnector`,
+`samples/WorkloadIdentityFederation`) ship with offline smoke cells. Nothing is required.
+
 ## 0.10 → 0.11, in one line
 
 Recompile only: the caller contract surface collapsed to single constructors with

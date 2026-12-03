@@ -215,7 +215,7 @@ jobs:
 
       - name: Build all examples (Release, against the packages)
         run: |
-          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI; do
+          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI PowerBI SaaSConnector WorkloadIdentityFederation; do
             dotnet build "samples/$p" --configuration Release
           done
 
@@ -316,6 +316,16 @@ jobs:
       - name: Smoke CallerApiKey (WireMock)
         run: samples/CallerApiKey/smoke.sh
 
+      # Power BI / Power Query: the header key shape pages the vendor with one sign-in; the
+      # Web.Contents ApiKeyName (query-string) shape is refused without reaching the vendor.
+      - name: Smoke PowerBI (WireMock)
+        run: samples/PowerBI/smoke.sh
+
+      # One backend acting for many customers: per-customer admission, credential and
+      # instance expansion, and the kill switch - the vendor's own journal is the witness.
+      - name: Smoke SaaSConnector (per-customer vendor stand-in)
+        run: samples/SaaSConnector/smoke.sh
+
       # Agent tokens: named role admits, unlisted or absent roles 403, unlisted client and
       # stale token 401, bearer stripped before forwarding (offline OIDC stub).
       - name: Smoke AgentTokens (offline OIDC stub)
@@ -333,6 +343,11 @@ jobs:
       # through — against an in-process OpenAI stand-in that refuses wrong keys.
       - name: Smoke OpenAI (in-process OpenAI stand-in)
         run: samples/OpenAI/smoke.sh
+
+      # Platform token from an in-process OIDC stand-in, client-assertion exchange at an
+      # in-process Entra stand-in; expired/wrong-audience platform tokens fail closed.
+      - name: Smoke WorkloadIdentityFederation (in-process federation stand-ins)
+        run: samples/WorkloadIdentityFederation/smoke.sh
 
       # Order-dependence pass: the whole smoke project, unfiltered, in one process.
       # A single-process run starts every fixture side by side, so a stack or host

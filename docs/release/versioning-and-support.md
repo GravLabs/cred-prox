@@ -23,8 +23,9 @@ source, not at an assertion.
   same value so the workspace resolves the matching set.
 
 **Recommendation (adopted by the owner, 2026-11-28):** keep this stance through 0.x,
-including 0.16.0 (the pending release, renumbered from 0.15.3 on 2026-12-01 by entry 8 of
-`docs/release/owner-decisions.md`).
+including 0.16.0 (renumbered from 0.15.3 on 2026-12-01 by entry 8 of
+`docs/release/owner-decisions.md`) and 0.17.0 (a minor, because it adds public API: the
+opt-in caller key from a query parameter; owner approval 2026-12-02).
 
 ## Which versions get fixes
 

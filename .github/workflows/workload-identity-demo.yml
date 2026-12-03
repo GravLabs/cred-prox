@@ -1,0 +1,74 @@
+# Live demo for samples/WorkloadIdentityFederation — dispatched by hand (the
+# offline cells are what CI proves on every push).
+#
+# Human-triggered only: workflow_dispatch, no push or tag trigger. The sample host
+# runs on the runner and lists blob containers on the storage account THROUGH the
+# proxy, authenticating with the runner's own OIDC token — a federated credential
+# on the Entra app registration replaces any stored secret end to end. Storage blob
+# list is the chosen target because it needs no directory permission at all: an
+# ordinary data-plane role assignment on the storage account is the whole grant.
+#
+# The federation subject is the environment form (repo:<repo>:environment:<name>) —
+# the runner stamps the environment the job actually ran under, so the subject
+# cannot be forged from an arbitrary branch or fork the way a bare ref subject
+# would allow. scripts/live-workload-identity.sh creates the matching credential.
+#
+# Only GitHub-owned actions are used here. Any third-party action added to this
+# file must be pinned to a full commit SHA, as publish-nuget.yml pins its one
+# third-party action — the battery's WorkloadIdentityDemoWorkflowTests enforce it.
+name: Workload identity federation live demo
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  demo:
+    environment: workload-identity-demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write   # the platform token the sample exchanges for Entra access
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      WIF_STORAGE_ACCOUNT: ${{ vars.WIF_STORAGE_ACCOUNT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack packages to the local feed
+        run: |
+          dotnet pack src/CredProx.Abstractions -c Release -o artifacts/packages
+          dotnet pack src/CredProx -c Release -o artifacts/packages
+          dotnet pack src/CredProx.Identity     -c Release -o artifacts/packages
+          dotnet pack src/CredProx.Azure        -c Release -o artifacts/packages
+          dotnet pack src/CredProx.Operations -c Release -o artifacts/packages
+          dotnet pack src/CredProx.Testing -c Release -o artifacts/packages
+
+      - name: Build the sample (Release, against the packages)
+        run: dotnet build samples/WorkloadIdentityFederation --configuration Release
+
+      - name: List storage containers through the host with the runner's identity
+        run: |
+          set -euo pipefail
+          export WIF__PLATFORM=github-actions
+          export WIF__TENANTID="$AZURE_TENANT_ID"
+          export WIF__CLIENTID="$AZURE_CLIENT_ID"
+          export CredProx__Credentials__wif__Scope=https://storage.azure.com/.default
+          export CredProx__Destinations__vendor__Template="https://$WIF_STORAGE_ACCOUNT.blob.core.windows.net"
+          export ReverseProxy__Clusters__vendor__Destinations__vendor__Address="https://$WIF_STORAGE_ACCOUNT.blob.core.windows.net/"
+          dotnet samples/WorkloadIdentityFederation/bin/Release/net10.0/WorkloadIdentityFederation.dll &
+          host=$!
+          trap 'kill $host 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do
+            if curl -s -o /dev/null --max-time 2 http://localhost:5114/readiness-probe; then break; fi
+            sleep 1
+          done
+          curl -s -f "http://localhost:5114/vendor/?restype=container&comp=list" -o response.xml
+          grep -q "EnumerationResults" response.xml
+          echo "OK workload-identity-demo: storage answered through CredProx, Entra token exchanged from the runner's OIDC, no secret stored"

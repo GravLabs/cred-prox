@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging;
+using Yarp.ReverseProxy.Model;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
 
@@ -99,6 +100,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
             state.OutboundQuery = transformContext.Query.QueryString.HasValue
                 ? transformContext.Query.QueryString.Value
                 : null;
+            var originalQuery = state.OutboundQuery;
             _audit.Begin(httpContext);
 
             try
@@ -125,6 +127,32 @@ public sealed class CredProxTransformProvider : ITransformProvider
             if (state.IsAborted)
             {
                 return; // response set: the forwarder skips the proxy call
+            }
+
+            // M61: a ShapeHeaders feature may have rewritten the outbound query (the
+            // caller's query-parameter key is stripped there). A RequestUri assigned
+            // during the transforms survives YARP's final assembly unchanged — the
+            // query-placement credential relies on exactly this — so carry the rewrite
+            // by building the final URI here, with the same parts and the same order the
+            // credential's rebuild uses: admitted destination prefix (else the selected
+            // cluster destination's), final path, final query. Skipped when a URI is
+            // already assigned: a credential that rebuilt it read the stripped snapshot
+            // (ShapeHeaders runs before AttachCredential), so nothing more to carry.
+            if (!string.Equals(state.OutboundQuery, originalQuery, StringComparison.Ordinal)
+                && transformContext.ProxyRequest.RequestUri is null)
+            {
+                var outboundPrefix = state.DestinationPrefix
+                    ?? httpContext.Features.Get<IReverseProxyFeature>()
+                        ?.ProxiedDestination?.Model?.Config?.Address;
+                if (!string.IsNullOrEmpty(outboundPrefix))
+                {
+                    var path = state.OutboundPath ?? "/";
+                    transformContext.ProxyRequest.RequestUri = new Uri(
+                        outboundPrefix.TrimEnd('/')
+                            + (path.StartsWith("/", StringComparison.Ordinal) ? path : "/" + path)
+                            + state.OutboundQuery,
+                        UriKind.Absolute);
+                }
             }
 
             if (state.DestinationPrefix is { } prefix)

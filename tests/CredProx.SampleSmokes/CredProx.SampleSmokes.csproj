@@ -69,6 +69,22 @@
          the managed-identity caller shape is what the cells drive. -->
     <ProjectReference Include="..\..\samples\DataFactory\DataFactory.csproj"
                       ReferenceOutputAssembly="false" />
+    <!-- The PowerBI fixture execs the produced host dll as its own process: the
+         caller-key + page-walk shape is what the cells drive. -->
+    <ProjectReference Include="..\..\samples\PowerBI\PowerBI.csproj"
+                      ReferenceOutputAssembly="false" />
+    <!-- The SaaSConnector fixture execs the produced proxy and vendor-stub dlls as
+         their own processes: one caller acting for many customers is what the cells drive. -->
+    <ProjectReference Include="..\..\samples\SaaSConnector\SaaSConnector.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\SaaSConnector\VendorStub\VendorStub.csproj"
+                      ReferenceOutputAssembly="false" />
+    <!-- The WorkloadIdentityFederation fixture execs the host dll and its StubApi
+         (OIDC issuer + Entra token endpoint + vendor) as its own processes. -->
+    <ProjectReference Include="..\..\samples\WorkloadIdentityFederation\WorkloadIdentityFederation.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\WorkloadIdentityFederation\StubApi\StubApi.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

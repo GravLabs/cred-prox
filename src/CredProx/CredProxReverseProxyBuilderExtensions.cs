@@ -236,6 +236,10 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, DestinationResolutionFeature>(
             sp => new DestinationResolutionFeature(sp.GetRequiredService<DestinationRegistryProvider>())));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, HeaderHygieneFeature>());
+        // M61: the query-parameter key never travels to the vendor — same ShapeHeaders
+        // stage as header hygiene, different resource (the outbound query, not headers).
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IRequestFeature, QueryParameterKeyStripFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, CredentialAttachFeature>());
 
         // The built-in response features: secret scrubbing (M20, §8.2), then vendor

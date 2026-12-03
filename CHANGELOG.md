@@ -9,6 +9,30 @@ For package id moves and per-version migration steps, see
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-03
+
+### Added
+- **Three vendor examples with offline witnesses** (`samples/`): `PowerBI` (service
+  principal and the exchange-to-resource flow), `SaaSConnector` (a third-party credential
+  plugged in through the extension surface, against a local SaaS vendor stand-in) and
+  `WorkloadIdentityFederation` (the same host outside Azure — GitHub Actions or an AKS
+  pod — exchanging the platform's own identity and holding no secret). Every smoke cell
+  runs against local stand-ins; the live legs stay documented, not required.
+- **Caller key from one named query parameter** (`CredProx`): a caller may present its API
+  key in a URL query parameter when `CredProx:Callers:{id}:QueryParameterName` names it;
+  absent, the caller takes the key from the configured header exactly as before. The
+  header wins wherever both are present; a duplicated parameter name is refused, never
+  guessed at; the parameter is removed from the outbound URL before forwarding — every
+  request-side spelling of the configured name is dropped (the strip decodes segment
+  names the way the request parser does: a literal `+` is a space, percent escapes are
+  decoded) — and the configured name is validated at startup to URL-unreserved
+  characters (`A-Za-z0-9-._~`), so a configured name never needs an encoding. The key's
+  value never appears in CredProx's own log lines or the problem body — the URL itself
+  reaches whatever request logging the host runs, which is the weaker property this
+  option carries. A URL-borne key is weaker than
+  a header — URLs reach proxy and server logs — so it is a per-caller opt-in, off by
+  default. `CallerDefinition.QueryParameterName` is new and additive.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added

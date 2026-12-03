@@ -1,0 +1,21 @@
+services:
+  vendor:
+    image: credprox-saasconnector-vendorstub
+    build:
+      context: ../..
+      dockerfile: samples/SaaSConnector/VendorStub/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+    ports:
+      - "5391:8080"
+  proxy:
+    image: credprox-saasconnector-sample
+    build:
+      context: ../..
+      dockerfile: samples/SaaSConnector/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+    depends_on:
+      - vendor
+    ports:
+      - "5390:8080"

@@ -39,7 +39,7 @@ The built-in credential types are derived from the code, not from memory: regist
 | Managed identity / ACA runtime | no offline behavioral test; LiveTests AcaScaffoldTests is Layer=Offline and proves only the `scripts/live-m46-aca.sh` contract against stubbed `az`/`docker` | — | — | :367 (`3/3 acacheck`), disclosed as script-driven over internal ingress — no test process reaches the app from outside (report "What M46 did NOT prove", :395) | **live** (with that disclosure) |
 | CredProx.Testing package | pinned ONLY by CredProx.ConformanceTests (the one project referencing the package): TestingHelperTests.cs, CredentialProviderConformanceRuns.cs, TokenCacheAndSecretSourceConformanceRuns.cs; the other suites use their own local fakes (TestSupport.cs, M4TestSupport.cs) | CustomPluginSmokeTests exercises the conformance suite as a plugin author would | — | — | **smoke** |
 
-## Part 2 — the 22 samples and 11 vendor guides
+## Part 2 — the 28 samples and 11 vendor guides
 
 Every sample host has an offline smoke in `tests/CredProx.SampleSmokes/` (xUnit collection + fixture pair; `SampleSmokeProjectBuildProofTests.cs` pins that every `samples/**.csproj` is a ProjectReference and every bin a fixture names exists; `LoadedLibraryStampTests.cs` fails a sample bin missing the library; `PortUniquenessTests.cs`). The **from-scratch column** asks whether anyone has ever followed the sample README from zero outside the repo: per plan M56 slice 2 ("TBD after slice 1") and the records checked (`docs/consumer-compatibility.md`, measured 2026-11-21 from a clean machine against published packages, 15/15 at 0.15.0 — package consumption, not guide steps; `PUBLISHING.md:354`; `SamplesReadmeOutputGuardTests.cs`, a doc-drift guard), **no record exists** for any sample or guide.
 
@@ -53,20 +53,26 @@ Every sample host has an offline smoke in `tests/CredProx.SampleSmokes/` (xUnit 
 | AzureOpenAI | AzureOpenAISmokeTests.cs (7) | :366 (real Azure OpenAI) | no record |
 | CallerApiKey | CallerApiKeySmokeTests.cs (4) | no live run | no record |
 | CustomPlugin | CustomPluginSmokeTests.cs (5) | no live run | no record |
+| DataFactory | DataFactorySmokeTests.cs (9) | live Azure run recorded on main after this row's branch (fold `77ae169`; Verified-live record in the sample README) | no record |
 | FoundryLocalAgent (+Agent child) | FoundryLocalAgentSmokeTests.cs (4) | :365 | no record |
 | FoundryLocalCloud | FoundryLocalCloudSmokeTests.cs (8) | :365 (billable Anthropic leg) | no record |
 | FoundryLocalGateway | FoundryLocalSmokeTests.cs (7) | :365 (local Foundry Local 2.5.0 server) | no record |
 | GitHubApp | GitHubAppSmokeTests.cs (5) | :372 (real GitHub) | no record |
+| Google | GoogleSmokeTests.cs (2) | no live run (per the google.md guide row: UNVERIFIED) | no record |
 | HmacSigning | HmacSigningSmokeTests.cs (2) | no live run | no record |
 | LoginExchange | LoginExchangeSmokeTests.cs (3) | no live run | no record |
 | MicrosoftGraph | MicrosoftGraphSmokeTests.cs (3) | :368, :369 (real Graph) | no record |
 | MutualTls | MutualTlsSmokeTests.cs (2; **real nginx** compose) | no live run | no record |
 | OAuthKeycloak | OAuthKeycloakSmokeTests.cs (3; **real Keycloak** compose) | no live run (IdP is open-source; not a vendor endpoint) | no record |
+| OpenAI | OpenAISmokeTests.cs (3) | no live run (the openai.md guide row: no live run of OpenAI proper) | no record |
 | Operations | OperationsSmokeTests.cs (4) | no live run | no record |
 | PerCallerCredentials | PerCallerCredentialsSmokeTests.cs (4) | no live run | no record |
+| PowerBI | PowerBISmokeTests.cs (5) | no live run | no record |
 | QuickStart | QuickStartSmokeTests.cs (2) | no live run | no record |
+| SaaSConnector | SaaSConnectorSmokeTests.cs (7) | no live run | no record |
 | SessionCookie | SessionCookieSmokeTests.cs (8) | no live run | no record |
 | TokenExchange | TokenExchangeSmokeTests.cs (4) + TokenExchangeTeardownTests.cs (2) | no live run | no record |
+| WorkloadIdentityFederation | WorkloadIdentityFederationSmokeTests.cs (8) | no live run | no record |
 
 Vendor guides (`docs/vendors/`, honesty levels from `docs/vendors/README.md:17-27`):
 

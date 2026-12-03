@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:33b00377-7f00-46cb-85fd-7b1d105acdb4",
+  "serialNumber": "urn:uuid:aa6fa25c-bb31-4873-8f23-bb79ddce9012",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T20:26:37Z",
+    "timestamp": "2026-12-03T01:39:57Z",
     "tools": {
       "components": [
         {
@@ -27,15 +27,15 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Abstractions@0.16.1-dev",
+      "bom-ref": "CredProx.Abstractions@0.17.0",
       "name": "CredProx.Abstractions",
-      "version": "0.16.1-dev"
+      "version": "0.17.0"
     }
   },
   "components": [],
   "dependencies": [
     {
-      "ref": "CredProx.Abstractions@0.16.1-dev",
+      "ref": "CredProx.Abstractions@0.17.0",
       "dependsOn": []
     }
   ]

@@ -1,0 +1,27 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/records",
+    "queryParameters": {
+      "cursor": { "equalTo": "p2" }
+    },
+    "headers": {
+      "Authorization": { "matches": ".+" }
+    }
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "rows": [
+        { "id": 3, "product": "widget", "region": "AMER", "units": 240 },
+        { "id": 4, "product": "gizmo", "region": "EMEA", "units": 17 }
+      ],
+      "hasMore": true,
+      "nextCursor": "p3"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

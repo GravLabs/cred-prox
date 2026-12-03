@@ -101,11 +101,16 @@ The smallest complete host is [`samples/QuickStart`](samples/QuickStart).
 | Front an AI provider: caller keys in, provider key injected, streaming intact | [AiGateway](samples/AiGateway) |
 | Reach an Azure OpenAI deployment with a short-lived Entra token and no API key, per-caller deployment allow-lists | [AzureOpenAI](samples/AzureOpenAI) |
 | Call Microsoft Graph or any Entra-protected API, with a secret or secretless | [MicrosoftGraph](samples/MicrosoftGraph) |
+| Call Entra-protected APIs with the host's own managed identity, no secret | [MicrosoftGraph](samples/MicrosoftGraph) (secretless mode), [AzureOpenAI](samples/AzureOpenAI) |
+| Keep the vendor's client secret in Azure Key Vault | [MicrosoftGraph](samples/MicrosoftGraph), [AzureContainerApps](samples/AzureContainerApps) |
+| Run CredProx outside Azure (GitHub Actions, AKS) with no stored secret — workload identity federation | [WorkloadIdentityFederation](samples/WorkloadIdentityFederation) |
 | OAuth client credentials end to end (cache, single-flight, refresh) | [OAuthKeycloak](samples/OAuthKeycloak) |
 | OAuth plus a client certificate on every hop (ADP shape) | [ADP](samples/ADP) |
 | Let Azure Data Factory ingest an awkward-sign-in API without any vendor secret in the factory | [DataFactory](samples/DataFactory) |
 | Exchange a user's token for a per-user downstream token | [TokenExchange](samples/TokenExchange) |
 | Authenticate callers with API keys kept as config | [CallerApiKey](samples/CallerApiKey) |
+| Let a Power BI / Power Query report reach a vendor feed with its own caller key, no vendor password in the report | [PowerBI](samples/PowerBI) |
+| Serve many customers' own vendor tenants from one backend: a per-request customer header picks each customer's instance URL and OAuth client; unlisted customers die at 400 before any vendor call | [SaaSConnector](samples/SaaSConnector) |
 
 More samples, with what each one needs and how it is verified, are in
 [samples/README.md](samples/README.md).
