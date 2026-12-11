@@ -15,8 +15,10 @@
 # analysis is not part of this script. Its stdout is followed into the run dir
 # from launch: a --rm container is gone before anything could ask for its logs.
 # BAR (declared here, before launch): HOLDRELEASE-GATE-STAT timeouts=0 AND gated=N.
-# EXIT STATUS: 0 only when the declared bar passed; a NOT-PASSED run exits 1
-# (the EXIT trap still cleans up). Callers may gate on this.
+# EXIT STATUS: 0 the declared bar passed; 1 NOT-PASSED, a real completed
+# negative result (callers already gate on it); 2 an abort - the instrument
+# broke and the run measured nothing (fail(), or the compose cd further down).
+# The EXIT trap cleans up on every path, abort included.
 # Usage: [N=10] [WINDOW_SECONDS=120] tools/m33-soak/scripts/hold-release-drill.sh
 # No image build: stamp-guard gates the bytes, as every heavy leg in this folder.
 set -u
@@ -33,7 +35,7 @@ chmod 777 "$RUN"
 
 leg() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$LEG"; }
 iso() { date -u -d "@$1" +'%Y-%m-%dT%H:%M:%SZ'; }
-fail() { leg "HOLDRELEASE-ABORT $*"; exit 1; }
+fail() { leg "HOLDRELEASE-ABORT $*"; exit 2; }
 
 cleanup() {
   # A one-off compose run container survives compose down, and an aborted leg's
