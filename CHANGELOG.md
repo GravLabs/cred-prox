@@ -9,6 +9,33 @@ For package id moves and per-version migration steps, see
 
 ## [Unreleased]
 
+### Added
+- **net11.0 target on all six packages.** Nothing is dropped: .NET 10 stays
+  supported (LTS to 2028-11) and keeps its own build of every package. The
+  Microsoft.Extensions dependencies are framework-matched - the 10.0.x line for
+  net10.0, the 11.0.x line for net11.0 - and every other dependency stays
+  single-versioned. The unit, security and conformance suites run on both
+  frameworks, locally and in CI, which installs both SDK lines. No public API
+  change.
+
+### Changed
+- **Package author is now GravLabs.** The NuGet author and company metadata of all six
+  packages name GravLabs. Packages already published keep their original metadata.
+
+### Dependencies
+- **Microsoft.Extensions off the 9.0.0 line** (out of support since 2026-11-10): Http,
+  Hosting.Abstractions, Diagnostics.HealthChecks and Configuration.FileExtensions move to
+  10.0.16; Http.Resilience to 10.0.0, its current 10.x - the one that matters most of the
+  five, because it is not in the shared framework and users really get it.
+- **Azure.Core 1.65.0 with Azure.Identity 1.21.0, moved together.** The older pin predated
+  the credential merge in Azure.Core; with both on the current line the collision the pin
+  comment recorded does not occur (zero CS0433 across the full solution, samples included).
+  Consumers of CredProx.Azure now also resolve Microsoft.Identity.Client and
+  System.ClientModel transitively - part of what the merged Azure.Core declares.
+- **In-major test and sample tools:** FsCheck.Xunit 3.6.0, Testcontainers(.Keycloak)
+  4.17.0, OpenTelemetry* 1.21.0. No public API change; no retarget; the SDK pin in
+  global.json is untouched.
+
 ## [0.17.0] - 2026-12-03
 
 ### Added

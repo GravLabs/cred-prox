@@ -13,9 +13,13 @@ namespace CredProx;
 /// previous generation serving in full, a configuration reload never re-keys a lookup
 /// mid-request, and the request path never touches configuration or resolves a secret.
 /// The key value is hashed with SHA-256 and compared to every stored hash with
-/// <see cref="CryptographicOperations.FixedTimeEquals"/> — every entry is visited even
-/// after a match, so neither the key value nor its position in the set leaks through
-/// timing. Expired keys fail like unknown ones.
+/// the span overload of
+/// <see cref="System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.ReadOnlySpan{System.Byte}, System.ReadOnlySpan{System.Byte})"/>
+/// — every entry is visited even after a match, so neither the key value nor its
+/// position in the set leaks through timing. Expired keys fail like unknown ones.
+/// (The cref names the overload: on net11.0 an unqualified reference is ambiguous
+/// against the newer (span, byte) overload, and CS0419 is an error under this
+/// repo's warnings-as-errors.)
 /// The key value never leaves this method: it is not stored, logged or carried in any
 /// result.
 /// </summary>

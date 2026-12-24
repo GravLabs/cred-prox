@@ -9,7 +9,7 @@ NUGET_PACKAGES=<package cache> python3 build/third-party-licences.py --write --p
 NUGET_PACKAGES=<package cache> python3 build/third-party-licences.py --check --packs artifacts/packages
 ```
 
-Per-TFM enumeration is single-valued: every library targets `net10.0` only (the maintainers' M5-gate decision, 2026-10-14: .NET 8 dropped; see `Directory.Build.props:9` and `docs/credprox-plan.md:917`). No net8.0 assets exist and none are shipped, so the absence of further per-TFM tables is the fact, not an omission.
+Per-TFM enumeration is single-valued: every library targets `net10.0`, `net11.0` only (the maintainers' M5-gate decision, 2026-10-14: .NET 8 dropped; see `Directory.Build.props:9` and `docs/credprox-plan.md:917`). No net8.0 assets exist and none are shipped, so the absence of further per-TFM tables is the fact, not an omission.
 
 Method: `obj/project.assets.json` `targets` (type `package`) are the authority for the graph — the full transitive closure restore computes, including analyzer/build-only packages, so this is a superset of what a consumer resolves at runtime. Licence per exact id+version comes from the cached nuspec; the Source column names the file and element each answer came from, so every row is checkable at its source. `dotnet list <project> package --include-transitive` is the cross-check (`--cross-check` mode). `--check` mode diffs this file against a fresh generation and is the drift gate for changed or newly added licences. Generation additionally self-checks the DIRECT set against the csproj `PackageReference` declarations, and `--cross-check` also diffs `dotnet list`'s top-level rows against the DIRECT marker: a direct reference mis-marked as transitive exits with a named diff instead of silently writing the artifact.
 
@@ -17,7 +17,7 @@ Scope of each row: `consumer` = the package is in the transitive closure of this
 
 SBOM: `docs/release/sbom/<Project>.cdx.json` (CycloneDX JSON, tool `cyclonedx` 6.3.2 pinned in `dotnet-tools.json`, run via `dotnet tool run dotnet-CycloneDX <csproj> -o docs/release/sbom -fn <name> -F Json -sn <Project> -sv <version> -st Library -dpr`). `--sbom-compare docs/release/sbom --packs <dir>` diffs each BOM's component set against that project's assets graph in both directions, asserts each BOM's own root `metadata.component` name and version equal the project and `build/Version.props`, and prints the consumer/build-only split — the mechanical match gate for item 2. The BOMs carry a spec serial number and a generation timestamp and are regenerated each release; the gate is component identity — the third-party set and the BOM's own root component — not byte equality. Placement decided by the owner on 2026-11-28: the BOMs ship **beside** the packages as release assets rather than inside the nupkg — inside, they would alter package hashes after the pack/APICompat leg and NuGet consumers do not read embedded BOMs.
 
-Scope: 6 packable projects — CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing — with 57 distinct third-party packages, of which 57 reach at least one consumer; 1 flagged (non-permissive, non-expression licence, or missing metadata).
+Scope: 6 packable projects — CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing — with 62 distinct third-party packages, of which 62 reach at least one consumer; 2 flagged (non-permissive, non-expression licence, or missing metadata).
 
 ## Flags
 
@@ -25,6 +25,7 @@ Carriers are the CredProx packages that pull the row in; D = that package refere
 
 | Package | Version | Licence as found | Flag | Enters via |
 |---|---|---|---|---|
+| System.Security.Cryptography.ProtectedData | 4.5.0 | legacy licenseUrl: https://github.com/dotnet/corefx/blob/master/LICENSE.TXT | LEGACY-LICENSEURL | CredProx.Azure (T) |
 | xunit.abstractions | 2.0.3 | legacy licenseUrl: https://raw.githubusercontent.com/xunit/xunit/master/license.txt | LEGACY-LICENSEURL | CredProx.Testing (T) |
 
 Every flag is decided in `docs/release/owner-decisions.md` or is a documented verification; none is resolved by this file alone.
@@ -37,24 +38,24 @@ xunit.abstractions 2.0.3 — the one flag, and it is a metadata FORM flag (legac
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/9.0.0/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/9.0.0/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/9.0.0/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/9.0.0/microsoft.extensions.http.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/9.0.0/microsoft.extensions.options.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/11.0.1/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/11.0.1/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/11.0.1/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/10.0.16/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/10.0.16/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/11.0.1/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/11.0.1/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
+| Microsoft.Extensions.Hosting.Abstractions | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/11.0.1/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/11.0.1/microsoft.extensions.http.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/11.0.1/microsoft.extensions.logging.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | Yarp.ReverseProxy | 2.3.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/yarp.reverseproxy/2.3.0/yarp.reverseproxy.nuspec <license type="expression">` |
 
@@ -71,56 +72,60 @@ DIRECT: 0 of 0 listed packages are direct PackageReferences of this project — 
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Azure.Core | 1.44.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/azure.core/1.44.1/azure.core.nuspec <license type="expression">` |
-| Microsoft.Bcl.AsyncInterfaces | 6.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.bcl.asyncinterfaces/6.0.0/microsoft.bcl.asyncinterfaces.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/9.0.0/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/9.0.0/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/9.0.0/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/9.0.0/microsoft.extensions.http.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/9.0.0/microsoft.extensions.options.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.nuspec <license type="expression">` |
-| System.ClientModel | 1.1.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.clientmodel/1.1.0/system.clientmodel.nuspec <license type="expression">` |
+| Azure.Core | 1.65.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/azure.core/1.65.0/azure.core.nuspec <license type="expression">` |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.10 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.bcl.asyncinterfaces/10.0.10/microsoft.bcl.asyncinterfaces.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/11.0.1/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/11.0.1/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/11.0.1/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/10.0.16/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/10.0.16/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/11.0.1/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/11.0.1/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/10.0.16/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/11.0.1/microsoft.extensions.http.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/11.0.1/microsoft.extensions.logging.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
+| Microsoft.Identity.Client | 4.92.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identity.client/4.92.0/microsoft.identity.client.nuspec <license type="expression">` |
+| Microsoft.Identity.Client.Extensions.Msal | 4.92.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identity.client.extensions.msal/4.92.0/microsoft.identity.client.extensions.msal.nuspec <license type="expression">` |
+| Microsoft.IdentityModel.Abstractions | 8.14.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.abstractions/8.14.0/microsoft.identitymodel.abstractions.nuspec <license type="expression">` |
+| System.ClientModel | 1.17.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.clientmodel/1.17.0/system.clientmodel.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
-| System.Memory.Data | 6.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.memory.data/6.0.0/system.memory.data.nuspec <license type="expression">` |
+| System.Memory.Data | 10.0.10 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.memory.data/10.0.10/system.memory.data.nuspec <license type="expression">` |
+| System.Security.Cryptography.ProtectedData | 4.5.0 | legacy licenseUrl: https://github.com/dotnet/corefx/blob/master/LICENSE.TXT **[LEGACY-LICENSEURL]** | transitive | consumer | `$NUGET_PACKAGES/system.security.cryptography.protecteddata/4.5.0/system.security.cryptography.protecteddata.nuspec <licenseUrl>` |
 | Yarp.ReverseProxy | 2.3.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/yarp.reverseproxy/2.3.0/yarp.reverseproxy.nuspec <license type="expression">` |
 
-DIRECT: 1 of 24 listed packages are direct PackageReferences of this project — self-checked one-to-one against the csproj text at every generation.
+DIRECT: 1 of 28 listed packages are direct PackageReferences of this project — self-checked one-to-one against the csproj text at every generation.
 
 ### CredProx.Identity
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.aspnetcore.authentication.jwtbearer/10.0.0/microsoft.aspnetcore.authentication.jwtbearer.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/9.0.0/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/9.0.0/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/9.0.0/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/9.0.0/microsoft.extensions.http.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/9.0.0/microsoft.extensions.options.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/11.0.1/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/11.0.1/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/11.0.1/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/10.0.16/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/10.0.16/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/11.0.1/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/11.0.1/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/10.0.16/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/11.0.1/microsoft.extensions.http.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/11.0.1/microsoft.extensions.logging.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.Abstractions | 8.12.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.abstractions/8.12.0/microsoft.identitymodel.abstractions.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.JsonWebTokens | 8.12.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.jsonwebtokens/8.12.0/microsoft.identitymodel.jsonwebtokens.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.Logging | 8.12.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.logging/8.12.0/microsoft.identitymodel.logging.nuspec <license type="expression">` |
@@ -137,38 +142,38 @@ DIRECT: 2 of 28 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Microsoft.Extensions.AmbientMetadata.Application | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.ambientmetadata.application/9.0.0/microsoft.extensions.ambientmetadata.application.nuspec <license type="expression">` |
-| Microsoft.Extensions.Compliance.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.compliance.abstractions/9.0.0/microsoft.extensions.compliance.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/9.0.0/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.AutoActivation | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.autoactivation/9.0.0/microsoft.extensions.dependencyinjection.autoactivation.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/9.0.0/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.ExceptionSummarization | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.exceptionsummarization/9.0.0/microsoft.extensions.diagnostics.exceptionsummarization.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.HealthChecks | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.healthchecks/9.0.0/microsoft.extensions.diagnostics.healthchecks.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.healthchecks.abstractions/9.0.0/microsoft.extensions.diagnostics.healthchecks.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/9.0.0/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/9.0.0/microsoft.extensions.http.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http.diagnostics/9.0.0/microsoft.extensions.http.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http.Resilience | 9.0.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.http.resilience/9.0.0/microsoft.extensions.http.resilience.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.configuration/9.0.0/microsoft.extensions.logging.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.ObjectPool | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.objectpool/9.0.0/microsoft.extensions.objectpool.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/9.0.0/microsoft.extensions.options.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.nuspec <license type="expression">` |
-| Microsoft.Extensions.Resilience | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.resilience/9.0.0/microsoft.extensions.resilience.nuspec <license type="expression">` |
-| Microsoft.Extensions.Telemetry | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.telemetry/9.0.0/microsoft.extensions.telemetry.nuspec <license type="expression">` |
-| Microsoft.Extensions.Telemetry.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.telemetry.abstractions/9.0.0/microsoft.extensions.telemetry.abstractions.nuspec <license type="expression">` |
-| Microsoft.IO.RecyclableMemoryStream | 3.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.io.recyclablememorystream/3.0.0/microsoft.io.recyclablememorystream.nuspec <license type="expression">` |
+| Microsoft.Extensions.AmbientMetadata.Application | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.ambientmetadata.application/11.0.1/microsoft.extensions.ambientmetadata.application.nuspec <license type="expression">` |
+| Microsoft.Extensions.Compliance.Abstractions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.compliance.abstractions/11.0.1/microsoft.extensions.compliance.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Compliance.Redaction | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.compliance.redaction/11.0.1/microsoft.extensions.compliance.redaction.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/11.0.1/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/11.0.1/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.AutoActivation | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.autoactivation/11.0.1/microsoft.extensions.dependencyinjection.autoactivation.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/11.0.1/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/10.0.16/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.ExceptionSummarization | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.exceptionsummarization/11.0.1/microsoft.extensions.diagnostics.exceptionsummarization.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.HealthChecks | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.healthchecks/11.0.1/microsoft.extensions.diagnostics.healthchecks.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.healthchecks.abstractions/11.0.1/microsoft.extensions.diagnostics.healthchecks.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/10.0.16/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/11.0.1/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/11.0.1/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
+| Microsoft.Extensions.Hosting.Abstractions | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/11.0.1/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/11.0.1/microsoft.extensions.http.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http.diagnostics/11.0.1/microsoft.extensions.http.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http.Resilience | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.extensions.http.resilience/11.0.1/microsoft.extensions.http.resilience.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/11.0.1/microsoft.extensions.logging.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Configuration | 11.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.configuration/11.0.0/microsoft.extensions.logging.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.ObjectPool | 11.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.objectpool/11.0.0/microsoft.extensions.objectpool.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
+| Microsoft.Extensions.Resilience | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.resilience/11.0.1/microsoft.extensions.resilience.nuspec <license type="expression">` |
+| Microsoft.Extensions.Telemetry | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.telemetry/11.0.1/microsoft.extensions.telemetry.nuspec <license type="expression">` |
+| Microsoft.Extensions.Telemetry.Abstractions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.telemetry.abstractions/11.0.1/microsoft.extensions.telemetry.abstractions.nuspec <license type="expression">` |
 | Polly.Core | 8.4.2 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.core/8.4.2/polly.core.nuspec <license type="expression">` |
 | Polly.Extensions | 8.4.2 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.extensions/8.4.2/polly.extensions.nuspec <license type="expression">` |
 | Polly.RateLimiting | 8.4.2 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.ratelimiting/8.4.2/polly.ratelimiting.nuspec <license type="expression">` |
@@ -182,24 +187,24 @@ DIRECT: 3 of 38 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/9.0.0/microsoft.extensions.configuration.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/9.0.0/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/9.0.0/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/9.0.0/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/9.0.0/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/9.0.0/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/9.0.0/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/9.0.0/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/9.0.0/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/9.0.0/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/9.0.0/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/9.0.0/microsoft.extensions.http.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/9.0.0/microsoft.extensions.logging.nuspec <license type="expression">` |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/9.0.0/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/9.0.0/microsoft.extensions.options.nuspec <license type="expression">` |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/9.0.0/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/9.0.0/microsoft.extensions.primitives.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.fileextensions/11.0.1/microsoft.extensions.configuration.fileextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection/11.0.1/microsoft.extensions.dependencyinjection.nuspec <license type="expression">` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.dependencyinjection.abstractions/10.0.16/microsoft.extensions.dependencyinjection.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics/11.0.1/microsoft.extensions.diagnostics.nuspec <license type="expression">` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.diagnostics.abstractions/10.0.16/microsoft.extensions.diagnostics.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.abstractions/10.0.16/microsoft.extensions.fileproviders.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.fileproviders.physical/11.0.1/microsoft.extensions.fileproviders.physical.nuspec <license type="expression">` |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.filesystemglobbing/11.0.1/microsoft.extensions.filesystemglobbing.nuspec <license type="expression">` |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.hosting.abstractions/10.0.16/microsoft.extensions.hosting.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.http/11.0.1/microsoft.extensions.http.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging/11.0.1/microsoft.extensions.logging.nuspec <license type="expression">` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.logging.abstractions/10.0.16/microsoft.extensions.logging.abstractions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | xunit | 2.9.3 | Apache-2.0 | DIRECT | consumer | `$NUGET_PACKAGES/xunit/2.9.3/xunit.nuspec <license type="expression">` |
 | xunit.abstractions | 2.0.3 | legacy licenseUrl: https://raw.githubusercontent.com/xunit/xunit/master/license.txt **[LEGACY-LICENSEURL]** | transitive | consumer | `$NUGET_PACKAGES/xunit.abstractions/2.0.3/xunit.abstractions.nuspec <licenseUrl>` |
@@ -218,13 +223,8 @@ None — every package in the restore graphs is consumer-reachable from at least
 
 Closure notes — dependency edges the walk could not follow. These are not consumer gaps: a lower-TFM group declares dependencies that a net10.0 restore does not receive as packages because the shared framework provides them (System.*, Microsoft.NETCore.*) or the resolver prunes them. No shipped package is missing from any consumer closure that the restore graph has.
 
-- CredProx.Azure: azure.core 1.44.1: dependency System.Diagnostics.DiagnosticSource has no resolved version in this project's assets graph
-- CredProx.Azure: azure.core 1.44.1: dependency System.Numerics.Vectors has no resolved version in this project's assets graph
-- CredProx.Azure: azure.core 1.44.1: dependency System.Text.Encodings.Web has no resolved version in this project's assets graph
-- CredProx.Azure: azure.core 1.44.1: dependency System.Text.Json has no resolved version in this project's assets graph
-- CredProx.Azure: azure.core 1.44.1: dependency System.Threading.Tasks.Extensions has no resolved version in this project's assets graph
-- CredProx.Azure: system.memory.data 6.0.0: dependency System.Text.Json has no resolved version in this project's assets graph
-- CredProx.Azure: system.clientmodel 1.1.0: dependency System.Text.Json has no resolved version in this project's assets graph
+- CredProx.Azure: microsoft.identity.client 4.92.0: dependency System.Diagnostics.DiagnosticSource has no resolved version in this project's assets graph
+- CredProx.Operations: microsoft.extensions.diagnostics.healthchecks 11.0.1: dependency Microsoft.Bcl.AsyncInterfaces has no resolved version in this project's assets graph
 
 ## All packages (deduplicated)
 
@@ -232,54 +232,59 @@ D = direct PackageReference of that package, T = transitive. Scope lists the pac
 
 | Package | Version | Licence | Scope | Used by |
 |---|---|---|---|---|
-| Azure.Core | 1.44.1 | MIT | consumer via CredProx.Azure | CredProx.Azure (D) |
+| Azure.Core | 1.65.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (D) |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (D) |
-| Microsoft.Bcl.AsyncInterfaces | 6.0.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
-| Microsoft.Extensions.AmbientMetadata.Application | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Compliance.Abstractions | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Configuration | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Configuration.FileExtensions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.DependencyInjection.AutoActivation | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Diagnostics.ExceptionSummarization | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Diagnostics.HealthChecks | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (D) |
-| Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.FileProviders.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.FileProviders.Physical | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.FileSystemGlobbing | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Hosting.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (D), CredProx.Testing (t) |
-| Microsoft.Extensions.Http | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Http.Diagnostics | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Http.Resilience | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (D) |
-| Microsoft.Extensions.Logging | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Logging.Configuration | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.ObjectPool | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Options | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Primitives | 9.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| Microsoft.Extensions.Resilience | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Telemetry | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.Extensions.Telemetry.Abstractions | 9.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Microsoft.IdentityModel.Abstractions | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.10 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| Microsoft.Extensions.AmbientMetadata.Application | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Compliance.Abstractions | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Compliance.Redaction | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Configuration | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Configuration.FileExtensions | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.DependencyInjection.AutoActivation | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Diagnostics | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Diagnostics.ExceptionSummarization | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Diagnostics.HealthChecks | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (D) |
+| Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.FileProviders.Physical | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.FileSystemGlobbing | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx.Azure (t), CredProx.Identity (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Hosting.Abstractions | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Operations (D) |
+| Microsoft.Extensions.Http | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (D), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Http.Diagnostics | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Http.Resilience | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (D) |
+| Microsoft.Extensions.Logging | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Logging.Configuration | 11.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.ObjectPool | 11.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Options | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
+| Microsoft.Extensions.Resilience | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Telemetry | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Extensions.Telemetry.Abstractions | 11.0.1 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
+| Microsoft.Identity.Client | 4.92.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| Microsoft.Identity.Client.Extensions.Msal | 4.92.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| Microsoft.IdentityModel.Abstractions | 8.12.0 | MIT | consumer via CredProx.Azure, CredProx.Identity | CredProx.Identity (t) |
+| Microsoft.IdentityModel.Abstractions | 8.14.0 | MIT | consumer via CredProx.Azure, CredProx.Identity | CredProx.Azure (t) |
 | Microsoft.IdentityModel.JsonWebTokens | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
 | Microsoft.IdentityModel.Logging | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
 | Microsoft.IdentityModel.Protocols | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (D) |
 | Microsoft.IdentityModel.Tokens | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
-| Microsoft.IO.RecyclableMemoryStream | 3.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
 | Polly.Core | 8.4.2 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
 | Polly.Extensions | 8.4.2 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
 | Polly.RateLimiting | 8.4.2 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
-| System.ClientModel | 1.1.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| System.ClientModel | 1.17.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
 | System.IdentityModel.Tokens.Jwt | 8.12.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
 | System.IO.Hashing | 8.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
-| System.Memory.Data | 6.0.0 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| System.Memory.Data | 10.0.10 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
+| System.Security.Cryptography.ProtectedData | 4.5.0 | legacy licenseUrl: https://github.com/dotnet/corefx/blob/master/LICENSE.TXT **[LEGACY-LICENSEURL]** | consumer via CredProx.Azure | CredProx.Azure (t) |
 | System.Threading.RateLimiting | 8.0.0 | MIT | consumer via CredProx.Operations | CredProx.Operations (t) |
 | xunit | 2.9.3 | Apache-2.0 | consumer via CredProx.Testing | CredProx.Testing (D) |
 | xunit.abstractions | 2.0.3 | legacy licenseUrl: https://raw.githubusercontent.com/xunit/xunit/master/license.txt **[LEGACY-LICENSEURL]** | consumer via CredProx.Testing | CredProx.Testing (t) |

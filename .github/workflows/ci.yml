@@ -22,7 +22,9 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       # Examples (in the solution) restore CredProx from the local package feed.
       - name: Pack packages to the local feed
@@ -102,28 +104,41 @@ jobs:
       - name: Build the soak host
         run: dotnet build tools/m33-soak/SoakHost --configuration Release
 
-      - name: Test with coverage
+      # M63: the coverage gate stays on the .NET 10 runs (-f net10.0). The gate
+      # unions every matched file, so folding net11.0 coverage in would dilute
+      # it, and per-framework gating would need a gate change; the net11.0 step
+      # below still runs the same suites on the second framework.
+      - name: Test with coverage (.NET 10)
         run: >-
           dotnet test tests/CredProx.Tests/CredProx.Tests.csproj
+          --framework net10.0
           --configuration Release --no-build
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
 
-      - name: Security property tests with coverage
+      - name: Security property tests with coverage (.NET 10)
         run: >-
           dotnet test tests/CredProx.SecurityTests/CredProx.SecurityTests.csproj
+          --framework net10.0
           --configuration Release --no-build
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
 
       # The built-ins and the fakes run the plugin authors' conformance suites (§5.2);
       # this run is also what puts CredProx.Testing itself under the coverage gate.
-      - name: Conformance suites with coverage
+      - name: Conformance suites with coverage (.NET 10)
         run: >-
           dotnet test tests/CredProx.ConformanceTests/CredProx.ConformanceTests.csproj
+          --framework net10.0
           --configuration Release --no-build
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
+
+      - name: Tests on .NET 11 (no coverage; results kept out of the gate glob)
+        run: |
+          dotnet test tests/CredProx.Tests/CredProx.Tests.csproj --framework net11.0 --configuration Release --no-build --results-directory TestResultsNet11
+          dotnet test tests/CredProx.SecurityTests/CredProx.SecurityTests.csproj --framework net11.0 --configuration Release --no-build --results-directory TestResultsNet11
+          dotnet test tests/CredProx.ConformanceTests/CredProx.ConformanceTests.csproj --framework net11.0 --configuration Release --no-build --results-directory TestResultsNet11
 
       - name: Coverage gate (§5.3)
         run: python3 build/coverage-gate.py "TestResults/**/coverage.cobertura.xml"
@@ -168,7 +183,9 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Restore
         run: dotnet restore tests/CredProx.E2ETests/CredProx.E2ETests.csproj
@@ -202,7 +219,9 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Pack packages to the local feed
         run: |

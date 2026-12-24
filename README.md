@@ -10,6 +10,7 @@ right credential, enforces what each caller may do, and forwards the call to the
 [![Downloads](https://img.shields.io/nuget/dt/CredProx.svg)](https://www.nuget.org/packages/CredProx)
 [![CI](https://github.com/GravLabs/cred-prox/actions/workflows/ci.yml/badge.svg)](https://github.com/GravLabs/cred-prox/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![.NET 11](https://img.shields.io/badge/.NET-11-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/11.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ```mermaid
@@ -40,7 +41,7 @@ dotnet add package CredProx
 dotnet add package CredProx.Identity   # if your vendors use OAuth, or your callers use Entra/OIDC tokens
 ```
 
-Requires .NET 10. See [Packages](#packages) for the optional add-ons.
+Requires .NET 10 or .NET 11. See [Packages](#packages) for the optional add-ons.
 
 ## Quick start
 

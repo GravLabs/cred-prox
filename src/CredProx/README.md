@@ -106,7 +106,7 @@ is the full guide:
 ## Status
 
 `0.x` — the public API is stable within a minor version (`0.x.*`); APIs marked
-`[Experimental]` may change before 1.0. Target framework: `net10.0`.
+`[Experimental]` may change before 1.0. Target frameworks: `net10.0` and `net11.0`.
 
 ## Install
 

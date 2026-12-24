@@ -16,45 +16,69 @@
     <PackageVersion Include="CredProx.Operations" Version="0.17.1-dev" />
     <PackageVersion Include="CredProx.Testing" Version="0.17.1-dev" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
-    <PackageVersion Include="Azure.Identity" Version="1.13.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <!-- M50 metering leg of the AiGateway sample: OTel SDK with OTLP as default and the
-         console exporter by configuration. 1.15.3: first version clear of the GHSA-g94r
-         and GHSA-4625 advisories (the NuGet audit is warnings-as-errors here). -->
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.15.3" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
-    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.15.3" />
+         console exporter by configuration. 1.15.3 was the first version clear of the
+         GHSA-g94r and GHSA-4625 advisories; M62 raises the four OTel lines to 1.21.0,
+         the current 1.x, and the vulnerable scan re-confirms the advisory status (the
+         NuGet audit is warnings-as-errors here). -->
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.21.0" />
     <!-- Test-only (M50 live-failure export-seam witness in CredProx.Tests): the real
          MeterProvider the shipped exporters attach to, asserted in-process through a
-         collecting reader. Same 1.15.3 family and advisory status as the lines above. -->
-    <PackageVersion Include="OpenTelemetry" Version="1.15.3" />
+         collecting reader. Same 1.21.0 family and advisory status as the lines above. -->
+    <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
   </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
     <!-- M14 (plan §3.6): inbound user-token validation for TokenExchange — the one
          non-Microsoft.Extensions core dependency beyond YARP, owner-approved. -->
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.12.0" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="9.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="9.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="9.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="9.0.0" />
+    <!-- M63: framework-matched Microsoft.Extensions versions. A conditional
+         PackageVersion is evaluated per target framework when restore runs, so
+         the net10.0 graph keeps the 10.0.x line M62 set (the 9.0.0 line went
+         out of support on 2026-11-10) and the net11.0 graph gets the 11.0.x
+         line; 11.x is never dragged into the net10.0 graph. Verified with a
+         throwaway multi-targeting probe before the change: restore and pack
+         resolved each TFM to its own version and the packed nuspec carries one
+         dependency group per framework. Http.Resilience matters most of the
+         five: it is not in the shared framework, so users really get it; its
+         10.x line stops at 10.0.0 and 11.0.1 is the latest 11.0 patch. One
+         asymmetry is the framework's, not ours: .NET 11 ships
+         Microsoft.Extensions.Hosting.Abstractions (with the DI, Logging,
+         Options and Primitives abstractions) inside the shared framework, so
+         the net11.0 dependency group legitimately omits it while net10.0
+         carries it as a package (verified against the 11.0.0 reference pack
+         and the packed nuspecs). -->
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <!-- Completeness hold (M56 slice 4b): FileConfigurationProvider/Source visibility. -->
-    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="9.0.0" />
-    <PackageVersion Include="Azure.Core" Version="1.44.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Azure.Core" Version="1.65.0" />
   </ItemGroup>
   <ItemGroup Label="Container end-to-end tests (plan §5.1)">
-    <PackageVersion Include="Testcontainers" Version="4.16.0" />
-    <PackageVersion Include="Testcontainers.Keycloak" Version="4.16.0" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Keycloak" Version="4.17.0" />
   </ItemGroup>
   <ItemGroup Label="Test and coverage">
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="coverlet.collector" Version="6.0.2" />
-    <PackageVersion Include="FsCheck.Xunit" Version="3.4.0" />
+    <PackageVersion Include="FsCheck.Xunit" Version="3.6.0" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <!-- The AgentTokens sample smoke mints real RS256 tokens in the test process; the
          same 8.12.0 line as the OpenIdConnect stack above keeps the graph single-version. -->
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.12.0" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <!-- M31 (plan 5.4): in-process fuzzing entrypoint for the AFL++ harnesses; version
          pinned here like every other tool. Only tests/CredProx.Fuzz consumes it. -->
     <PackageVersion Include="SharpFuzz" Version="2.3.0" />

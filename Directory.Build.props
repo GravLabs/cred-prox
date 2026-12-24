@@ -3,10 +3,11 @@
   <!-- Shared build settings for all CredProx projects. -->
 
   <PropertyGroup>
-    <!-- Libraries target .NET 10 only (owner decision at the M5 gate, 2026-10-14;
-         plan §7). Projects that are not libraries (tests) override TargetFramework
-         and clear TargetFrameworks. -->
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <!-- Libraries target .NET 10 (LTS to 2028-11) and .NET 11 (M63, owner
+         2026-12-10; the M5 gate at 2026-10-14 dropped .NET 8; plan §7). Projects
+         that are not libraries (tests) override TargetFramework(s); the suites
+         that stay on one framework clear TargetFrameworks. -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -61,8 +62,8 @@
   <!-- NuGet package metadata. -->
   <PropertyGroup>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Authors>Hector Ramos</Authors>
-    <Company>Hector Ramos</Company>
+    <Authors>GravLabs</Authors>
+    <Company>GravLabs</Company>
     <Product>CredProx</Product>
     <Copyright>Copyright (c) Hector Ramos</Copyright>
     <RepositoryType>git</RepositoryType>
