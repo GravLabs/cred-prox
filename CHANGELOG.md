@@ -7,7 +7,7 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
-## [Unreleased]
+## [0.18.0] - 2026-12-24
 
 ### Added
 - **net11.0 target on all six packages.** Nothing is dropped: .NET 10 stays
@@ -19,8 +19,9 @@ For package id moves and per-version migration steps, see
   change.
 
 ### Changed
-- **Package author is now GravLabs.** The NuGet author and company metadata of all six
-  packages name GravLabs. Packages already published keep their original metadata.
+- **Package author and copyright holder are now GravLabs.** The NuGet author, company
+  and copyright metadata of all six packages, and the LICENSE copyright line, name
+  GravLabs. Packages already published keep their original metadata.
 
 ### Dependencies
 - **Microsoft.Extensions off the 9.0.0 line** (out of support since 2026-11-10): Http,

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:b0e76c9a-bd94-4cc6-a332-cd3888a5c076",
+  "serialNumber": "urn:uuid:05c37496-ce00-46a9-87f4-27086a1d1c6f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-11T15:51:44Z",
+    "timestamp": "2026-12-24T04:02:19Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Testing@0.17.1-dev",
+      "bom-ref": "CredProx.Testing@0.18.0",
       "name": "CredProx.Testing",
-      "version": "0.17.1-dev"
+      "version": "0.18.0"
     }
   },
   "components": [
@@ -1414,7 +1414,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Testing@0.17.1-dev",
+      "ref": "CredProx.Testing@0.18.0",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",

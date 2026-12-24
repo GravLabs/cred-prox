@@ -65,7 +65,7 @@
     <Authors>GravLabs</Authors>
     <Company>GravLabs</Company>
     <Product>CredProx</Product>
-    <Copyright>Copyright (c) Hector Ramos</Copyright>
+    <Copyright>Copyright (c) GravLabs</Copyright>
     <RepositoryType>git</RepositoryType>
     <PackageTags>yarp;reverse-proxy;oauth;credentials</PackageTags>
     <!-- nuget.org renders releaseNotes as plain text on the package page, and the
@@ -115,11 +115,11 @@
     <EnableSourceControlManagerQueries>true</EnableSourceControlManagerQueries>
     <EnableSourceLink>true</EnableSourceLink>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.16.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.17.0</PackageValidationBaselineVersion>
     <!-- A non-empty BaselinePath makes the SDK skip the feed-based baseline restore
          entirely (Microsoft.NET.ApiCompat.targets) and validate against this file.
          $(MSBuildProjectName) equals $(PackageId) for all six packable projects;
-         build/baselines holds the published 0.16.0 bytes for each (ADR-0001). -->
+         build/baselines holds the published 0.17.0 bytes for each (ADR-0001). -->
     <PackageValidationBaselinePath>$(MSBuildThisFileDirectory)build/baselines/$(MSBuildProjectName).$(PackageValidationBaselineVersion).nupkg</PackageValidationBaselinePath>
     <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)/README.md')">README.md</PackageReadmeFile>
   </PropertyGroup>

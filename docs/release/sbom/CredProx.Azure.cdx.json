@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:5535f43b-0b22-4d2a-821f-0f84b78e1fe1",
+  "serialNumber": "urn:uuid:b9d06d71-2328-4793-a223-31e97ef69e82",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-11T15:51:41Z",
+    "timestamp": "2026-12-24T04:02:16Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Azure@0.17.1-dev",
+      "bom-ref": "CredProx.Azure@0.18.0",
       "name": "CredProx.Azure",
-      "version": "0.17.1-dev"
+      "version": "0.18.0"
     }
   },
   "components": [
@@ -1477,7 +1477,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Azure@0.17.1-dev",
+      "ref": "CredProx.Azure@0.18.0",
       "dependsOn": [
         "pkg:nuget/Azure.Core@1.65.0",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",

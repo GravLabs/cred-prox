@@ -22,12 +22,12 @@ Commit the **published baseline packages** under `build/baselines/` and point
 `<PackageValidationBaselinePath>` at them in `Directory.Build.props`:
 
 ```
-build/baselines/CredProx.0.15.2.nupkg               aa333c098f5173f8c89c23db607d3d55a72718b6e5ed3eb0dd8d3b7d61089ac3
-build/baselines/CredProx.Abstractions.0.15.2.nupkg  5720d840070e71e87288611073eb264cfef8861edc7b5fef3b11ff769165b0dd
-build/baselines/CredProx.Azure.0.15.2.nupkg         caa5bb9daf92e3c69992b064693873fcf8ab3ddc7549d5221115520017d3fd3d
-build/baselines/CredProx.Identity.0.15.2.nupkg      07dbc08f5ed52693f6681a2a8363a615b7ca69d8ea5929eb6cbc72b47b00029a
-build/baselines/CredProx.Operations.0.15.2.nupkg    5a91c95200db4e2c9e4058f73b4a15b741d601fc6a976e748cc916605eb206a3
-build/baselines/CredProx.Testing.0.15.2.nupkg       35baa6f1d4810857ec596599c365448d03965c3856f37a13ff0e3c4d2d56a0c6
+build/baselines/CredProx.0.17.0.nupkg               1ae854a9abc2bc2f738c14eced73372e2d265d3e5c02fbd06119542f8a3e7a62
+build/baselines/CredProx.Abstractions.0.17.0.nupkg  3a356999147aaadc62db5a25704fe8e9ffb9c054b148ec96626cf6d035f79930
+build/baselines/CredProx.Azure.0.17.0.nupkg         61ed033c5dda60ff3bf3a31f37a69b7ae87623faeba1f899008107703c7d7bb6
+build/baselines/CredProx.Identity.0.17.0.nupkg      5c614879e05bfc5344f640f89a86e7960dd77223813d1de2cd8fcda25f37db2e
+build/baselines/CredProx.Operations.0.17.0.nupkg    e8b9fb05a8bad640df84ffeba2c43a77168dd34b9c7400359bca1c6e312e3efe
+build/baselines/CredProx.Testing.0.17.0.nupkg       241553c2874cdbdeb7716ab5f856a46cc3d2d282f0e97cb765013b1e0b36aac7
 ```
 
 The files are the bytes downloaded from the registry that published them (sha256 above;
@@ -119,7 +119,14 @@ disclosure-scanned member by member (no home path, no internal reference id, no 
 mail) — replace the `0.15.1` set, whose entries are in git history at that commit. Pack the
 **fresh**
 `obj/` after rotating (see
-Consequences): a repack on an untouched obj skips validation silently.
+Consequences): a repack on an untouched obj skips validation silently. `0.16.0`
+rotated at the `0.18.0` prep (2026-12-24, owner release go-ahead to prepare 0.18.0
+once CI passed): those nuget.org-served `0.17.0` bytes — all six, sha256 verified
+6/6 against the nuget.org-served list in PUBLISHING.md's release history (the
+as-packed set differs only by the repository's `.signature.p7s`, by design) —
+replace the `0.16.0` set, whose entries are in git history at that commit. The list
+above had stayed at the `0.15.2` generation through the `0.16.0` rotation, which
+updated only this paragraph; it is current again.
 
 ## Consequences
 

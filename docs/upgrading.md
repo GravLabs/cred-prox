@@ -163,6 +163,16 @@ from the outbound URL. The library surface is additive (`CallerDefinition.QueryP
 three new examples (`samples/PowerBI`, `samples/SaaSConnector`,
 `samples/WorkloadIdentityFederation`) ship with offline smoke cells. Nothing is required.
 
+## 0.17 → 0.18: nothing required
+
+The packages now multi-target `net10.0` and `net11.0`: a .NET 11 app gets its own
+build of every package, and a .NET 10 app keeps the build it has. The
+Microsoft.Extensions dependency floors moved with the target they serve (the 10.0.x
+line for `net10.0`, the 11.0.x line for `net11.0`), and the Azure.Core and
+Azure.Identity pair moved together. Package metadata now names GravLabs as author,
+company and copyright holder. No configuration key, no public API and no behavior
+changed; nothing is required to upgrade.
+
 ## 0.10 → 0.11, in one line
 
 Recompile only: the caller contract surface collapsed to single constructors with
