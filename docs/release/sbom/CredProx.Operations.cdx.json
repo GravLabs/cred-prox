@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:c0d053ee-97c6-4cf2-bc68-dfd7dbbdf977",
+  "serialNumber": "urn:uuid:fe8773b3-a21c-4b3b-baf9-d9bbe4477c7a",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-24T04:02:18Z",
+    "timestamp": "2026-12-28T03:16:11Z",
     "tools": {
       "components": [
         {
@@ -27,28 +27,28 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Operations@0.18.0",
+      "bom-ref": "CredProx.Operations@0.18.1",
       "name": "CredProx.Operations",
-      "version": "0.18.0"
+      "version": "0.18.1"
     }
   },
   "components": [
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.AmbientMetadata.Application",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Runtime information provider for application-level ambient metadata.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "10E23217058A7418528CA999B4D5061EB649FD5449276F3784EE1B61A8BE8D5A522FC34BCAAD9740BD6CB7A9DA5F468BDD05D136BD38F9D95612965C1A634C54"
+          "content": "5E9D712E3EA648105FD112C4D6FF258CDAC1D2AC86AD3B0485AD818710B5B391730948F9727B3DD077866BBB73E0F86603F846541A6BE8BBB98B3FC54B457448"
         }
       ],
       "licenses": [
@@ -59,7 +59,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -73,20 +73,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.AmbientMetadata.Application",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Runtime information provider for application-level ambient metadata.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "F0EF5E5D99F54A53C29952FA6AF4C15014EC296EA67F28383C5BF06D6753FE604A38C045FD427384DFB382A0BC04BBB6809199E9D223252B78D97A153443D1ED"
+          "content": "EC5AF702BD0A9B8DFEEB306B56588608505D3DB4E725F08154E14AB68545A9C8CE03AA31CE576C380375822AA1C041B9F0E371208A23B06DC109BFAD35A88291"
         }
       ],
       "licenses": [
@@ -97,7 +97,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -111,20 +111,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Compliance.Abstractions",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Abstractions to help ensure compliant data management.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "93D0CFF3CA4F0402363FDCE3CD79287527604AA9C7B69BDFB8DD0B7FAEDB11B89974C42E63BC565F758ADDB6E56A178FC35E02CE8532AEA7AFA7D85EDF9B9C1A"
+          "content": "0CEE174491D4AAC51AD952C1A08832646AF4A6E187DD338A77BD636F541A287E25D332C7D027A1AA11809C7E5750B49622640F2E533F7DF1AAFB965EAAE51709"
         }
       ],
       "licenses": [
@@ -135,7 +135,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -149,20 +149,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Compliance.Abstractions",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Abstractions to help ensure compliant data management.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "0486FB049500BD66BAF8B8F9D5EBD2B2E06B4EF745C3DA2CA514E216A470007F873744A05833DF68DD9419831B4DD2FE1F535AF57523483DEF0BC2E2E3C944C9"
+          "content": "7088432FDF320C61E37B17AD5F2DDE378B3B9397F49B67ED3D463351795B7179B4E6F3748683D89EE65D6097936F60A7344DD45E10BD1F3388E01B8C5391EAFB"
         }
       ],
       "licenses": [
@@ -173,7 +173,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -187,20 +187,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Compliance.Redaction",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Redaction engine and canonical redactors.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "2776996530542BFFC4D40427FDC6AF7F7710843EA582827FB9C5130413527C6B5D6B24E7160AA82A9458311E9E8821C2BC457D354DB306EDD544A51B1AD0A0C5"
+          "content": "084AAE673D34C4BD23D06C77B3BA40D4EEDFA300C5E43897A608241B3A3F6EB2CFBFA44DA8B51A9299D1D0CA29E696BF04C127CFF1012B82A67EFA20DF0D51DE"
         }
       ],
       "licenses": [
@@ -211,7 +211,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -605,20 +605,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.DependencyInjection.AutoActivation",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Extensions to auto-activate registered singletons in the dependency injection system.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "44B124B87EBF0BE8534D2A6A311E0F611E76D50686FB605F2CC197244F43A03D26737C0C90C03BF84A5C895A287A271C0DDF234788BB8E5C337C1C2DD14DB138"
+          "content": "A5D42BBCE7117595D46CCE4C24D6B341AA7F154AE98C7B4DCA4C5A1D32B5BF28996BBFA48344F3012745DCFBD4305F6C31A3B644F0153750F461E1B84040935C"
         }
       ],
       "licenses": [
@@ -629,7 +629,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -643,20 +643,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.DependencyInjection.AutoActivation",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Extensions to auto-activate registered singletons in the dependency injection system.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "11926AE4C8B38888A8C603E9F21348F75F7B4316E0DC788F441CE576B74C6C35D1D41D1828EF2B0180003D44BACBD459FC7751A97DFB7810F216C8259AAEFB8B"
+          "content": "2358E91A54B2ED326C2A0FF6318ABB1EAE4B7AFAB4C2F9917DB9F66D89D5823E2C243E7B632AE61D18CD1D21AA4F5787FA18F520AFD50BB3F3F25C442830EDEC"
         }
       ],
       "licenses": [
@@ -667,7 +667,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -795,20 +795,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Lets you retrieve exception summary information.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "367ED73E8EE15950DBB87E1A7E619DD8F2F73625FBA6D6C4EC5E27DAD20F1A15920D47FA0D4EA53A889E881F3BB1A7686536601A29C70A0F40AE3C4FA6FA8056"
+          "content": "DC13124400F28274DCF454281EC4CAB8442279EBD9E96C7FFEAF2A0AF7015CD1CE16160C23F998001FC38014043C89980C0D598BB4E39AC1BD46FDBDD903BD34"
         }
       ],
       "licenses": [
@@ -819,7 +819,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -833,20 +833,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Lets you retrieve exception summary information.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5B589D5E2BFD22F8FEA477ADA59C25D0BF07F37C3F8A621DA2EEB3FFDC4AB5009D819BCA3DFFE11C9C0C62887C8049AF78522C51BFB1CBDA1B5CA6B6D87FD159"
+          "content": "42B076C3072E91683496222CAF193768439903912F696AD8B55FD05B681658A2E0EC2C66FA3C693BC3A5200CF4A12EE3101E0E83510135E8C0A3DA9FF7064B4C"
         }
       ],
       "licenses": [
@@ -857,7 +857,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1365,20 +1365,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Http.Diagnostics",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Telemetry support for HTTP Client.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4064C913B9B06FAB09DCBC0FD5A567002FE2FF497D8C71F807BD0E77DA44EB0B7B33041DED0C296AD416EBB428000D61D37A3C8BAFA220857A78A86370332FF9"
+          "content": "EB07AA0A8D781BAA33BA57F50BF3AAF983B63FADFEC033BC6991CCCD73224ED24C8A3252FEAFBEEEB5FCACDBC81EE6CD38FDF8FC105DD015F39FB5A01DE9DAA5"
         }
       ],
       "licenses": [
@@ -1389,7 +1389,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1403,20 +1403,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Http.Diagnostics",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Telemetry support for HTTP Client.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "958917ACA89646F79D6FCC83DE9F33C0BC7066A4CBF1E56F992E4C09508160D094153756F71BCC3017738077781D11B7D0D0D1ABFAD12D33A2AB7A0B250230EF"
+          "content": "F8D4665896CA032089EE8E2D3931D434E3DBC2B93BEFEE1595CF38027C636EDD94F4F4BE2A166C6B99A461217F4A16C7BDB665766EB11C128E462339DB4E5354"
         }
       ],
       "licenses": [
@@ -1427,7 +1427,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1441,20 +1441,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Http.Resilience",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Resilience mechanisms for HttpClient.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "7A231CDE16096C8DCAEBAE5E44CFE0B7EC53416A7A7309DA53B7FEDB5317035DC2832C4E8B8E1615600E958E23E7AD34FD6EA85B884A9D4FAF0B0B594A8723BF"
+          "content": "5C88502ABD4F08E47938295F8C4BF896F94C89F3B2B823AE923099771C58BF40F81D41C2E941091A64CF06B375B3AC79A053028370779F2B74757DDC538654E3"
         }
       ],
       "licenses": [
@@ -1465,7 +1465,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1479,20 +1479,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Http.Resilience",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Resilience mechanisms for HttpClient.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "374CC342BFF17C5D8B30B26007703910614E4C79B3F9599BBD5E75985B6F4DAA674C6E2112651B6C5A8A0FC9F87B921AB253297AD4915B2A7406D310B5D456E9"
+          "content": "BF1B662EF999A6D215B12A98F927A8065157BFF4056379031D00C52689FAB7719E76E8F32E6D3420C88859CF5CF7A8553DC5B07AD67A342B0E74740D5BD33F5A"
         }
       ],
       "licenses": [
@@ -1503,7 +1503,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1631,20 +1631,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Logging.Configuration",
-      "version": "10.0.0",
+      "version": "10.0.13",
       "description": "Configuration support for Microsoft.Extensions.Logging.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "8A5642D3C8C8FA67B124FAFCD6403F0A5BD032FA297591F1868B7D08CF6100E398739A9194C19BC2F2853453C3F0DF9EE5553D579C3F2899E0FC1DE8AC9B76EC"
+          "content": "BBACA3FB75ECB1CB85295EE7262EF6D33EF189A215E4A4EE5056DB3C897EC599CAA01EE6AA2DBADDD9D7A55EACDD559A9B7CAB7447393FACE9F25F47866F45DB"
         }
       ],
       "licenses": [
@@ -1655,7 +1655,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1669,20 +1669,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Logging.Configuration",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "description": "Configuration support for Microsoft.Extensions.Logging.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "C7E5872FEDB9DB425B494C2E2DF1BB483C1E2D9430A31E3FAA3D884B982E140D5C7B4B55F0F61E7952CDA1DDD06FEE44B203468FC3E88C5DF43FA560B9094A4F"
+          "content": "AEDC7A8FE071AC274361FA785959E80547B0AE34CC2F94CB15E9C7791B113818A64D2434C0295F9971DD746498F263690BC3F6AF2B13B262664657F039F7C9BC"
         }
       ],
       "licenses": [
@@ -1693,7 +1693,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1707,20 +1707,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.ObjectPool",
-      "version": "10.0.0",
-      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/b0f34d51fccc69fd334253924abd8d6853fad7aa",
+      "version": "10.0.13",
+      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/4099f83977f4d29604a9aeb971fb0a7bc1d5f699",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "73DA5CD098744A6DE197ECB9A93C32275C1E95D42DDC2EF74B03C585A94BE204D61B1406A395C5195BF2E6736AB0E1F9B5761E3F0723B821282578BF9C8EA760"
+          "content": "7275DA296F751983C094004BF1B580774B71C18E1AB154A6D8C3A9E202F2C87E8CDC30BD0E936BC91D5CE1135D2E9AEEB620FA59210754DB681F2771F7A5EA56"
         }
       ],
       "licenses": [
@@ -1731,7 +1731,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
       "externalReferences": [
         {
           "url": "https://asp.net/",
@@ -1745,20 +1745,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.ObjectPool",
-      "version": "11.0.0",
-      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f",
+      "version": "11.0.1",
+      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "F8A34C6B7435AF1325EACD43F9E8385B0D4F7146AD8D5EBF1383EB03B66068C3E8ED858B6001FAD32D570876C0C8B47E44BDD8EE4AE3A0C98E9078CF68438E9D"
+          "content": "1FFED41873FF509CE7D94DD1807C5845C1E89205356E8B5BB2D88E5563F7264CBD076BF53A1D8AD977B2F1CE964D6CD97C3918E6FC23C722C486F206F2906714"
         }
       ],
       "licenses": [
@@ -1769,7 +1769,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
       "externalReferences": [
         {
           "url": "https://asp.net/",
@@ -1935,20 +1935,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Resilience",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Extensions to the Polly libraries to enrich telemetry with metadata and exception summaries.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "A4D5796EAB0B64956A13FD6E9B35560F2EFDDCDFD21C274362241CAEF291010C296FD063BE0C6FBA13E8D4915FEF85922E6573DEC3865C388BF152D46585C874"
+          "content": "6B7E582B2A103AA526CB10B097AE750DE45B349914C39A5A07247E98A5586DFB766C09A67E3218AC800CE9889FCB35933C0237065FF692ECE67A185F65A56554"
         }
       ],
       "licenses": [
@@ -1959,7 +1959,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1973,20 +1973,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Resilience",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Extensions to the Polly libraries to enrich telemetry with metadata and exception summaries.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "9011C1DA1083BB634DD1B577BA7E0F4308E2555449D887A2BDB63DA5F884639599DD805261E35B4BA05938F64462CD196874C2429C9E958DD5B065E66A41A041"
+          "content": "9416A5B3A8E3D22CE1D0FB974DDDA47B73A7083F3C9A77030A315EEDE1851ADD6A275305E1553345037CBCF685DEF0CA320279B4D58ECBB8C04F5D4DAB601ABC"
         }
       ],
       "licenses": [
@@ -1997,7 +1997,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -2011,20 +2011,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Telemetry",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Provides canonical implementations of telemetry abstractions.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4C4B8E12CFE337EF963A022FFA9926AED27FDBF5C94DA9ADE20D982752BD4EA2AF85F98F22BFCD0A209043EFAB52E68E7B7548A3233395588F9A274B4557FE8D"
+          "content": "816677A82BB7369AE74C3F1DD18906CF224B09D2A06B0035376935A1C086D66D3895DD54BE1030ABBDAFCA825A47AD55494F2109444B0E5EEDC976A86E9E4A2B"
         }
       ],
       "licenses": [
@@ -2035,7 +2035,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -2049,20 +2049,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Telemetry",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Provides canonical implementations of telemetry abstractions.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "3194C2B58F37BABFE037260BE99AAAF6D1808EBC0ABC3E7C30B1F523504A154BA3BE59501F6E881692D4BDBEBE356692307BEBFC6CFB22D72F1DC92719CEE638"
+          "content": "84C02D5DACCC26911CB57F7BD73D3B35B67AE1855BFB0F81B15DE0E9D35380876CB1B8DCA0C0A621073F57338A654CCCE2B4C71A8341728B1DFDA9DF20543CFB"
         }
       ],
       "licenses": [
@@ -2073,7 +2073,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -2087,20 +2087,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Telemetry.Abstractions",
-      "version": "10.0.0",
+      "version": "10.11.1",
       "description": "Common abstractions for high-level telemetry primitives.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "98756B1818C51B218BA0BE2443117FBE3445D12A15DE49CF858E0188AE180A4639E55AB06BEF6D4EE2E0E54EAFE42B38745704977ADAA3BA383FACFB2505F9B4"
+          "content": "717BC06C46B7BE3BDA57DD62E9FB607E3F8476582334A2A4A3BD33ED63BC615A4EE3A82B76E24AA063060F0097D90F3DDF02F7517CE3279CB65B699272321761"
         }
       ],
       "licenses": [
@@ -2111,7 +2111,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.0.0",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -2125,20 +2125,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.0.1",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Extensions.Telemetry.Abstractions",
-      "version": "11.0.1",
+      "version": "11.1.0",
       "description": "Common abstractions for high-level telemetry primitives.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "EA25FE4C40A6396A7376E5B340AD9AD0E5E8130E495EC8DD5E8F15049EF39AE3D42EF433C364C0C33049CBCF619EC52B1805287048CFD4C1A913E4817FD793AB"
+          "content": "E26E875CF3CA83063C7DC256475C35381B522A677E28F79DD029D435E7903722ADED2A3AE3450C5936E95BAF846EF859083A66135C5C4753C1385BF5BCF46657"
         }
       ],
       "licenses": [
@@ -2149,7 +2149,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.0.1",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -2201,6 +2201,44 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Core@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Core",
+      "version": "8.7.0",
+      "description": "Polly.Core is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies such as Retry, Circuit Breaker, Hedging, Timeout, Chaos and Fallback in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DC659A8724E58FFA891EC5125BA22491584D26EAE78C43CF891AD90087FBE2B98CDBF01F9DC6FAA2A5A2E174BC512A0C858A10EB4581F84B382960515E08E435"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.Core@8.7.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:nuget/Polly.Extensions@8.4.2",
       "authors": [
         {
@@ -2239,6 +2277,44 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Extensions@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Extensions",
+      "version": "8.7.0",
+      "description": "Polly.Extensions adds support for dependency injection and telemetry for the Polly.Core library.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2B6023B931BFC348E15058E628DF02485D10C666851B180DEDEA0A615782E4FBCC54C0B973FEBCDAB91EF8C38E0C980AB10FD6A184C1FE2D25466D63273E344E"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.Extensions@8.7.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:nuget/Polly.RateLimiting@8.4.2",
       "authors": [
         {
@@ -2264,6 +2340,44 @@
       ],
       "copyright": "Copyright (c) 2024, App vNext",
       "purl": "pkg:nuget/Polly.RateLimiting@8.4.2",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.RateLimiting@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.RateLimiting",
+      "version": "8.7.0",
+      "description": "Polly.RateLimiting is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies using a Rate Limiter in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DBDEE329EA7CA5EF738A311E5562011BFD9289F3767A8C188D83ED05C25EFE3C8D2998AEF4A6D5F5864838A8CFD8C64EB104C9369391DF53027AC49ED8C23758"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.RateLimiting@8.7.0",
       "externalReferences": [
         {
           "url": "https://github.com/App-vNext/Polly",
@@ -2392,23 +2506,23 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Operations@0.18.0",
+      "ref": "CredProx.Operations@0.18.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.0.0",
+        "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
         "pkg:nuget/Yarp.ReverseProxy@2.3.0",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.0.1"
+        "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
@@ -2416,29 +2530,29 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0"
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0"
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
         "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
       ]
     },
@@ -2494,13 +2608,13 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
       "dependsOn": []
     },
     {
@@ -2521,13 +2635,13 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
       "dependsOn": []
     },
     {
@@ -2611,34 +2725,34 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.Telemetry@10.0.0"
+        "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
         "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.Telemetry@11.0.1"
+        "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.Resilience@10.0.0"
+        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0",
-        "pkg:nuget/Microsoft.Extensions.Resilience@11.0.1"
+        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0"
       ]
     },
     {
@@ -2666,7 +2780,7 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
@@ -2679,7 +2793,7 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1",
@@ -2702,11 +2816,11 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
       "dependsOn": []
     },
     {
@@ -2737,65 +2851,69 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.0.0",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
         "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.0.0",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
         "pkg:nuget/Polly.Extensions@8.4.2",
         "pkg:nuget/Polly.RateLimiting@8.4.2"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
         "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.0.1",
-        "pkg:nuget/Polly.Extensions@8.4.2",
-        "pkg:nuget/Polly.RateLimiting@8.4.2"
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
+        "pkg:nuget/Polly.Extensions@8.7.0",
+        "pkg:nuget/Polly.RateLimiting@8.7.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.0.0",
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
         "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
         "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0"
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.0.0",
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.0",
-        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.0.0"
+        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.0.1",
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.0.1",
-        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.0",
-        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.0",
-        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.0.1"
+        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0"
       ]
     },
     {
       "ref": "pkg:nuget/Polly.Core@8.4.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Polly.Core@8.7.0",
       "dependsOn": []
     },
     {
@@ -2807,9 +2925,22 @@
       ]
     },
     {
+      "ref": "pkg:nuget/Polly.Extensions@8.7.0",
+      "dependsOn": [
+        "pkg:nuget/Polly.Core@8.7.0"
+      ]
+    },
+    {
       "ref": "pkg:nuget/Polly.RateLimiting@8.4.2",
       "dependsOn": [
         "pkg:nuget/Polly.Core@8.4.2",
+        "pkg:nuget/System.Threading.RateLimiting@8.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Polly.RateLimiting@8.7.0",
+      "dependsOn": [
+        "pkg:nuget/Polly.Core@8.7.0",
         "pkg:nuget/System.Threading.RateLimiting@8.0.0"
       ]
     },

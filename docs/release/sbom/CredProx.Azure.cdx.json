@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:b9d06d71-2328-4793-a223-31e97ef69e82",
+  "serialNumber": "urn:uuid:67f55f0b-1795-4bfc-8c39-0941ae53ad4e",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-24T04:02:16Z",
+    "timestamp": "2026-12-28T03:16:09Z",
     "tools": {
       "components": [
         {
@@ -27,28 +27,28 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Azure@0.18.0",
+      "bom-ref": "CredProx.Azure@0.18.1",
       "name": "CredProx.Azure",
-      "version": "0.18.0"
+      "version": "0.18.1"
     }
   },
   "components": [
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Azure.Core@1.65.0",
+      "bom-ref": "pkg:nuget/Azure.Core@1.65.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Azure.Core",
-      "version": "1.65.0",
+      "version": "1.65.1",
       "description": "This is the implementation of the Azure Client Pipeline",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "15E2FB590D6071DF2BAFD3B92CA1120B1A6E285C48855D4DC811D4A60A3320481CEAF2F66B2F94D61252070466338EAA7E5642CE2756559F0C1774F0529C63BA"
+          "content": "06EE97B7CC743462CEE8BD0CA45EE8EB9C4A8F41B01B36C22DCAC01C4153C19104F0467B233765745B4BE9857D2ACD2EFB8C5F4BE9E1F318B58BFC2DCAB24AB8"
         }
       ],
       "licenses": [
@@ -59,10 +59,10 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Azure.Core@1.65.0",
+      "purl": "pkg:nuget/Azure.Core@1.65.1",
       "externalReferences": [
         {
-          "url": "https://github.com/Azure/azure-sdk-for-net/blob/Azure.Core_1.65.0/sdk/core/Azure.Core/README.md",
+          "url": "https://github.com/Azure/azure-sdk-for-net/blob/Azure.Core_1.65.1/sdk/core/Azure.Core/README.md",
           "type": "website"
         },
         {
@@ -73,20 +73,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.10",
+      "bom-ref": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.16",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.Bcl.AsyncInterfaces",
-      "version": "10.0.10",
+      "version": "10.0.16",
       "description": "Provides the IAsyncEnumerable\u003CT\u003E and IAsyncDisposable interfaces and helper types for .NET Standard 2.0. This package is not required starting with .NET Standard 2.1 and .NET Core 3.0.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "F0CC7C4D4156A0ADA01F7E42CABD2774EDA5F63E17273A35C2C0BAB9F543DA7945B157B935799B33EBC43882CB85D00D64A12037E53C8643EB4F5610B1248148"
+          "content": "79B629DD993BEFE48D07C85150AB7C456A9D5953F38F90C7CA1576AF5FDFFC913018FD700902B0CF2869FAA64DA2F686173FCBE6CCF6CAE3F37B1050FD69FDA3"
         }
       ],
       "licenses": [
@@ -97,7 +97,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.10",
+      "purl": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.16",
       "externalReferences": [
         {
           "url": "https://dot.net/",
@@ -1289,20 +1289,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/System.ClientModel@1.17.0",
+      "bom-ref": "pkg:nuget/System.ClientModel@1.17.1",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "System.ClientModel",
-      "version": "1.17.0",
+      "version": "1.17.1",
       "description": "Contains building blocks for clients that call cloud services.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4756CD3E0365751C48A17A0AE7E0A3AB1B79A1EA327E8AEB52382DE6B5E8E3466BC2584F5C1947DECFD26CA9EC4DE5E1E783313305D158C5D9A2257251BE19EC"
+          "content": "AD9D357F4428215ECF03CF8BAAF7E1D0404276081F5A16B864C67650174B9CB4DBEDC504B528B16609A85498C61B2A22B5B844D866CC2CA33619424860AE9009"
         }
       ],
       "licenses": [
@@ -1313,10 +1313,10 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/System.ClientModel@1.17.0",
+      "purl": "pkg:nuget/System.ClientModel@1.17.1",
       "externalReferences": [
         {
-          "url": "https://github.com/Azure/azure-sdk-for-net/blob/System.ClientModel_1.17.0/sdk/core/System.ClientModel/README.md",
+          "url": "https://github.com/Azure/azure-sdk-for-net/blob/System.ClientModel_1.17.1/sdk/core/System.ClientModel/README.md",
           "type": "website"
         },
         {
@@ -1477,9 +1477,9 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Azure@0.18.0",
+      "ref": "CredProx.Azure@0.18.1",
       "dependsOn": [
-        "pkg:nuget/Azure.Core@1.65.0",
+        "pkg:nuget/Azure.Core@1.65.1",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
@@ -1489,19 +1489,19 @@
       ]
     },
     {
-      "ref": "pkg:nuget/Azure.Core@1.65.0",
+      "ref": "pkg:nuget/Azure.Core@1.65.1",
       "dependsOn": [
-        "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.10",
+        "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Identity.Client@4.92.0",
         "pkg:nuget/Microsoft.Identity.Client.Extensions.Msal@4.92.0",
-        "pkg:nuget/System.ClientModel@1.17.0",
+        "pkg:nuget/System.ClientModel@1.17.1",
         "pkg:nuget/System.Memory.Data@10.0.10"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.10",
+      "ref": "pkg:nuget/Microsoft.Bcl.AsyncInterfaces@10.0.16",
       "dependsOn": []
     },
     {
@@ -1708,7 +1708,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/System.ClientModel@1.17.0",
+      "ref": "pkg:nuget/System.ClientModel@1.17.1",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",

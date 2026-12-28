@@ -173,6 +173,13 @@ Azure.Identity pair moved together. Package metadata now names GravLabs as autho
 company and copyright holder. No configuration key, no public API and no behavior
 changed; nothing is required to upgrade.
 
+## 0.18.0 → 0.18.1: nothing required
+
+A dependency patch: IdentityModel 8.26.0, Http.Resilience 10.11.1 / 11.1.0 per
+framework, JwtBearer split per framework (10.0.16 / 11.0.1) and Azure.Core
+1.65.1. No public API change, no retarget, no behaviour change; nothing is
+required to upgrade.
+
 ## 0.10 → 0.11, in one line
 
 Recompile only: the caller contract surface collapsed to single constructors with

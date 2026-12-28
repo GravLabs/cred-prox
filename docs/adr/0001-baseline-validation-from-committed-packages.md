@@ -22,12 +22,12 @@ Commit the **published baseline packages** under `build/baselines/` and point
 `<PackageValidationBaselinePath>` at them in `Directory.Build.props`:
 
 ```
-build/baselines/CredProx.0.17.0.nupkg               1ae854a9abc2bc2f738c14eced73372e2d265d3e5c02fbd06119542f8a3e7a62
-build/baselines/CredProx.Abstractions.0.17.0.nupkg  3a356999147aaadc62db5a25704fe8e9ffb9c054b148ec96626cf6d035f79930
-build/baselines/CredProx.Azure.0.17.0.nupkg         61ed033c5dda60ff3bf3a31f37a69b7ae87623faeba1f899008107703c7d7bb6
-build/baselines/CredProx.Identity.0.17.0.nupkg      5c614879e05bfc5344f640f89a86e7960dd77223813d1de2cd8fcda25f37db2e
-build/baselines/CredProx.Operations.0.17.0.nupkg    e8b9fb05a8bad640df84ffeba2c43a77168dd34b9c7400359bca1c6e312e3efe
-build/baselines/CredProx.Testing.0.17.0.nupkg       241553c2874cdbdeb7716ab5f856a46cc3d2d282f0e97cb765013b1e0b36aac7
+build/baselines/CredProx.0.18.0.nupkg               9610ba9b78fa51e442bc259c60f18f97cca2d4447e2a53427d05daa4a049dec4
+build/baselines/CredProx.Abstractions.0.18.0.nupkg  37a49d8203c6adbc86f617cf9ec823f23809ba9ddc1dbffb30f98f1581004248
+build/baselines/CredProx.Azure.0.18.0.nupkg         0f03279ed29d15c0459b2914971f3fc65d1d4a43c14c556759a56ee6d90c8833
+build/baselines/CredProx.Identity.0.18.0.nupkg      dc7c62160eb220ced67d948025e9c1ada1df58619e2fb0d341872b3cd79639bd
+build/baselines/CredProx.Operations.0.18.0.nupkg    5c84a5097f2d863deee9972ef7e7a13c551a2b1c65ca4cd05d2fa107bee2e76c
+build/baselines/CredProx.Testing.0.18.0.nupkg       f8c4a6027105284d9defd83b2cf164733975a73f7ff4e4ab119aa6d007d49f9a
 ```
 
 The files are the bytes downloaded from the registry that published them (sha256 above;
@@ -126,7 +126,11 @@ once CI passed): those nuget.org-served `0.17.0` bytes — all six, sha256 verif
 as-packed set differs only by the repository's `.signature.p7s`, by design) —
 replace the `0.16.0` set, whose entries are in git history at that commit. The list
 above had stayed at the `0.15.2` generation through the `0.16.0` rotation, which
-updated only this paragraph; it is current again.
+updated only this paragraph; it is current again. `0.17.0` rotated at the `0.18.1`
+prep (2026-12-28, owner "yes go ahead with 0.18.1"): those nuget.org-served `0.18.0`
+bytes — all six, sha256 verified 6/6 against the nuget.org-served list in
+PUBLISHING.md's release history — replace the `0.17.0` set, whose entries are in git
+history at that commit.
 
 ## Consequences
 

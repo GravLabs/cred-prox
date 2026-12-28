@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:9ebfbfcb-399b-40ca-8dd5-6c96d3acaa02",
+  "serialNumber": "urn:uuid:be095505-befd-4fc6-b232-30f24022c4db",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-24T04:02:17Z",
+    "timestamp": "2026-12-28T03:16:10Z",
     "tools": {
       "components": [
         {
@@ -27,28 +27,28 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Identity@0.18.0",
+      "bom-ref": "CredProx.Identity@0.18.1",
       "name": "CredProx.Identity",
-      "version": "0.18.0"
+      "version": "0.18.1"
     }
   },
   "components": [
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.AspNetCore.Authentication.JwtBearer",
-      "version": "10.0.0",
-      "description": "ASP.NET Core middleware that enables an application to receive an OpenID Connect bearer token.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/b0f34d51fccc69fd334253924abd8d6853fad7aa",
+      "version": "10.0.16",
+      "description": "ASP.NET Core middleware that enables an application to receive an OpenID Connect bearer token.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/70751fcf866e05a69b085a8d9e233b5da81aef80",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "E758CC3DBCE19BE9C1154F0D9428DC75CE7B8F3926C59C9ADCFE1AE30B9417A6C67E924173FFB2AED23392DC925E5E1CF981AA08EE98858726E9497D97755AA2"
+          "content": "1C3FF173DA1AFFA331D569B3FA084531A7032C5B22912F20B41D5482121EABF3D3FEA8157B50B5B845239EB3E5C675D7F8C037AD63187361CA3FAB7423C8991B"
         }
       ],
       "licenses": [
@@ -59,10 +59,86 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.0",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
       "externalReferences": [
         {
           "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.AspNetCore.Authentication.JwtBearer",
+      "version": "11.0.1",
+      "description": "ASP.NET Core middleware that enables an application to receive an OpenID Connect bearer token.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7FBDE332437E38463455145FAD15DFEFAC813241B4B2195D2F76BB84491CC2BB757A31BBE5AA069A903CEDF6682D3117A952EB788B4D42B5ADCDD727CCA5B66F"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Bcl.Cryptography",
+      "version": "10.0.16",
+      "description": "Provides support for some cryptographic primitives for .NET Framework and .NET Standard.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5063759FF00818EFD431826B74353F5808893118D250602D27E6B76E59ACFCF9306CF2C29F721F262B081A751BE68B4F9904C8BDF9934833E9245B54D0A35A8A"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
           "type": "website"
         },
         {
@@ -1137,20 +1213,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.Abstractions",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "A package containing thin abstractions for Microsoft.IdentityModel.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "C1967387D72E138B8A5E6E09CB6377DDA2A0FDE5D26DD3674A191DAF81273749F8BAE0D28D798EAE4446C0D383F51BB90C4081047BB8EDB486F63587385AFBF5"
+          "content": "AF6412EB962ADBF9CD020DBD89D707AA80523CA70C756F18DF8DA7BAE2429481F4DFB9DB75C13EA7033DD4D398CD687CEF7128F61A0B1E9E01D6D5EB66DDDDE5"
         }
       ],
       "licenses": [
@@ -1161,7 +1237,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1175,20 +1251,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.JsonWebTokens",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Includes types that provide support for creating, serializing and validating JSON Web Tokens. This is a newer, faster version of System.IdentityModel.Tokens.Jwt that has additional functionality.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "86F0FA534C6E220879558C78AB93409453FC40CB387C777F27238E0E4F9BEAB596939C489B10423A225A501582940EEC49F94C26A4249427FE100E1664F8D118"
+          "content": "845F1CF5CEA2612E890B24C9FE103A9C994F96DEC36BEE0048C31E5A630FA5F9A11BD6E5E168D1AA843F0A23F47CF7DF6630D9AE1517D14E53D43E0B3FFF3519"
         }
       ],
       "licenses": [
@@ -1199,7 +1275,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1213,20 +1289,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Logging@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Logging@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.Logging",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Includes Event Source based logging support.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "3F0387FBD0A8D4E2C37A82E9C9BDF950DD33316E3503E90FB00139CB0B45A8CFEA6245C534F8760E7F98D76BE0CBDD2E85E46C2A10C25B5933AA722F4048A2B5"
+          "content": "4264002C63FFDB530E761087FBABF06D19E86C05A914DFFA49C8450A298F2CCFF701503000391918D9AD94B6A2F7786B1E8A5110BD3F3237327C7402F97C8975"
         }
       ],
       "licenses": [
@@ -1237,7 +1313,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.Logging@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.Logging@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1251,20 +1327,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.Protocols",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Provides base protocol support for OpenIdConnect and WsFederation.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "ECFE32A57D7143D88C9619EF8996923C4A2A800D767EEC216236F57F14C04E7B7AD7A2CF5B0BCE038210AF87F393522BC746FEF31FC686D08AFAC115D0E31ECC"
+          "content": "A090C5BC76831A4C51E23483EF120A1DFC7CEBA32EC19EC27F41438396403382C2C942CE73FDAA59109610C3E047585D6CF014E571BFD8A6ADC2229D33AB845E"
         }
       ],
       "licenses": [
@@ -1275,7 +1351,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1289,20 +1365,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Includes types that provide support for OpenIdConnect protocol.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "B1414A038D39C8B1770742B0ACEAFA6ED5C74DA79C96B6E4A1CCCB5AB99B7F46F161DE38C7F3B82A98B865244B69D3DBD474DF1AAE94BFCF25C0226D7D771B36"
+          "content": "125D9A0C09D94E8FA9C4D299DFFB9C405E65FEB00FD061E3C9FE3D7EDA21289C0B888F63A1DA73F1709D3A9E995BC7E1ADD3357D68ADAD3CCBFECDEA8783A0E1"
         }
       ],
       "licenses": [
@@ -1313,7 +1389,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1327,20 +1403,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0",
+      "bom-ref": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "Microsoft.IdentityModel.Tokens",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Includes types that provide support for SecurityTokens, Cryptographic operations: Signing, Verifying Signatures, Encryption.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "9582EF7492CE2BBCCBC43A376DD900C1F17620722EC1F7D148B4E8A62098AD4ABEA7F33659051E5BB8D85C7ECAF4C4F20C4E5638A47FEC8B73251941441C68C9"
+          "content": "97CAACFBD9E7A47E4BCAD49CC726EA3998148251947BEC6657569A327283B43029F0F0FA760F9796E38B3A571A1C83ABDFDF84E4E05A69AB7BA6B1884881EFDA"
         }
       ],
       "licenses": [
@@ -1351,7 +1427,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0",
+      "purl": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1365,20 +1441,20 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.12.0",
+      "bom-ref": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.26.0",
       "authors": [
         {
           "name": "Microsoft"
         }
       ],
       "name": "System.IdentityModel.Tokens.Jwt",
-      "version": "8.12.0",
+      "version": "8.26.0",
       "description": "Includes types that provide support for creating, serializing and validating JSON Web Tokens. As of IdentityModel 7x, this is a legacy tool that should be replaced with Microsoft.IdentityModel.JsonWebTokens.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5228E48DEA12B99BDFC455F8CB2153F66C94843F77F5561B09D950C21B6C8D077255103E12693BCEA062DE73E62AD28997216DD68BF1401978D630EC561F4FE3"
+          "content": "C92B92FB9B8D61FB20C5E1458341FF364A87D1CBDD653CB8DEDA0176C820D0A7F58ED04AF06E9A6A380B59332FE4EB00E6DA1E20AF33354B237B826809DBB7F0"
         }
       ],
       "licenses": [
@@ -1389,7 +1465,7 @@
         }
       ],
       "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
-      "purl": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.12.0",
+      "purl": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.26.0",
       "externalReferences": [
         {
           "url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
@@ -1480,23 +1556,34 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Identity@0.18.0",
+      "ref": "CredProx.Identity@0.18.1",
       "dependsOn": [
-        "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.0",
+        "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
-        "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.12.0",
+        "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0",
         "pkg:nuget/Yarp.ReverseProxy@2.3.0",
+        "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Http@11.0.1"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.0",
+      "ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0"
       ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
+      "dependsOn": []
     },
     {
       "ref": "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
@@ -1685,46 +1772,47 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.26.0",
       "dependsOn": []
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.26.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.Logging@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.Logging@8.26.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Abstractions@8.26.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.Protocols.OpenIdConnect@8.26.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.Protocols@8.12.0",
-        "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Protocols@8.26.0",
+        "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.26.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.Protocols@8.26.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0"
       ]
     },
     {
-      "ref": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0",
+      "ref": "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0",
       "dependsOn": [
+        "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
-        "pkg:nuget/Microsoft.IdentityModel.Logging@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.Logging@8.26.0"
       ]
     },
     {
-      "ref": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.12.0",
+      "ref": "pkg:nuget/System.IdentityModel.Tokens.Jwt@8.26.0",
       "dependsOn": [
-        "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.12.0",
-        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.12.0"
+        "pkg:nuget/Microsoft.IdentityModel.JsonWebTokens@8.26.0",
+        "pkg:nuget/Microsoft.IdentityModel.Tokens@8.26.0"
       ]
     },
     {

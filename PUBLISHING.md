@@ -13,14 +13,21 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-03): `0.17.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-24): `0.18.0` is **published on nuget.org, on GitHub and on the
+registry**. It adds a `net11.0` build to all six packages (.NET 10 stays supported, LTS to
+2028-11) and names GravLabs as author, company and copyright holder; CHANGELOG `[0.18.0]`.
+No public API removed: APICompat against the published `0.17.0` baseline shows zero `CP000x`
+on both target frameworks. Tag `0.18.0` sits on the squashed public commit `6ab4afa` (tree
+identical to Gitea main `f9afb2b`, the release merge of the reviewed candidate). `main` here
+is open at `0.18.1-dev`.
+Previously: `0.17.0` is **published on nuget.org, on GitHub and on the
 registry**. It adds an opt-in caller key from a named query parameter
 (`CallerDefinition.QueryParameterName`; configured names restricted to URL-unreserved
 characters, the parameter removed before forwarding and never logged) and three samples
 (PowerBI, SaaSConnector, WorkloadIdentityFederation); CHANGELOG `[0.17.0]`. No public API
 removed: APICompat against the published `0.16.0` baseline shows zero `CP000x`. Tag `0.17.0`
 sits on the squashed public commit `589065fb142d9e61c45edabac76add6532caacc2` (tree identical
-to the release commit `abdbc58`). `main` here is open at `0.17.1-dev`.
+to the release commit `abdbc58`).
 Previously: `0.16.0` is **published on nuget.org, on GitHub and on the
 registry**, the first release on nuget.org. It carries the configuration-completeness hold
 that stops an incomplete config from gutting a registry, its secrets or the YARP route table
@@ -200,6 +207,18 @@ Feed: the `credprox` source from machine-local NuGet config (anonymous download 
    and a same-run ratio below 1.0 is noise, not a win. Record the gate's summary line
    in the release history entry. There is no nightly benchmark run: timing on shared
    hardware is too noisy to gate on between releases.
+7. **Security audit (required since 2026-12-28):** before every release, run the
+   `security-audit` skill (cloudflare/security-audit-skill, pinned commit `c1c8a8c`)
+   read-only over the library code in `src/`. The checker runs it, not the author of the
+   change, so the audit stays independent of the build.
+   - **Every release:** audit the `src/` changes since the last audited commit. A release
+     with no `src/` change records that the audit scope was empty.
+   - **Every minor release, and at least every three months:** a full deep audit of all
+     six packages.
+   - Any confirmed finding blocks the release until it is fixed or the owner accepts it
+     explicitly. Record the audited commit, the mode (incremental or full) and the
+     finding counts in the release history entry. The audit reports stay outside the
+     repository.
 
 ## Publish steps
 
@@ -597,6 +616,63 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
 
 ## Release history
 
+- `0.18.0` (GitHub `6ab4afa`, squashed on `f94c84a`; tree identical to Gitea main
+  `f9afb2b`, the release merge of the reviewed candidate `982121c`):
+  **published 2026-12-24** (CHANGELOG `[0.18.0]`). A minor because all six packages gain a
+  `net11.0` build; no public API change (APICompat zero `CP000x` against the published
+  `0.17.0` on both target frameworks; the prep rotated the baseline to the six published
+  `0.17.0` nupkgs, sha256 6/6 against nuget.org). Author, company and copyright metadata
+  and the LICENSE line name GravLabs; packages already published keep their metadata.
+  Gates at the release tree, run by the builder and re-derived by the checker: build 0W/0E;
+  CredProx.Tests 2881, Security 36, Conformance 40 on net10.0 and net11.0; coverage gate
+  passes; SampleSmokes 159/159; LiveTests Offline 257/257; E2E 3/3; no vulnerable
+  dependencies; metadata audit, SBOM and licence gates pass. Benchmark gate against
+  `baselines/0.17.0` on a quiet host: the checker's pass 1 FAIL=1 (SingleFlight 23,462 B,
+  inside the documented 23,444-23,520 band), pass 2 FAIL=0 WARN=4 (17 methods); the
+  builder's valid pass FAIL=0 WARN=6.
+  Ceremony: GitHub ONE squashed commit `6ab4afa` on `f94c84a`, noreply author and committer,
+  tree identical to Gitea main `f9afb2b`; annotated tag `0.18.0` (`a0019d2`) built with
+  `git mktag`; CI run 51517565249 all three jobs green.
+  Packed once from a clean detached worktree at `6ab4afa`, CI path mapping, fresh obj,
+  isolated package cache: six packages with `lib/net10.0` and `lib/net11.0`, zero `CP000x`,
+  every nuspec names the public commit, the dll reads `0.18.0+6ab4afa`, symbols OK, metadata
+  audit OK, SBOM and licence gates PASS, zero home-path or personal-name hits; secret scan
+  over the release diff: no leaks.
+  Registry: nothing at `0.18.0` before the push; all twelve PUTs `201 Created`.
+  GitHub Release `0.18.0`: six nupkgs, six snupkgs, six SBOMs (18 assets), sha256 in the
+  notes; downloaded nupkgs byte-identical 6/6.
+  nuget.org by Trusted Publishing, run 51520275011 (environment approved on the owner's
+  advance word, 2026-12-24): `VERIFY-OK`, then twelve `Created`.
+  Nupkg sha256 as packed (registry and GitHub Release bytes):
+  `CredProx` `b91872529fd2a24c8560e619fc77d30109769dab586ade6b86ed81048990eb3e`,
+  `CredProx.Abstractions` `7b9cea49acd6b1dad3d1fa5491d2197912d1f81b6afe67fe2e199e7754d7102a`,
+  `CredProx.Azure` `9a5666fbc50b1d75688c353046e889281afd9e44b9b87eec22c8a36099d7b1b8`,
+  `CredProx.Identity` `8fd4057adaf63e12660511ef08045f04eac9657aef1d3f961e0d3d1d57e7e29a`,
+  `CredProx.Operations` `4bd66b111dbd54cd30bc142194c944eb66eee42dd79abc76bcf4e6037e891991`,
+  `CredProx.Testing` `a87c30bd70c07f57c1ee88e0a67e9e0c2b98c4794875b81d03179fbaf6af564d`.
+  nuget.org serves the same contents plus `.signature.p7s` (every other entry identical), so
+  its file hashes differ by design:
+  `CredProx` `9610ba9b78fa51e442bc259c60f18f97cca2d4447e2a53427d05daa4a049dec4`,
+  `CredProx.Abstractions` `37a49d8203c6adbc86f617cf9ec823f23809ba9ddc1dbffb30f98f1581004248`,
+  `CredProx.Azure` `0f03279ed29d15c0459b2914971f3fc65d1d4a43c14c556759a56ee6d90c8833`,
+  `CredProx.Identity` `dc7c62160eb220ced67d948025e9c1ada1df58619e2fb0d341872b3cd79639bd`,
+  `CredProx.Operations` `5c84a5097f2d863deee9972ef7e7a13c551a2b1c65ca4cd05d2fa107bee2e76c`,
+  `CredProx.Testing` `f8c4a6027105284d9defd83b2cf164733975a73f7ff4e4ab119aa6d007d49f9a`.
+  Consumer verification from nuget.org alone (fresh HOME and package folder): net10.0 and
+  net11.0 apps restore all six, build 0W/0E, select `lib/net10.0` and `lib/net11.0`, and run
+  reporting `0.18.0+6ab4afa` on .NET 10.0.16 and .NET 11.0.1; a SourceLink URL at `6ab4afa`
+  answers 200.
+  After publishing, the dev line reopened at `0.18.1-dev` and the benchmark baseline
+  refreshed to `baselines/0.18.0/` from a fresh full pass on this tree at the quiet gate
+  (load1 1.49, load5 1.49): the gate against `baselines/0.17.0` at refresh time reported
+  `bench-compare: 17 methods compared, FAIL=1 WARN=6` — the single FAIL is
+  `OAuthCacheHitScrub` at +49 B over its flat +32 B allowance, the same arm measured
+  9763 / 9810 / 9812 B across three passes on this host, so run-to-run variance on a shared
+  machine, not a code change; the refresh pass is the new baseline.
+  The history of both repositories was rewritten on 2026-12-24 (author name only), so commit
+  ids quoted in older entries are pre-rewrite ids.
+  **Not verified at publish:** the owner's hands-on Power BI Desktop check; the Workload
+  Identity Federation live demo.
 - `0.17.0` (GitHub `589065fb142d9e61c45edabac76add6532caacc2`, release commit `abdbc58`):
   **published 2026-12-03** (CHANGELOG `[0.17.0]`). A minor because it adds public API: the
   opt-in caller key from a named query parameter (`CallerDefinition.QueryParameterName`),

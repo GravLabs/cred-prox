@@ -7,6 +7,28 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [0.18.1] - 2026-12-28
+
+### Dependencies
+- **Microsoft.IdentityModel.\* 8.12.0 to 8.26.0** (Protocols.OpenIdConnect and
+  JsonWebTokens, same version). The hold at 8.12.0 ended because 8.26.0 declares
+  Microsoft.Bcl.Cryptography 10.0.16, clear of the advisory that 10.0.2 carried;
+  the resolved graph proves Bcl.Cryptography at 10.0.16 or later on both
+  frameworks and the vulnerable scan is clean.
+- **Microsoft.Extensions.Http.Resilience to its current patch per framework:**
+  10.11.1 on net10.0 (the 10.x line continues past 10.0.0) and 11.1.0 on net11.0.
+  The net10.0 graph gains no 11.x packages.
+- **Microsoft.AspNetCore.Authentication.JwtBearer split per framework:** 10.0.16
+  on net10.0 and 11.0.1 on net11.0 (M63 left one 10.0.0 pin for both).
+- **Azure.Core 1.65.0 to 1.65.1.** Azure.Identity stays at 1.21.0; it needs no
+  move for this patch.
+- **Microsoft.Bcl.Cryptography pinned at 10.0.16 and referenced explicitly by
+  the three sample StubApi projects.** JwtBearer 10.0.16 pulls
+  Microsoft.IdentityModel.Tokens 8.19.2, which declares the vulnerable
+  10.0.2; the sample graphs carry no CredProx, so nothing there lifts it.
+
+No public API change; no retarget; nothing required on upgrade.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added
