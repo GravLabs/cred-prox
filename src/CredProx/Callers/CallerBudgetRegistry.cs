@@ -32,6 +32,16 @@ internal sealed class CallerBudgetRegistry(TimeProvider time)
 
     private readonly ConcurrentDictionary<string, Budget> _budgets = new(StringComparer.OrdinalIgnoreCase);
 
+    // held inbound windows per (caller id × cluster). A window is held
+    // from budget admission until the response completes; the bound keeps a caller
+    // whose bodies arrive slowly from holding unbounded windows across resets.
+    private sealed class HeldCounter
+    {
+        public int Count;
+    }
+
+    private readonly ConcurrentDictionary<string, HeldCounter> _held = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Tries to take one permit from the caller's budget for <paramref name="clusterKey"/>.
     /// Returns <see langword="true"/> when admitted; on rejection,
@@ -69,6 +79,60 @@ internal sealed class CallerBudgetRegistry(TimeProvider time)
             ? (TimeSpan)advertised!
             : interval;
         return false;
+    }
+
+    /// <summary>
+    /// Takes one permit AND one held inbound window for the caller's
+    /// budget key. Refuses (fail-closed, with the window reset as the retry hint)
+    /// when the caller already holds <paramref name="maxHeld"/> windows or the
+    /// window is exhausted. <see cref="End"/> releases the window when the response
+    /// completes; a rejection never holds one.
+    /// </summary>
+    public bool TryBegin(
+        string callerId, string clusterKey, int permitsPerInterval, TimeSpan interval, int maxHeld, out TimeSpan retryAfter)
+    {
+        var key = string.Concat(callerId, "|", clusterKey);
+        var held = _held.GetOrAdd(key, static _ => new HeldCounter());
+        if (Interlocked.Increment(ref held.Count) > maxHeld)
+        {
+            Interlocked.Decrement(ref held.Count);
+            retryAfter = interval;
+            return false;
+        }
+
+        if (!TryAcquire(callerId, clusterKey, permitsPerInterval, interval, out retryAfter))
+        {
+            Interlocked.Decrement(ref held.Count);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Releases one held inbound window (the response completed). An extra release
+    /// never takes the count negative: a bound that underflows would admit one request
+    /// too many on the next window.
+    /// </summary>
+    public void End(string callerId, string clusterKey)
+    {
+        var key = string.Concat(callerId, "|", clusterKey);
+        if (_held.TryGetValue(key, out var held))
+        {
+            while (true)
+            {
+                var current = Volatile.Read(ref held.Count);
+                if (current <= 0)
+                {
+                    return;
+                }
+
+                if (Interlocked.CompareExchange(ref held.Count, current - 1, current) == current)
+                {
+                    return;
+                }
+            }
+        }
     }
 
     /// <summary>Drops every window (whole-registry rebind; tests).</summary>

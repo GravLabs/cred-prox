@@ -163,6 +163,15 @@ public sealed class CredProxStartupValidator : IHostedService
 
         RejectUnregisteredOperationsSections(errors);
 
+        // The core options' own bounds: a negative aggregate body cap would silently
+        // mean "disabled", so it is refused like the other option checks.
+        var coreOptions = new CredProxCoreOptions();
+        credProxSection.Bind(coreOptions);
+        if (coreOptions.MaxAggregateBodyBytes < 0)
+        {
+            errors.Add("CredProx:MaxAggregateBodyBytes must be >= 0 (0 disables the aggregate body bound).");
+        }
+
         if (errors.Count > 0)
         {
             throw new OptionsValidationException("CredProx", typeof(object), errors);

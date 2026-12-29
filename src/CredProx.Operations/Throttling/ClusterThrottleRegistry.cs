@@ -21,7 +21,8 @@ internal sealed class ClusterThrottleRegistry(ThrottleOptions options, TimeProvi
         int QueueLimit,
         TimeSpan MaxQueueWait,
         bool PauseOnVendorThrottle,
-        TimeSpan MaxPause);
+        TimeSpan MaxPause,
+        int MaxPauseWaiters);
 
     /// <summary>Permits the merged options for a cluster (defaults plus its overrides).</summary>
     internal Effective GetEffective(string clusterId)
@@ -34,7 +35,8 @@ internal sealed class ClusterThrottleRegistry(ThrottleOptions options, TimeProvi
             c?.QueueLimit ?? options.QueueLimit,
             c?.MaxQueueWait ?? options.MaxQueueWait,
             c?.PauseOnVendorThrottle ?? options.PauseOnVendorThrottle,
-            c?.MaxPause ?? options.MaxPause);
+            c?.MaxPause ?? options.MaxPause,
+            c?.MaxPauseWaiters ?? options.MaxPauseWaiters);
     }
 
     /// <summary>Gets or creates the cluster's limiter state.</summary>
@@ -83,6 +85,30 @@ internal sealed class ClusterThrottleRegistry(ThrottleOptions options, TimeProvi
 internal sealed class ClusterThrottleState(RateLimiter? limiter, ClusterThrottleRegistry.Effective effective)
 {
     private long _pauseUntilUtcTicks;
+
+    // callers waiting out the vendor pause right now. Pause waiters
+    // precede limiter acquisition, so the limiter's queue never counted them.
+    private int _pauseWaiters;
+
+    /// <summary>Takes one pause-waiter slot; false when the bound is already full.</summary>
+    public bool TryEnterPauseWaiters(int max)
+    {
+        if (max <= 0)
+        {
+            return true;
+        }
+
+        if (Interlocked.Increment(ref _pauseWaiters) > max)
+        {
+            Interlocked.Decrement(ref _pauseWaiters);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Releases one pause-waiter slot.</summary>
+    public void LeavePauseWaiters() => Interlocked.Decrement(ref _pauseWaiters);
 
     /// <summary>The cluster's limiter, or <see langword="null"/> when the cluster is unlimited.</summary>
     public RateLimiter? Limiter { get; } = limiter;

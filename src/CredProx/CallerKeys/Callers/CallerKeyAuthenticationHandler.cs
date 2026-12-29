@@ -82,6 +82,10 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
             nameType: CallerIdentity.CallerClaimType,
             roleType: null);
 
+        // The presented key is a secret that rode this request: register it so a vendor
+        // echo of it (in a body or an error page) is scrubbed like every other secret.
+        CredProxInjectedSecrets.GetOrCreate(Context).Register(keyValue);
+
         Logger.LogDebug("Caller '{Caller}' authenticated with key '{KeyId}'.", match.Identity.CallerId, match.Identity.KeyId);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
@@ -131,7 +135,7 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
         var registry = Context.RequestServices.GetService<CallerRegistryProvider>();
         return registry is not null
             && registry.Current.TryGet(callerId, out var definition)
-            && string.Equals(definition.QueryParameterName, parameterName, StringComparison.Ordinal);
+            && QueryParameterKeyStripFeature.IsConfiguredQueryName(parameterName, definition.QueryParameterName);
     }
 
     /// <inheritdoc />

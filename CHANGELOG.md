@@ -7,6 +7,44 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [0.19.0] - 2026-12-29
+
+### Changed
+- **Three new limits are on by default.** A caller holds at most
+  `Limits:MaxHeldInbound` inbound windows at once (default the larger of 256 and the
+  caller's per-window budget, so a generous budget that streams long responses is not
+  refused by the floor); a cluster admits at
+  most `CredProx:Throttling:MaxPauseWaiters` callers waiting out a vendor pause (default
+  256); the instance measures at most `CredProx:MaxAggregateBodyBytes` request bytes in
+  flight (default 256 MiB). Raise any of them to suit a deployment; set 0 to disable a
+  bound. Each answers its overrun with the response its family already uses: 429
+  `credprox.caller_throttled`, 429 `credprox.throttled`, 413.
+
+### Security
+- **Caller budgets now bound held inbound windows, not just the admission rate.** The
+  windowed permits were released at admission, so a caller whose request bodies arrive
+  slowly could hold unbounded inbound windows across window resets. A caller may now hold
+  at most `Limits:MaxHeldInbound` windows at once (default the larger of 256 and its
+  per-window budget; 0 disables); the overrun
+  answers the existing `429 credprox.caller_throttled`.
+- **The consent authorize URL is emitted as the validated, normalized absolute URI.** It
+  was validated on the parsed Uri but emitted as the provider's raw string, so a spelling
+  the parser normalizes (control characters, surrounding whitespace, scheme case) reached
+  the browser in a form the validator never saw.
+- **Vendor-pause waiters are counted.** Callers waiting out a cluster pause wait before
+  the dispatch queue exists, so `QueueLimit` never bounded them; `CredProx:Throttling:
+  MaxPauseWaiters` (default 256; 0 disables) now bounds them, and the overrun answers the
+  existing `429 credprox.throttled`.
+- **Case-variant query caller keys are stripped before forwarding.** A caller key sent
+  as a query parameter in a different letter case was authenticated but not stripped, so
+  the caller's own key reached the vendor; the strip and the reader now share one
+  case-insensitive name match, and the presented key value is registered for scrubbing so
+  vendor echoes are redacted.
+- **Measured request bodies have an instance-wide aggregate cap.** The per-stream
+  `MaxBodyBytes` bound one body; N concurrent measured bodies each just under the cap were
+  all held at once. `CredProx:MaxAggregateBodyBytes` (default 256 MiB; 0 disables) bounds
+  the measured bytes in flight, and the overrun answers the existing `413`.
+
 ## [0.18.1] - 2026-12-28
 
 ### Dependencies

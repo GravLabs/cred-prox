@@ -688,6 +688,44 @@ public sealed class CredentialAttachFeatureTests
             problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
     }
 
+    /// <summary>
+    /// M64 lead 2: the URL is validated as a parsed Uri but emitted as the provider's
+    /// raw string, so a spelling the parser normalizes (tab, LF, CR, surrounding
+    /// whitespace, backslash separators, mixed-case scheme) reaches the browser in a
+    /// form the validator never saw. The emitted member must be the validated,
+    /// normalized absolute URI, never the raw string.
+    /// </summary>
+    [Theory]
+    [InlineData("https://id.example/authorize\t", "https://id.example/authorize")]
+    [InlineData("https://id.example/authorize\n", "https://id.example/authorize")]
+    [InlineData("https://id.example/authorize\r", "https://id.example/authorize")]
+    [InlineData("  https://id.example/authorize", "https://id.example/authorize")]
+    [InlineData("https://id.example/authorize  ", "https://id.example/authorize")]
+    [InlineData("https://id.example\\authorize", null)] // the parser rejects the backslash host: omitted, never emitted raw
+    [InlineData("HTTPS://id.example/Authorize", "https://id.example/Authorize")]
+    public async Task ConsentProblem_EmitsTheNormalizedAuthorizeUrl(string url, string? expected)
+    {
+        var (_, feature, recording) = Build(("Credentials:contoso:Type", "Recording"));
+        recording.FailWith = new ConsentRequiredException(url, "consent");
+
+        var context = M4Contexts.Create(out _, AttachRoute);
+
+        await feature.ApplyAsync(context, default);
+
+        Assert.Equal(401, context.Response.StatusCode);
+        using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
+        var extensions = problem.RootElement.GetProperty("extensions");
+        if (expected is null)
+        {
+            Assert.False(extensions.TryGetProperty("authorize_url", out _));
+            return;
+        }
+
+        Assert.Equal(
+            expected,
+            extensions.GetProperty("authorize_url").GetString());
+    }
+
     [Theory]
     [InlineData("/authorize")]                            // relative reference
     [InlineData("javascript:alert(1)")]                   // script URL
@@ -766,9 +804,10 @@ public sealed class CredentialAttachFeatureTests
         }
 
         var emitted = member.GetString()!;
-        // Witness the emission contract itself: the sanitizer relays the raw provider
-        // string, which is exactly why the browser-view check below decides safety.
-        Assert.Equal(url, emitted);
+        // Witness the emission contract itself: the sanitizer emits the validated,
+        // normalized absolute URI, never the provider's raw string, so the browser-view
+        // check below sees exactly the form the validator accepted.
+        Assert.Equal(new Uri(url, UriKind.Absolute).AbsoluteUri, emitted);
 
         // The browser's view for every row above: tab/LF/CR are stripped before
         // parsing and leading/trailing whitespace is removed; '\' acts as a separator

@@ -1,4 +1,5 @@
 using CredProx.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace CredProx;
 
@@ -9,7 +10,8 @@ namespace CredProx;
 /// </summary>
 internal sealed class CredProxThrottleFeature(
     ClusterThrottleRegistry registry,
-    TimeProvider time) : IPipelineFeature
+    TimeProvider time,
+    ILogger<ThrottleHandler>? logger = null) : IPipelineFeature
 {
     /// <inheritdoc />
     public Stage Stage => Stage.Pipeline;
@@ -25,5 +27,5 @@ internal sealed class CredProxThrottleFeature(
 
     /// <inheritdoc />
     public DelegatingHandler CreateHandler(DelegatingHandler innerHandler, PipelineFeatureContext context) =>
-        new ThrottleHandler(innerHandler, registry.GetOrCreate(context.ClusterId), context.ClusterId, time);
+        new ThrottleHandler(innerHandler, registry.GetOrCreate(context.ClusterId), context.ClusterId, time, logger);
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using CredProx.Abstractions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Yarp.ReverseProxy.Model;
 
 namespace CredProx;
@@ -23,12 +24,17 @@ namespace CredProx;
 /// <see cref="Stage.ResolveDestination"/> (per-cluster overrides key on the resolved
 /// cluster). Single-instance, in-memory scope.
 /// </remarks>
-internal sealed class CallerBudgetFeature(CallerRegistryProvider registryProvider, CallerBudgetRegistry budgets) : IRequestFeature
+internal sealed class CallerBudgetFeature(
+    CallerRegistryProvider registryProvider,
+    CallerBudgetRegistry budgets,
+    ILogger<CallerBudgetFeature> logger) : IRequestFeature
 {
     private readonly CallerRegistryProvider _registryProvider =
         registryProvider ?? throw new ArgumentNullException(nameof(registryProvider));
     private readonly CallerBudgetRegistry _budgets =
         budgets ?? throw new ArgumentNullException(nameof(budgets));
+    private readonly ILogger<CallerBudgetFeature> _logger =
+        logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <inheritdoc />
     public Stage Stage => Stage.ApplyCallerBudget;
@@ -65,11 +71,45 @@ internal sealed class CallerBudgetFeature(CallerRegistryProvider registryProvide
         }
 
         var clusterKey = clusterId ?? CallerBudgetRegistry.DefaultClusterKey;
-        if (_budgets.TryAcquire(identity.CallerId, clusterKey, permits, interval, out var retryAfter))
+        // The budget bounds the admission rate per window; the held bound keeps the
+        // inbound windows themselves bounded. 0 disables the held bound.
+        var maxHeld = EffectiveMaxHeldInbound(limits, clusterId);
+        var heldWindow = false;
+        TimeSpan retryAfter;
+        if (maxHeld > 0)
         {
-            return ValueTask.CompletedTask;
+            if (!_budgets.TryBegin(identity.CallerId, clusterKey, permits, interval, maxHeld, out retryAfter))
+            {
+                return AbortBudgetAsync(state, identity, clusterKey, retryAfter, "held inbound window bound");
+            }
+
+            heldWindow = true;
+        }
+        else if (!_budgets.TryAcquire(identity.CallerId, clusterKey, permits, interval, out retryAfter))
+        {
+            return AbortBudgetAsync(state, identity, clusterKey, retryAfter, "request budget");
         }
 
+        // Only a request that took a window releases one; the disabled-bound path
+        // never holds, so it must not decrement a counter nobody incremented.
+        if (heldWindow)
+        {
+            context.Response.OnCompleted(() =>
+            {
+                _budgets.End(identity.CallerId, clusterKey);
+                return Task.CompletedTask;
+            });
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask AbortBudgetAsync(
+        CredProxRequestState state, CallerIdentity identity, string clusterKey, TimeSpan retryAfter, string bound)
+    {
+        _logger.LogWarning(
+            "Caller '{Caller}' was refused for cluster '{Cluster}': the {Bound} was exhausted; retry after {RetryAfter}.",
+            identity.CallerId, clusterKey, bound, retryAfter);
         CredProxDiagnostics.CallerBudgetRejections.Add(
             1,
             new KeyValuePair<string, object?>("credprox.caller", identity.CallerId),
@@ -80,6 +120,16 @@ internal sealed class CallerBudgetFeature(CallerRegistryProvider registryProvide
             "credprox.caller_throttled",
             "The caller exceeded its request budget for this destination. Try again later.",
             retryAfter);
+    }
+
+    // The held bound's default is the larger of the constant floor and the caller's
+    // effective per-window budget for the cluster (after the per-cluster override), so
+    // a generous budget that streams long responses is not refused by the floor; an
+    // explicit MaxHeldInbound still wins and 0 still disables.
+    internal static int EffectiveMaxHeldInbound(CallerLimits limits, string? clusterId)
+    {
+        var (permits, _) = Effective(limits, clusterId);
+        return limits.MaxHeldInbound ?? Math.Max(CallerLimits.DefaultMaxHeldInbound, permits);
     }
 
     // Per-cluster override replaces the caller default field by field (null inherits —

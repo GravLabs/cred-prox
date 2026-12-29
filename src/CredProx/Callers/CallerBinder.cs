@@ -261,6 +261,20 @@ internal sealed class CallerBinder
             limits.Interval = parsedInterval;
         }
 
+        // The held inbound window bound; null keeps the default, 0 disables.
+        var maxHeld = limitsSection["MaxHeldInbound"];
+        if (!string.IsNullOrWhiteSpace(maxHeld))
+        {
+            if (!int.TryParse(maxHeld, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedMaxHeld)
+                || parsedMaxHeld < 0)
+            {
+                errors.Add($"The caller '{callerId}' declares Limits:MaxHeldInbound '{maxHeld}', which must be a non-negative integer.");
+                return null;
+            }
+
+            limits.MaxHeldInbound = parsedMaxHeld;
+        }
+
         foreach (var clusterSection in limitsSection.GetSection("Clusters").GetChildren())
         {
             var cluster = new CallerClusterLimits();
@@ -377,7 +391,7 @@ internal sealed class CallerBinder
     // closed too — silently ignoring it would run the caller UNLIMITED, the exact
     // fail-open the M14a rule exists to prevent.
     private static readonly HashSet<string> LimitsKeys =
-        new(StringComparer.OrdinalIgnoreCase) { "PermitsPerInterval", "Interval", "Clusters" };
+        new(StringComparer.OrdinalIgnoreCase) { "PermitsPerInterval", "Interval", "Clusters", "MaxHeldInbound" };
 
     private static readonly HashSet<string> ClusterLimitsEntryKeys =
         new(StringComparer.OrdinalIgnoreCase) { "PermitsPerInterval", "Interval" };

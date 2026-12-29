@@ -382,7 +382,11 @@ public sealed class CredentialAttachFeature : IRequestFeature
             return null;
         }
 
-        return authorizeUrl;
+        // emit the validated, normalized absolute URI, never the
+        // provider's raw string — a spelling the parser normalizes (control
+        // characters, surrounding whitespace, backslash separators, scheme case)
+        // must reach the browser in the form the validator saw.
+        return uri.AbsoluteUri;
     }
 
     /// <summary>

@@ -13,14 +13,21 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-24): `0.18.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-28): `0.18.1` is **published on nuget.org, on GitHub and on the
+registry**. A dependency patch: IdentityModel 8.26.0 (which floors
+Microsoft.Bcl.Cryptography at 10.0.16), Http.Resilience 10.11.1 / 11.1.0 per
+framework, JwtBearer split per framework 10.0.16 / 11.0.1, Azure.Core 1.65.1;
+CHANGELOG `[0.18.1]`. No public API change: APICompat against the published `0.18.0`
+baseline shows zero `CP000x` on both target frameworks. Tag `0.18.1` sits on the
+squashed public commit `2d73f2e` (tree identical to Gitea main `4aa384f`, the release
+merge of the reviewed candidate `457c398`). `main` here is open at `0.18.2-dev`.
+Previously: `0.18.0` is **published on nuget.org, on GitHub and on the
 registry**. It adds a `net11.0` build to all six packages (.NET 10 stays supported, LTS to
 2028-11) and names GravLabs as author, company and copyright holder; CHANGELOG `[0.18.0]`.
 No public API removed: APICompat against the published `0.17.0` baseline shows zero `CP000x`
 on both target frameworks. Tag `0.18.0` sits on the squashed public commit `6ab4afa` (tree
-identical to Gitea main `f9afb2b`, the release merge of the reviewed candidate). `main` here
-is open at `0.18.1-dev`.
-Previously: `0.17.0` is **published on nuget.org, on GitHub and on the
+identical to Gitea main `f9afb2b`, the release merge of the reviewed candidate).
+Before that: `0.17.0` is **published on nuget.org, on GitHub and on the
 registry**. It adds an opt-in caller key from a named query parameter
 (`CallerDefinition.QueryParameterName`; configured names restricted to URL-unreserved
 characters, the parameter removed before forwarding and never logged) and three samples
@@ -616,6 +623,70 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
 
 ## Release history
 
+- `0.18.1` (GitHub `2d73f2e`, squashed on `6ab4afa`; tree identical to Gitea main
+  `4aa384f`, the release merge of the reviewed candidate `457c398`):
+  **published 2026-12-28** (CHANGELOG `[0.18.1]`). A patch of dependency
+  maintenance: IdentityModel 8.12.0 -> 8.26.0 (8.26.0 floors
+  Microsoft.Bcl.Cryptography at 10.0.16; the resolved graph shows 10.0.16 on both
+  frameworks and the vulnerable scan is clean), Http.Resilience 10.11.1 on net10.0
+  and 11.1.0 on net11.0, JwtBearer per framework 10.0.16 / 11.0.1, Azure.Core
+  1.65.1 (Azure.Identity stays 1.21.0). No public API change (APICompat zero
+  `CP000x` against the published `0.18.0` on both target frameworks; the prep
+  rotated the baseline to the six published `0.18.0` nupkgs, sha256 6/6 against
+  nuget.org). The sample StubApi graphs, which carry no CredProx, reference
+  Microsoft.Bcl.Cryptography explicitly at the 10.0.16 pin so the vulnerable 10.0.2
+  that JwtBearer 10.0.16's transitive IdentityModel.Tokens 8.19.2 declares stays
+  out of them.
+  Gates at the release tree, run by the builder and re-derived by the checker: build
+  0W/0E; CredProx.Tests 2881, Security 36, Conformance 40 on net10.0 and net11.0;
+  coverage gate passes; SampleSmokes 159/159; LiveTests Offline 257/257; E2E 3/3; no
+  vulnerable dependencies; metadata audit, SBOM and licence gates pass. Benchmark
+  gate against `baselines/0.18.0` re-derived by the checker on a quiet host:
+  FAIL=0 WARN=2 (the builder's leg skipped on host load).
+  Security audit (prerequisite 7, new since 0.18.0): incremental run 2 by the
+  checker with the security-audit skill at Gitea main `dba074d`, scope the src/ diff
+  since run 1: no confirmed finding, two hypotheses rejected, run 1's 16 records
+  re-checked (12 fixed, 4 still open as needs-validation, carried); the lead re-ran
+  both validators (PASS) and spot-checked four fixed claims at the source.
+  Ceremony: GitHub ONE squashed commit `2d73f2e` on `6ab4afa`, noreply author and
+  committer, tree identical to Gitea main `4aa384f`; annotated tag `0.18.1` built
+  with `git mktag`; CI run 52240866428 all three jobs green.
+  Packed once from a clean detached worktree at `2d73f2e`, CI path mapping, fresh
+  obj, isolated package cache: six packages with `lib/net10.0` and `lib/net11.0`,
+  zero `CP000x`, every nuspec names the public commit, the dll reads
+  `0.18.1+2d73f2e`, symbols OK, metadata audit OK, SBOM and licence gates PASS, zero
+  home-path or personal-name hits; secret scan over the release diff: no leaks.
+  Registry: nothing at `0.18.1` before the push; all twelve PUTs `201 Created`.
+  GitHub Release `0.18.1`: six nupkgs, six snupkgs, six SBOMs (18 assets), sha256 in
+  the notes; downloaded nupkgs byte-identical 6/6.
+  nuget.org by Trusted Publishing, run 52243546404 (environment approved under the
+  owner's standing approval for patch releases): `VERIFY-OK`, then twelve `Created`.
+  Nupkg sha256 as packed (registry and GitHub Release bytes):
+  `CredProx` `9e79ad29f710d59439c7cc8ee680371db595c7dbe5229600cfd66abbe7734f9a`,
+  `CredProx.Abstractions` `45ea0cfac56916133f958cf91673fe2441397d67491a1107324c061619eefb74`,
+  `CredProx.Azure` `b66e6ec9a018e224e5a5e23cd149bf06f05fe05e37c6ca4df45f06adc7f806a2`,
+  `CredProx.Identity` `fe071d4717b01cee538a3f7ebd977ff13858006d57266a388b1a75b5323363a7`,
+  `CredProx.Operations` `0aef74cbc6428bf456759dff29a5725c0d6ee331465b6b2f9826d57369c372f4`,
+  `CredProx.Testing` `03e0f6a98906132a884db7d26fb65fd41ba3d729d46e9661dd281bfdc0890479`.
+  nuget.org serves the same contents plus `.signature.p7s` (every other entry
+  identical), so its file hashes differ by design:
+  `CredProx` `761ad7bf30ac055acdcfd0cb8ec450c4fdabd9eaba7812eadac554480e507967`,
+  `CredProx.Abstractions` `e54a84ef5c9a237e25fd4c2687d88e87a20ccad348f6419209b7447976a13a68`,
+  `CredProx.Azure` `fe1a4bd771f4d4cb5b8f8e9928cbc5cc3613fe20a7f0dfa2305323488f84451b`,
+  `CredProx.Identity` `764b2e25c8cc549f5b2957f3a9c496210689df2aaeb2fd2e9be2aa14b68f838d`,
+  `CredProx.Operations` `72af0ea776023eee0e9d8afc69c8627489578ccbce20acd5f3a1660c4f6b457c`,
+  `CredProx.Testing` `f432d7a7317b4d1e43a20b9e762379d4d5f29f8b9ae0bbd60fbbcb78fd90588b`.
+  Consumer verification from nuget.org alone (fresh HOME and package folder): net10.0
+  and net11.0 apps restore all six, build 0W/0E, select `lib/net10.0` and
+  `lib/net11.0`, and run reporting `0.18.1+2d73f2e` on .NET 10.0.16 and .NET 11.0.1;
+  a SourceLink URL at `2d73f2e` answers 200.
+  After publishing, the dev line reopened at `0.18.2-dev` and the benchmark baseline
+  refreshed to `baselines/0.18.1/` from a fresh full pass on this tree at the quiet
+  gate (load1 1.48, load5 1.24): the gate against `baselines/0.18.0` at refresh time
+  reported `bench-compare: 17 methods compared, FAIL=0 WARN=4` — the four WARNs are
+  OpsNoMetering, OAuthCacheHitScrub, SseCredProx and SsePlain over their flat or
+  percentage allowances in warn-mode, no method over its fail allowance; the refresh
+  pass is the new baseline.
 - `0.18.0` (GitHub `6ab4afa`, squashed on `f94c84a`; tree identical to Gitea main
   `f9afb2b`, the release merge of the reviewed candidate `982121c`):
   **published 2026-12-24** (CHANGELOG `[0.18.0]`). A minor because all six packages gain a

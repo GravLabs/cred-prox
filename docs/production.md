@@ -28,11 +28,15 @@ steps see [docs/upgrading.md](upgrading.md).
   bounds is per request: the pipeline streams and scrubs in rented buffers; an HMAC route
   with `BufferBody` holds the body at most `MaxBodyBytes` (default 1 MiB) and refuses more;
   caller budgets and `CredProx:Throttling` limit rates, and `MaxConcurrency`/`QueueLimit`
-  bound outbound dispatch per cluster once a request reaches it. None of these is a bound
-  on how many requests callers can hold open at your edge at once: a client dribbling a
-  signed body holds its buffer for the whole dribble, and a request waiting out a vendor
-  `429` cluster pause is time-bounded by the queue-wait bound but unlimited in count —
-  the pause branch in `ThrottleHandler` waits before any dispatch queue exists. Set the
+  bound outbound dispatch per cluster once a request reaches it. Three further bounds cap
+  what a caller or a vendor pause can hold open at once: `Limits:MaxHeldInbound` on a
+  caller (default the larger of 256 and the caller's per-window budget) bounds the
+  inbound request windows one caller holds simultaneously;
+  `CredProx:Throttling:MaxPauseWaiters` (default 256) bounds the callers waiting out a
+  vendor `429` cluster pause, which wait before any dispatch queue exists; and
+  `CredProx:MaxAggregateBodyBytes` (default 256 MiB) bounds the measured request bytes in
+  flight across the instance, on top of the per-stream `MaxBodyBytes`. Each answers its
+  overrun with the existing problem shapes and a log line; 0 disables a bound. Set the
   width and the slow-client floor on the host: Kestrel's `MinDataRate` ends a dribble,
   `MaxConcurrentConnections` and the HTTP/2 `MaxStreams` cap the width, and
   `MaxRequestBodySize` caps size. (Audit NV3/NV13/NV14 settled exactly these as

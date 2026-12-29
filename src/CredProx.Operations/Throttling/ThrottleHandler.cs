@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
 using System.Threading.RateLimiting;
 
 namespace CredProx;
@@ -22,7 +23,8 @@ internal sealed class ThrottleHandler(
     DelegatingHandler inner,
     ClusterThrottleState state,
     string clusterId,
-    TimeProvider time) : DelegatingHandler(inner)
+    TimeProvider time,
+    ILogger<ThrottleHandler>? logger = null) : DelegatingHandler(inner)
 {
     private readonly ClusterThrottleRegistry.Effective _effective = state.Effective;
     private readonly KeyValuePair<string, object?> _clusterTag = new("credprox.cluster", clusterId);
@@ -36,32 +38,64 @@ internal sealed class ThrottleHandler(
         var remaining = state.PauseRemaining(time);
         if (remaining > TimeSpan.Zero)
         {
-            var entry = time.GetUtcNow();
-            var budget = _effective.MaxQueueWait;
-            // Saturate instead of throwing: a wait bound reaching past the end of the clock
-            // simply means there is no practical deadline. The loop check adds the pause
-            // remainder to the current time, which stays representable (now + remaining is
-            // the pause end, which exists by definition).
-            var deadline = budget >= DateTimeOffset.MaxValue - entry
-                ? DateTimeOffset.MaxValue
-                : entry + budget;
-
-            while (remaining > TimeSpan.Zero)
+            // the pause waiters are bounded by their own named limit;
+            // QueueLimit never counted them because they wait before the limiter.
+            if (!state.TryEnterPauseWaiters(_effective.MaxPauseWaiters))
             {
-                if (time.GetUtcNow() + remaining > deadline)
-                {
-                    return Rejected(remaining);
-                }
+                logger?.LogWarning(
+                    "Cluster '{Cluster}': a request waiting out the vendor pause was refused, the pause-waiter bound of {Max} was full; retry after {RetryAfter}.",
+                    clusterId, _effective.MaxPauseWaiters, remaining);
+                return Rejected(remaining);
+            }
 
-                // Delay whole milliseconds rounded up: a wake a fraction of a millisecond
-                // early is normal (timer rounding), and the loop re-checks. The 1 ms floor
-                // is what keeps the re-check from busy-turning on a sub-millisecond residual.
-                var slice = TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(remaining.TotalMilliseconds)));
-                await Task.Delay(slice, time, cancellationToken).ConfigureAwait(false);
-                remaining = state.PauseRemaining(time);
+            try
+            {
+                return await WaitOutPauseAsync(state, request, remaining, time, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                state.LeavePauseWaiters();
             }
         }
 
+        return await SendPermittedAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpResponseMessage> WaitOutPauseAsync(
+        ClusterThrottleState state, HttpRequestMessage request, TimeSpan remaining, TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        var entry = time.GetUtcNow();
+        var budget = _effective.MaxQueueWait;
+        // Saturate instead of throwing: a wait bound reaching past the end of the clock
+        // simply means there is no practical deadline. The loop check adds the pause
+        // remainder to the current time, which stays representable (now + remaining is
+        // the pause end, which exists by definition).
+        var deadline = budget >= DateTimeOffset.MaxValue - entry
+            ? DateTimeOffset.MaxValue
+            : entry + budget;
+
+        while (remaining > TimeSpan.Zero)
+        {
+            if (time.GetUtcNow() + remaining > deadline)
+            {
+                return Rejected(remaining);
+            }
+
+            // Delay whole milliseconds rounded up: a wake a fraction of a millisecond
+            // early is normal (timer rounding), and the loop re-checks. The 1 ms floor
+            // is what keeps the re-check from busy-turning on a sub-millisecond residual.
+            var slice = TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(remaining.TotalMilliseconds)));
+            await Task.Delay(slice, time, cancellationToken).ConfigureAwait(false);
+            remaining = state.PauseRemaining(time);
+        }
+
+        return await SendPermittedAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpResponseMessage> SendPermittedAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
         // 2. Permit: the limiters' own queues are count-bounded; the wait is time-bounded
         //    here so "queue full or wait exceeded" both answer 429 (§3.4).
         RateLimitLease? lease = null;

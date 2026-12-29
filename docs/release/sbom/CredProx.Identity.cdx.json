@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:be095505-befd-4fc6-b232-30f24022c4db",
+  "serialNumber": "urn:uuid:0e3b1f51-9a9a-4615-a4d5-1614182502f5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-28T03:16:10Z",
+    "timestamp": "2026-12-29T00:49:10Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Identity@0.18.1",
+      "bom-ref": "CredProx.Identity@0.19.0",
       "name": "CredProx.Identity",
-      "version": "0.18.1"
+      "version": "0.19.0"
     }
   },
   "components": [
@@ -1556,7 +1556,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Identity@0.18.1",
+      "ref": "CredProx.Identity@0.19.0",
       "dependsOn": [
         "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",

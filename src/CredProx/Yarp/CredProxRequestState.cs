@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CredProx;
 
@@ -70,6 +71,27 @@ public sealed class CredProxRequestState
     public async Task<byte[]?> MeasureOutgoingBodyAsync(long maxBytes, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxBytes);
+        // The instance-wide aggregate bound rides the measure seam; a host without
+        // the counter (or with the bound disabled) measures per stream exactly as
+        // before. The reservation is held for the request's lifetime and released
+        // when the response completes, so the cap counts buffered bodies still held
+        // after measurement, not only concurrent measurement reads.
+        var services = HttpContext.RequestServices;
+        var aggregate = services?.GetService<AggregateBodyCounter>();
+        var aggregateMax = services?.GetService<CredProxCoreOptions>()?.MaxAggregateBodyBytes ?? 0;
+        void HoldForRequestLifetime(byte[]? measured)
+        {
+            if (aggregate is not null && aggregateMax > 0 && measured is not null)
+            {
+                var held = measured.Length;
+                HttpContext.Response.OnCompleted(() =>
+                {
+                    aggregate.Release(held);
+                    return Task.CompletedTask;
+                });
+            }
+        }
+
         if (_forwarderBodyShape)
         {
             // Forwarder host: the outgoing content belongs to the forwarder and is
@@ -79,8 +101,9 @@ public sealed class CredProxRequestState
             // content, which travels as the outbound Content-Length; framing headers
             // live on the message, which the forwarder already owns, and the content
             // reference stays the forwarder's, so its guard holds.
-            var measured = await ReadUpToCapAsync(HttpContext.Request.Body, maxBytes, cancellationToken)
+            var measured = await ReadUpToCapAsync(HttpContext.Request.Body, maxBytes, cancellationToken, aggregate, aggregateMax)
                 .ConfigureAwait(false);
+            HoldForRequestLifetime(measured);
             if (measured is not null)
             {
                 HttpContext.Request.Body = new MemoryStream(measured);
@@ -98,7 +121,8 @@ public sealed class CredProxRequestState
             return [];
         }
 
-        var copied = await ReadUpToCapAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+        var copied = await ReadUpToCapAsync(content, maxBytes, cancellationToken, aggregate, aggregateMax).ConfigureAwait(false);
+        HoldForRequestLifetime(copied);
         if (copied is null)
         {
             return null;
@@ -236,9 +260,11 @@ public sealed class CredProxRequestState
     /// a counted size past <paramref name="maxBytes"/> yields <see langword="null"/> and
     /// any other failure propagates with its own cause.
     /// </summary>
-    private static async Task<byte[]?> ReadUpToCapAsync(HttpContent content, long maxBytes, CancellationToken cancellationToken)
+    private static async Task<byte[]?> ReadUpToCapAsync(
+        HttpContent content, long maxBytes, CancellationToken cancellationToken,
+        AggregateBodyCounter? aggregate = null, long aggregateMax = 0)
     {
-        using var buffer = new BoundedCountingStream(maxBytes);
+        using var buffer = new BoundedCountingStream(maxBytes, aggregate, aggregateMax);
         try
         {
             await content.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -248,6 +274,8 @@ public sealed class CredProxRequestState
             return null;
         }
 
+        buffer.HandedOff = true;
+
         return buffer.WrittenBytes();
     }
 
@@ -256,9 +284,11 @@ public sealed class CredProxRequestState
     /// at send time, when reading the one-shot outgoing content would burn the
     /// forwarder's only serialization.
     /// </summary>
-    private static async Task<byte[]?> ReadUpToCapAsync(Stream body, long maxBytes, CancellationToken cancellationToken)
+    private static async Task<byte[]?> ReadUpToCapAsync(
+        Stream body, long maxBytes, CancellationToken cancellationToken,
+        AggregateBodyCounter? aggregate = null, long aggregateMax = 0)
     {
-        using var buffer = new BoundedCountingStream(maxBytes);
+        using var buffer = new BoundedCountingStream(maxBytes, aggregate, aggregateMax);
         try
         {
             await body.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -268,6 +298,7 @@ public sealed class CredProxRequestState
             return null;
         }
 
+        buffer.HandedOff = true;
         return buffer.WrittenBytes();
     }
 
@@ -286,7 +317,7 @@ public sealed class CredProxRequestState
     /// <paramref name="maxBytes"/> with <see cref="BodyOverCapException"/> before storing
     /// any of it — the cap is measured by the reader, never declared by the content.
     /// </summary>
-    private sealed class BoundedCountingStream(long maxBytes) : Stream
+    private sealed class BoundedCountingStream(long maxBytes, AggregateBodyCounter? aggregate, long aggregateMax) : Stream
     {
         private readonly MemoryStream _inner = new();
         private long _count;
@@ -319,11 +350,20 @@ public sealed class CredProxRequestState
         public override void SetLength(long value) => throw new NotSupportedException();
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public byte[] WrittenBytes() => _inner.ToArray();
+        // Set when the counted bytes leave with a successful read: the caller then
+        // holds the reservation for the request's lifetime and releases it when the
+        // response completes. A failed read releases its partial count here.
+        public bool HandedOff;
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
                 _inner.Dispose();
+                if (aggregate is not null && !HandedOff && _count > 0)
+                {
+                    aggregate.Release(_count);
+                }
             }
 
             base.Dispose(disposing);
@@ -331,6 +371,14 @@ public sealed class CredProxRequestState
         private void Append(ReadOnlySpan<byte> bytes)
         {
             if (_count + bytes.Length > maxBytes)
+            {
+                throw new BodyOverCapException();
+            }
+
+            // The aggregate bound is checked per write, so concurrent measured
+            // streams cannot each sit just under the per-stream cap; a non-positive
+            // bound disables it entirely.
+            if (aggregate is not null && aggregateMax > 0 && !aggregate.TryAdd(bytes.Length, aggregateMax))
             {
                 throw new BodyOverCapException();
             }

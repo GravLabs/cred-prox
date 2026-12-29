@@ -39,9 +39,10 @@ public sealed class ProductionDocGuardTests
             {
                 continue; // a shipped-package citation, not a config section
             }
-            if (separator == ':' && root == "InboundKeyHeader")
+            if (separator == ':' && typeof(CredProx.CredProxCoreOptions).GetProperty(root, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) is not null)
             {
-                Assert.True(typeof(CredProx.CredProxCoreOptions).GetProperty("InboundKeyHeader") is not null, "InboundKeyHeader left CredProxCoreOptions.");
+                // A root-level core option (the CredProx section binds CredProxCoreOptions
+                // directly): the key is real by construction, so only its existence is checked.
                 continue;
             }
             Assert.True(sections.Contains(root) || metadata.Contains(root),

@@ -61,7 +61,7 @@ internal sealed class QueryParameterKeyStripFeature : IRequestFeature
             // on. The binder already refuses configured names that need any encoding;
             // this parity is the belt that holds even if that rule one day moves.
             var candidateName = Uri.UnescapeDataString(rawName.Replace('+', ' '));
-            if (string.Equals(candidateName, name, StringComparison.Ordinal))
+            if (IsConfiguredQueryName(candidateName, name))
             {
                 continue;
             }
@@ -82,4 +82,10 @@ internal sealed class QueryParameterKeyStripFeature : IRequestFeature
         state.OutboundQuery = kept.Count > 0 ? "?" + string.Join('&', kept) : null;
         return ValueTask.CompletedTask;
     }
+
+    // The one definition of "this query segment carries the configured name": the
+    // reader's Request.Query collection is case-insensitive, so the strip must match
+    // names the same way or a case variant authenticates and stays in the URL.
+    internal static bool IsConfiguredQueryName(string candidateName, string? configuredName) =>
+        configuredName is not null && string.Equals(candidateName, configuredName, StringComparison.OrdinalIgnoreCase);
 }

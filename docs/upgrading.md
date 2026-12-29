@@ -173,6 +173,24 @@ Azure.Identity pair moved together. Package metadata now names GravLabs as autho
 company and copyright holder. No configuration key, no public API and no behavior
 changed; nothing is required to upgrade.
 
+## 0.18 → 0.19: three new limits, on by default
+
+A dependency-and-bounds release. Three new limits are on by default and each answers
+its overrun with the response its family already uses:
+
+- `CredProx:Callers:<id>:Limits:MaxHeldInbound` bounds the inbound request windows one
+  caller holds at once; the default is the larger of 256 and the caller's per-window
+  budget, so a generous budget that streams long responses is not refused by the floor;
+  the overrun answers `429 credprox.caller_throttled`.
+- `CredProx:Throttling:MaxPauseWaiters` (default 256, per-cluster override available)
+  bounds the callers waiting out a vendor pause; the overrun answers
+  `429 credprox.throttled`.
+- `CredProx:MaxAggregateBodyBytes` (default 256 MiB) bounds the measured request bytes in
+  flight across the instance; the overrun answers `413`.
+
+Raise any of them to suit a deployment; set 0 to disable a bound. No public API change
+beyond the three additive option properties; nothing else is required to upgrade.
+
 ## 0.18.0 → 0.18.1: nothing required
 
 A dependency patch: IdentityModel 8.26.0, Http.Resilience 10.11.1 / 11.1.0 per

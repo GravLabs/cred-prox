@@ -151,7 +151,7 @@ public sealed class CallerBudgetFeatureTests
     public async Task CallerGoneFromRegistry_PassesThrough_AuthStagesGuardIt()
     {
         var provider = Registry(("app-a", 1, null, null));
-        var feature = new CallerBudgetFeature(provider, new CallerBudgetRegistry(new FakeTimeProvider()));
+        var feature = new CallerBudgetFeature(provider, new CallerBudgetRegistry(new FakeTimeProvider()), Microsoft.Extensions.Logging.Abstractions.NullLogger<CallerBudgetFeature>.Instance);
         var context = Context(new CallerIdentity("app-gone", "k1"));
 
         await feature.ApplyAsync(context, default);
@@ -330,7 +330,7 @@ public sealed class CallerBudgetFeatureTests
 
         var provider = Registry((caller, permits, interval, clusterOverrides));
         var budgets = new CallerBudgetRegistry(time);
-        return (new CallerBudgetFeature(provider, budgets), budgets);
+        return (new CallerBudgetFeature(provider, budgets, Microsoft.Extensions.Logging.Abstractions.NullLogger<CallerBudgetFeature>.Instance), budgets);
     }
 
     private static CallerRegistryProvider Registry(

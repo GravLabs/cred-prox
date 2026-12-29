@@ -43,6 +43,11 @@ internal sealed class ThrottleOptionsValidator : IValidateOptions<ThrottleOption
             failures.Add("CredProx:Throttling:MaxPause must be positive.");
         }
 
+        if (options.MaxPauseWaiters < 0)
+        {
+            failures.Add("CredProx:Throttling:MaxPauseWaiters must be >= 0 (0 disables the pause-waiter bound).");
+        }
+
         foreach (var (cluster, overrideOptions) in options.Clusters)
         {
             if (overrideOptions.PermitsPerInterval is < 0)
@@ -73,6 +78,11 @@ internal sealed class ThrottleOptionsValidator : IValidateOptions<ThrottleOption
             if (overrideOptions.MaxPause is { } maxPause && maxPause <= TimeSpan.Zero)
             {
                 failures.Add($"CredProx:Throttling:Clusters:{cluster}:MaxPause must be positive.");
+            }
+
+            if (overrideOptions.MaxPauseWaiters is { } maxPauseWaiters && maxPauseWaiters < 0)
+            {
+                failures.Add($"CredProx:Throttling:Clusters:{cluster}:MaxPauseWaiters must be >= 0 (0 disables the pause-waiter bound).");
             }
         }
 

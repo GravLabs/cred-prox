@@ -44,6 +44,15 @@ public sealed class ThrottleOptions
     /// <summary>Cap on a vendor-advertised pause, so a hostile Retry-After cannot wedge a cluster.</summary>
     public TimeSpan MaxPause { get; set; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// The most callers that may wait out a vendor pause at once. Pause
+    /// waiters precede limiter acquisition, so QueueLimit never counted them; without
+    /// this bound a long pause lets every concurrent request wait uncounted. The
+    /// default 256 is above any concurrency a single-cluster deployment sends during
+    /// a pause today; 0 disables the bound.
+    /// </summary>
+    public int MaxPauseWaiters { get; set; } = 256;
+
     /// <summary>Per-cluster overrides keyed by YARP cluster id.</summary>
     public Dictionary<string, ThrottleClusterOptions> Clusters { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -75,4 +84,7 @@ public sealed class ThrottleClusterOptions
 
     /// <summary>Overrides <see cref="ThrottleOptions.MaxPause"/>.</summary>
     public TimeSpan? MaxPause { get; set; }
+
+    /// <summary>Overrides <see cref="ThrottleOptions.MaxPauseWaiters"/> for this cluster.</summary>
+    public int? MaxPauseWaiters { get; set; }
 }

@@ -143,6 +143,8 @@ public static class CredProxReverseProxyBuilderExtensions
         var coreOptions = new CredProxCoreOptions();
         configuration.GetSection("CredProx").Bind(coreOptions);
         services.TryAddSingleton(coreOptions);
+        // the instance-wide measured-body aggregate bound.
+        services.TryAddSingleton<AggregateBodyCounter>();
 
         // M20 (§8.2): response secret scrubbing — on by default (the caller never sees
         // the credential, reflected responses included); CredProx:Scrubbing:Enabled=false
