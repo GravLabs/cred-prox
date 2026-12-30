@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §5.2 "Header hygiene" as a property: whatever the caller sends in the key header —
+/// "Header hygiene" as a property: whatever the caller sends in the key header —
 /// any generated value, including ones that would break naive header handling — it never
 /// survives into the outbound request, and stripping it never takes anything else with it.
 /// </summary>

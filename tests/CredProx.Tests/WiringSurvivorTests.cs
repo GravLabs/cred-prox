@@ -14,7 +14,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the pipeline class and the reverse-proxy wiring: the pipeline
+/// mutation triage of the pipeline class and the reverse-proxy wiring: the pipeline
 /// guards its constructor inputs and its null-context entry points, and AddCredProx
 /// actually registers the pieces the request path resolves at runtime — logging, the bound
 /// core options, the default-clock audit recorder, the live kill-switch view, the replaced
@@ -27,7 +27,7 @@ public sealed class WiringSurvivorTests
             .AddInMemoryCollection(entries.ToDictionary(e => e.Key, e => (string?)e.Value))
             .Build();
 
-    // ---- pipeline ----
+    // - pipeline ----
 
     [Fact]
     public void Pipeline_GuardsItsConstructorInputs()
@@ -55,7 +55,7 @@ public sealed class WiringSurvivorTests
             () => pipeline.ApplyResponseAsync(null!, default).AsTask());
     }
 
-    // ---- wiring ----
+    // - wiring ----
 
     [Fact]
     public void AddCredProx_GuardsBothOverloads()
@@ -129,7 +129,7 @@ public sealed class WiringSurvivorTests
     [Fact]
     public void AddCredProx_RegistersTheBuiltInExtensions()
     {
-        // Same wiring as Wire(), plus the IConfiguration a real host always carries: the
+        // Same wiring as Wire, plus the IConfiguration a real host always carries: the
         // behavioral check below resolves every hosted service, and the caller guard
         // takes the configuration root as a constructor argument.
         var services = new ServiceCollection();
@@ -144,7 +144,7 @@ public sealed class WiringSurvivorTests
             .Any(d => d.ServiceType == typeof(T) && d.ImplementationType == implementation);
 
         Assert.True(Registered<IPartitionSourceFactory>(typeof(HeaderPartitionSourceFactory)));
-        // The signing feature rode the core until the CredProx.Hmac split (ADR-0005):
+        // The signing feature rode the core until the CredProx.Hmac split:
         // AddCredProx alone must not bring it — only AddCredProxHmac registers it.
         Assert.False(Registered<IRequestFeature>(typeof(HmacSignFeature)));
         Assert.True(Registered<IHttpMessageHandlerBuilderFilter>(typeof(CredProxTokenClientFilter)));

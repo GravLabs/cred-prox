@@ -5,7 +5,7 @@ using CredProx.Abstractions;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// The plugin-author seams on <see cref="CredProxBuilder"/> (ADR-0007 item 5): a plugin
+/// The plugin-author seams on <see cref="CredProxBuilder"/>: a plugin
 /// registers its credential type, caller authenticator, registry validator or registry
 /// contributor through the builder it was handed, instead of a parallel set of service
 /// extensions. Each seam is the same registration the matching <c>AddCredProx*</c>
@@ -36,7 +36,7 @@ public static class CredProxBuilderExtensions
     }
 
     /// <summary>
-    /// Registers a caller authenticator (ADR-0005): the one public path every
+    /// Registers a caller authenticator: the one public path every
     /// <see cref="ICallerAuthenticator"/> takes, built-in or third-party.
     /// </summary>
     /// <typeparam name="TAuthenticator">The authenticator type.</typeparam>

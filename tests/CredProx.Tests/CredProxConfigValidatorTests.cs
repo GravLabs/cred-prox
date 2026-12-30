@@ -8,7 +8,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The reload-time config validator (M5 note N1): YARP's per-load validation hook refuses
+/// The reload-time config validator: YARP's per-load validation hook refuses
 /// unknown <c>CredProx.*</c> references with the startup messages, and a reference added by
 /// the same reload validates once the live registries have it.
 /// </summary>
@@ -191,7 +191,7 @@ public sealed class CredProxConfigValidatorTests
         Assert.Empty(await validator.ValidateClusterAsync(cluster));
     }
 
-    // --- M31 mutation triage: the stale-registry tolerance (M5 note N1) is a two-sided
+    // mutation triage: the stale-registry tolerance is a two-sided
     // rule — the live binding wins over a removed config declaration, the config
     // declaration covers a rebind that has not landed — and every side needs its own
     // witness. The witnesses fail the matching registry's rebind (a poison entry) while

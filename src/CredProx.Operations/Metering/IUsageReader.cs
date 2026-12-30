@@ -4,7 +4,7 @@ namespace CredProx;
 
 /// <summary>
 /// A provider-specific reader that extracts LLM token usage from a response body while it
-/// streams to the caller (M50, ADR-0008). The metering leg hands each chunk — in order,
+/// streams to the caller. The metering leg hands each chunk — in order
 /// the same bytes the caller receives — to the first registered reader whose
 /// <see cref="Format"/> equals the usage format the route names and whose
 /// <see cref="CanRead"/> accepted the response's content type.
@@ -17,7 +17,7 @@ namespace CredProx;
 /// degrades to unmetered, and usage past the leg's parse window (<see
 /// cref="CredProxMeteringOptions.MaxUsageParseBytes"/>; the peek stops feeding chunks past
 /// it) is unmetered. A reader must leave the counters <see langword="null"/> until its
-/// provider has actually reported a value — usage that is not reported is unmetered,
+/// provider has actually reported a value — usage that is not reported is unmetered
 /// never guessed.
 /// </para>
 /// <para>
@@ -34,12 +34,12 @@ public interface IUsageReader
 {
     /// <summary>
     /// The body format this reader parses — <c>"anthropic"</c> and <c>"openai"</c> for the
-    /// built-ins, or the host's own name (M54, ADR-0009). A route selects readers by naming
+    /// built-ins, or the host's own name. A route selects readers by naming
     /// its format in <see cref="CredProxMetering.UsageRouteMetadata"/> metadata; only a
     /// reader whose <see cref="Format"/> equals that value (ordinal, case-insensitive) is
     /// considered, so two vendors answering the same media type never compete. The name
     /// must be unique to the body shape it parses — a shared spelling is the union-reader
-    /// mistake ADR-0009 rejects.
+    /// mistake rejects.
     /// </summary>
     string Format { get; }
 
@@ -64,7 +64,7 @@ public interface IUsageReader
 
     /// <summary>
     /// How many token fields this reader refused as reports above
-    /// <see cref="CredProxMeteringOptions.MaxReportedTokensPerField"/> (M56 F-1). A refused
+    /// <see cref="CredProxMeteringOptions.MaxReportedTokensPerField"/>. A refused
     /// report never reaches the counters and is never clamped; a non-zero count also makes
     /// the metering leg log one warning per route per process. Readers that impose no
     /// ceiling keep the default of zero.

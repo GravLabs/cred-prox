@@ -5,7 +5,7 @@ using CredProx;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// The Azure package's one chained call (ADR-0007): <c>.AddAzure(credential)</c> brings
+/// The Azure package's one chained call: <c>.AddAzure(credential)</c> brings
 /// the <c>TokenCredential</c> credential type. The credential is a value only the host
 /// can supply, so it stays an argument.
 /// </summary>

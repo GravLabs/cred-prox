@@ -18,7 +18,7 @@ namespace CredProx.Abstractions;
 public interface IRequestFeature
 {
     /// <summary>
-    /// The stage this feature runs in. The core orders request features by this value,
+    /// The stage this feature runs in. The core orders request features by this value
     /// independently of the order they were registered in.
     /// </summary>
     Stage Stage { get; }

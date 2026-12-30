@@ -5,7 +5,7 @@ namespace CredProx;
 
 /// <summary>
 /// The ASP.NET Core health check over the latest probe round:
-/// any Unhealthy probe makes the check Unhealthy, else any Degraded makes it Degraded,
+/// any Unhealthy probe makes the check Unhealthy, else any Degraded makes it Degraded
 /// else Healthy. The failure descriptions ride along as check data — names and failure
 /// kinds, never secret values.
 /// </summary>

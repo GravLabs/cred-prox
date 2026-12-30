@@ -8,7 +8,7 @@ namespace CredProx.Tests;
 /// <summary>
 /// Guards the shape of the plugin contract: every public type in
 /// <c>CredProx.Abstractions</c> is marked <c>[Experimental("CREDPROX001")]</c>
-/// (plan §3.5 rule 7), and the contract is interfaces, enums, pure data holders
+/// and the contract is interfaces, enums, pure data holders
 /// (classes or records) and sealed signal exceptions — no behavior implementations.
 /// </summary>
 public class AbstractionsContractTests
@@ -37,6 +37,7 @@ public class AbstractionsContractTests
         typeof(PipelineFeatureContext),
         typeof(InboundTokenRejectedException),
         typeof(ConsentRequiredException),
+        typeof(TokenValidationException),
         typeof(ICallerAuthenticator),
         typeof(CallerAuthenticationOutcome),
         typeof(CallerAuthenticationResult),
@@ -59,13 +60,14 @@ public class AbstractionsContractTests
     ];
 
     // Contract signal types: sealed exceptions a provider throws to signal a documented
-    // outcome the core maps (§3.6: InboundTokenRejectedException → 401; §8.3:
+    // outcome the core maps (: InboundTokenRejectedException → 401;:
     // ConsentRequiredException → 401 consent_required). State-only — no behavior beyond
     // Exception plumbing.
     private static readonly Type[] SignalTypes =
     [
         typeof(InboundTokenRejectedException),
         typeof(ConsentRequiredException),
+        typeof(TokenValidationException),
     ];
 
     private static Assembly AbstractionsAssembly => typeof(IRequestFeature).Assembly;

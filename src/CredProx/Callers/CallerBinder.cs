@@ -8,9 +8,9 @@ namespace CredProx;
 
 /// <summary>
 /// Binds every <c>CredProx:Callers:&lt;id&gt;</c> section into a <see cref="CallerRegistry"/>
-/// : a broken operation pattern or budget
+/// a broken operation pattern or budget
 /// fails startup with one <see cref="OptionsValidationException"/> naming the caller.
-/// Unknown configuration keys under a caller are rejected too (M14a): a typo in an
+/// Unknown configuration keys under a caller are rejected too: a typo in an
 /// allow-list entry must fail closed, never silently widen the caller's access.
 /// </summary>
 /// <remarks>
@@ -22,6 +22,10 @@ namespace CredProx;
 [Experimental("CREDPROX001")]
 internal sealed class CallerBinder
 {
+    // An interval near TimeSpan.MaxValue overflows the window arithmetic; the cap
+    // keeps every accepted interval inside the range the limiter can roll.
+    private static readonly TimeSpan MaxInterval = TimeSpan.FromDays(366);
+
     private readonly IConfiguration _configuration;
     private readonly IReadOnlyList<ICallerRegistryValidator> _validators;
 
@@ -82,11 +86,6 @@ internal sealed class CallerBinder
     public CallerRegistry Rebind(CallerRegistry previous)
     {
         ArgumentNullException.ThrowIfNull(previous);
-        return RebindCore();
-    }
-
-    private CallerRegistry RebindCore()
-    {
         var (registry, errors) = BindCore();
 
         if (errors.Count > 0)
@@ -163,7 +162,7 @@ internal sealed class CallerBinder
             limits = TryBindLimits(callerId, limitsSection, errors);
         }
 
-        // M61: the optional query-parameter key name. Present-but-broken is a startup
+        // the optional query-parameter key name. Present-but-broken is a startup
         // refusal, never a silent fall back to the header path: a name that could not
         // survive the wire would leave the caller believing a key shape works while it
         // only ever answers 401.
@@ -208,7 +207,7 @@ internal sealed class CallerBinder
         return true;
     }
 
-    // M61: a name outside the URL-unreserved set needs percent-encoding to travel, and
+    // a name outside the URL-unreserved set needs percent-encoding to travel, and
     // the handler (which reads the parsed query) and the strip feature (which decodes the
     // raw segment) can then read the same segment as two different names — the key
     // authenticates on one read and reaches the vendor because of the other. Refuse such
@@ -229,85 +228,95 @@ internal sealed class CallerBinder
     }
 
     // Budget values are plain config here (no secret: references); a malformed number or
-    // window fails the bind like any other config error (§3.7). Returns null on error so
+    // window fails the bind like any other config error. Returns null on error so
     // the caller-level error list decides; an empty-but-present Limits section binds to
     // an unlimited CallerLimits (PermitsPerInterval 0) — legal, just pointless.
     private static CallerLimits? TryBindLimits(string callerId, IConfigurationSection limitsSection, List<string> errors)
     {
-        var limits = new CallerLimits();
-
-        var permits = limitsSection["PermitsPerInterval"];
-        if (!string.IsNullOrWhiteSpace(permits))
+        if (!TryReadNonNegativeInt(limitsSection, "PermitsPerInterval", "Limits:", callerId, errors, out var permits)
+            || !TryReadPositiveInterval(limitsSection, "Interval", "Limits:", callerId, errors, out var interval)
+            // The held inbound window bound; null keeps the default, 0 disables.
+            || !TryReadNonNegativeInt(limitsSection, "MaxHeldInbound", "Limits:", callerId, errors, out var maxHeld))
         {
-            if (!int.TryParse(permits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedPermits)
-                || parsedPermits < 0)
-            {
-                errors.Add($"The caller '{callerId}' declares Limits:PermitsPerInterval '{permits}', which must be a non-negative integer.");
-                return null;
-            }
+            return null;
+        }
 
+        var limits = new CallerLimits { MaxHeldInbound = maxHeld };
+        if (permits is { } parsedPermits)
+        {
             limits.PermitsPerInterval = parsedPermits;
         }
 
-        var interval = limitsSection["Interval"];
-        if (!string.IsNullOrWhiteSpace(interval))
+        if (interval is { } parsedInterval)
         {
-            if (!TryParseInterval(interval, out var parsedInterval) || parsedInterval <= TimeSpan.Zero)
-            {
-                errors.Add($"The caller '{callerId}' declares Limits:Interval '{interval}', which must be a positive TimeSpan.");
-                return null;
-            }
-
             limits.Interval = parsedInterval;
-        }
-
-        // The held inbound window bound; null keeps the default, 0 disables.
-        var maxHeld = limitsSection["MaxHeldInbound"];
-        if (!string.IsNullOrWhiteSpace(maxHeld))
-        {
-            if (!int.TryParse(maxHeld, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedMaxHeld)
-                || parsedMaxHeld < 0)
-            {
-                errors.Add($"The caller '{callerId}' declares Limits:MaxHeldInbound '{maxHeld}', which must be a non-negative integer.");
-                return null;
-            }
-
-            limits.MaxHeldInbound = parsedMaxHeld;
         }
 
         foreach (var clusterSection in limitsSection.GetSection("Clusters").GetChildren())
         {
-            var cluster = new CallerClusterLimits();
-
-            var clusterPermits = clusterSection["PermitsPerInterval"];
-            if (!string.IsNullOrWhiteSpace(clusterPermits))
+            var clusterPath = $"Limits:Clusters:{clusterSection.Key}:";
+            if (!TryReadNonNegativeInt(clusterSection, "PermitsPerInterval", clusterPath, callerId, errors, out var clusterPermits)
+                || !TryReadPositiveInterval(clusterSection, "Interval", clusterPath, callerId, errors, out var clusterInterval))
             {
-                if (!int.TryParse(clusterPermits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedClusterPermits)
-                    || parsedClusterPermits < 0)
-                {
-                    errors.Add($"The caller '{callerId}' declares Limits:Clusters:{clusterSection.Key}:PermitsPerInterval '{clusterPermits}', which must be a non-negative integer.");
-                    return null;
-                }
-
-                cluster.PermitsPerInterval = parsedClusterPermits;
+                return null;
             }
 
-            var clusterInterval = clusterSection["Interval"];
-            if (!string.IsNullOrWhiteSpace(clusterInterval))
+            limits.Clusters[clusterSection.Key] = new CallerClusterLimits
             {
-                if (!TryParseInterval(clusterInterval, out var parsedClusterInterval) || parsedClusterInterval <= TimeSpan.Zero)
-                {
-                    errors.Add($"The caller '{callerId}' declares Limits:Clusters:{clusterSection.Key}:Interval '{clusterInterval}', which must be a positive TimeSpan.");
-                    return null;
-                }
-
-                cluster.Interval = parsedClusterInterval;
-            }
-
-            limits.Clusters[clusterSection.Key] = cluster;
+                PermitsPerInterval = clusterPermits,
+                Interval = clusterInterval,
+            };
         }
 
         return limits;
+    }
+
+    // An absent or blank value reads as null. A present value that does not parse records
+    // the error and returns false, so the caller stops at the first bad limit.
+    private static bool TryReadNonNegativeInt(
+        IConfigurationSection section, string key, string pathPrefix, string callerId, List<string> errors, out int? value)
+    {
+        value = null;
+        var raw = section[key];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed < 0)
+        {
+            errors.Add($"The caller '{callerId}' declares {pathPrefix}{key} '{raw}', which must be a non-negative integer.");
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
+    private static bool TryReadPositiveInterval(
+        IConfigurationSection section, string key, string pathPrefix, string callerId, List<string> errors, out TimeSpan? value)
+    {
+        value = null;
+        var raw = section[key];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        if (!TryParseInterval(raw, out var parsed) || parsed <= TimeSpan.Zero)
+        {
+            errors.Add($"The caller '{callerId}' declares {pathPrefix}{key} '{raw}', which must be a positive TimeSpan.");
+            return false;
+        }
+
+        if (parsed > MaxInterval)
+        {
+            errors.Add($"The caller '{callerId}' declares {pathPrefix}{key} '{raw}', which must not exceed 366 days.");
+            return false;
+        }
+
+        value = parsed;
+        return true;
     }
 
     private static bool TryParseInterval(string value, out TimeSpan interval) =>
@@ -342,7 +351,7 @@ internal sealed class CallerBinder
             }
         }
 
-        // M39 (ADR-0004): an optional scope name, e.g. an Entra app-role value. An empty
+        // an optional scope name, e.g. an Entra app-role value. An empty
         // name would match no role — the same typo-shaped fail-closed family as Route.
         var name = ruleSection["Name"];
         if (name is not null && string.IsNullOrWhiteSpace(name))
@@ -351,7 +360,7 @@ internal sealed class CallerBinder
             return false;
         }
 
-        // M39: scope matching is ordinal, so a padded name — config-clean at a
+        // scope matching is ordinal, so a padded name — config-clean at a
         // glance — can never intersect a real role and locks the rule out for everyone.
         // Refused like a padded TokenClientIds entry, never silently trimmed.
         if (name is not null && !string.Equals(name, name.Trim(), StringComparison.Ordinal))
@@ -373,7 +382,7 @@ internal sealed class CallerBinder
     // The exact key shape this binder reads. Anything else under a caller is a typo —
     // and a typo in an allow-list entry (e.g. "PathPatterns" for "Paths") would otherwise
     // be silently ignored and admit the caller to EVERYTHING. A security allow-list fails
-    // closed on a config error (M14a), at startup and on reload alike.
+    // closed on a config error, at startup and on reload alike.
     // Keys and TokenClientIds are accepted but not read here: CredProx.CallerKeys and
     // CredProx.CallerTokens own those sections' values (their contributed rules validate
     // entries at startup and on every rebind); the core keeps both names so a 0.11.0
@@ -387,9 +396,9 @@ internal sealed class CallerBinder
     private static readonly HashSet<string> OperationEntryKeys =
         new(StringComparer.OrdinalIgnoreCase) { "Route", "Methods", "Paths", "Name" };
 
-    // M15 (§3.7): a typo under Limits (e.g. "Permits" for "PermitsPerInterval") must fail
+    // a typo under Limits (e.g. "Permits" for "PermitsPerInterval") must fail
     // closed too — silently ignoring it would run the caller UNLIMITED, the exact
-    // fail-open the M14a rule exists to prevent.
+    // fail-open the rule exists to prevent.
     private static readonly HashSet<string> LimitsKeys =
         new(StringComparer.OrdinalIgnoreCase) { "PermitsPerInterval", "Interval", "Clusters", "MaxHeldInbound" };
 
@@ -423,7 +432,7 @@ internal sealed class CallerBinder
 
     /// <summary>
     /// Checks one level under each <c>Keys:&lt;i&gt;</c> / <c>Operations:&lt;i&gt;</c> entry.
-    /// <c>Methods</c> and <c>Paths</c> are leaf arrays — their children are indexed values,
+    /// <c>Methods</c> and <c>Paths</c> are leaf arrays — their children are indexed values
     /// not keys, and malformed entries there already fail their own validation.
     /// </summary>
     private static void RejectUnknownEntryKeys(

@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the fail-closed unknown-key walker: startup rejection does not
+/// mutation triage of the fail-closed unknown-key walker: startup rejection does not
 /// leak the credential-only Type/Preset keys, an unknown key stays one error instead of
 /// cascading into a nesting complaint, nested blocks never re-allow Type/Preset, typed
 /// option dictionaries check their entry keys while scalar dictionaries stay untouched
@@ -35,7 +35,7 @@ public sealed class ConfigKeyValidatorSurvivorTests
         return errors;
     }
 
-    // ---- synthetic option shapes ----
+    // - synthetic option shapes ----
 
     public sealed class InnerOptions
     {
@@ -100,7 +100,7 @@ public sealed class ConfigKeyValidatorSurvivorTests
         public InnerOptions this[string key] => new();
     }
 
-    // ---- startup overload ----
+    // - startup overload ----
 
     [Fact]
     public void Startup_OverloadDoesNotAdmitTypeOrPreset()
@@ -119,7 +119,7 @@ public sealed class ConfigKeyValidatorSurvivorTests
         Assert.Contains("'T' section", failure, StringComparison.Ordinal);
     }
 
-    // ---- walker shape ----
+    // - walker shape ----
 
     [Fact]
     public void UnknownKeyWithChildren_DoesNotCascadeIntoANestingError()

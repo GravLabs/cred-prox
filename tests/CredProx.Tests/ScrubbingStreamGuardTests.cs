@@ -179,7 +179,7 @@ public sealed class ScrubbingStreamGuardTests
     [Fact]
     public async Task ConcurrentDispose_ByteStream_ReturnsEveryBufferExactlyOnce()
     {
-        // Dispose() and DisposeAsync() released at the same instant both try to return
+        // Dispose and DisposeAsync released at the same instant both try to return
         // the live batch and the pending buffer; the Interlocked claims must let each
         // array back to the pool once, cleared, whichever thread wins.
         for (var round = 0; round < 300; round++)

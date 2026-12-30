@@ -1,0 +1,5 @@
+root = false
+
+[*.cs]
+# Library code never resumes on the caller's context.
+dotnet_diagnostic.CA2007.severity = warning

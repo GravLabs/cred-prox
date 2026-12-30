@@ -1,7 +1,7 @@
 namespace CredProx;
 
 /// <summary>
-/// OpenAI non-streaming reader (M54, ADR-0009): picks the root <c>usage</c> object out of a
+/// OpenAI non-streaming reader: picks the root <c>usage</c> object out of a
 /// JSON response as its bytes arrive, reading <c>prompt_tokens</c> as the input count and
 /// <c>completion_tokens</c> as the output count. The detail nesting
 /// (<c>completion_tokens_details.reasoning_tokens</c>, <c>prompt_tokens_details.cached_tokens</c>)
@@ -9,7 +9,7 @@ namespace CredProx;
 /// inside <c>completion_tokens</c> (measured on a Foundry Local CPU server), so adding the
 /// detail would double-count it; detail objects sit deeper than the walked field depth and
 /// report nothing. The walk itself is the Anthropic JSON reader's discipline exactly — both
-/// delegate to <see cref="UsageJsonWalker"/> (M56 F-2, single-pass): the response is never
+/// delegate to <see cref="UsageJsonWalker"/>: the response is never
 /// buffered for the caller, cost is linear in bytes no matter where the upstream cuts the
 /// stream, once <c>usage</c> has closed parsing stops while the bytes keep flowing, a
 /// response that never reports <c>usage</c> stays unmetered, and JSON malformed past its

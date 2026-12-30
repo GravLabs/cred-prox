@@ -67,7 +67,7 @@ public sealed class PackageReadmeTableTests
     [Fact]
     public void EveryPackageReadme_CarriesItsInstallLine()
     {
-        // M44: a first-time nuget.org user finds the install line where they read
+        // a first-time nuget.org user finds the install line where they read
         // about the package — the line is the convention, so it is pinned.
         var root = RepoRoot();
         foreach (var dir in Directory.EnumerateDirectories(Path.Combine(root, "src"))

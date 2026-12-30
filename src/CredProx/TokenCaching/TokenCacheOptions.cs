@@ -71,7 +71,8 @@ public sealed class TokenCacheOptions
     /// The ceiling the cache aims at for the number of <c>(credential, partition)</c> keys
     /// it tracks. Once the table passes it, an entry that holds nothing servable — an
     /// expired token, an expired negative-cache entry, a key cleared by
-    /// <see cref="InMemoryTokenCache.Invalidate"/> with no fetch in flight — is dropped on
+    /// <see cref="InMemoryTokenCache.Invalidate(string, string?, string?)"/> with no fetch
+    /// in flight — is dropped on
     /// the next fetch, so per-key bookkeeping cannot grow without bound along a
     /// caller-influenced partition dimension. Entries that still serve — a live token, a
     /// negative entry inside <see cref="NegativeCacheTtl"/>, a fetch in flight — are never

@@ -19,7 +19,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The public caller-authenticator seam in the live pipeline (ADR-0005, M42): an
+/// The public caller-authenticator seam in the live pipeline: an
 /// authenticator registered through <c>AddCredProxCallerAuthenticator</c> admits, refuses
 /// and carries scopes exactly like the built-ins, registration order decides a request
 /// that two authenticators claim, a refusal stops the later ones, the 401 detail composes
@@ -89,7 +89,7 @@ public sealed class CallerAuthenticatorSeamTests
         ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
         ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash(Key),
         // One named rule covering the plain route: with a scoped credential this is the
-        // only thing that can admit, and only when the scope names it (ADR-0004 clause 3).
+        // only thing that can admit, and only when the scope names it.
         ["CredProx:Callers:app-a:Operations:0:Name"] = "plain-read",
         ["CredProx:Callers:app-a:Operations:0:Route"] = "plain",
         ["CredProx:Callers:app-a:Operations:0:Methods:0"] = "GET",
@@ -365,14 +365,14 @@ public sealed class CallerAuthenticatorSeamTests
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync(default));
         Assert.Contains("WithCallerAuthenticator<T>()", ex.Message);
-        // R1 (M49): the refusal names the caller left without a way in, not just the section.
+        // the refusal names the caller left without a way in, not just the section.
         Assert.Contains("app-a", ex.Message);
     }
 
     [Fact]
     public void CallerWithoutKeysBesideAKeyedSibling_RefusesStartupNamingOnlyIt()
     {
-        // R1 per-caller shape: the caller-key machinery is registered (the keyed sibling
+        // per-caller shape: the caller-key machinery is registered (the keyed sibling
         // brought it), so a caller whose only declared way in is caller tokens — with no
         // token machinery on the host — is named on its own, and the sibling is not.
         var entries = CallerEntries();
@@ -391,7 +391,7 @@ public sealed class CallerAuthenticatorSeamTests
     [Fact]
     public void CallerWithoutKeys_ClearsWhenCallerTokenMachineryIsRegistered()
     {
-        // The Identity arm of R1: a caller without key hashes is fine once the
+        // The Identity arm of: a caller without key hashes is fine once the
         // caller-token machinery is registered — tokens are its way in.
         var entries = CallerEntries();
         entries["CredProx:Callers:app-b:TokenClientIds:0"] = "client-b";
@@ -409,7 +409,7 @@ public sealed class CallerAuthenticatorSeamTests
         Assert.NotNull(host.Host);
     }
 
-    // ---- M49 configuration-driven caller keys: the core entry brings the machinery
+    // - configuration-driven caller keys: the core entry brings the machinery
     // when a key hash is configured, and registers nothing when none is ----
 
     private sealed class EntryHost : IDisposable
@@ -524,7 +524,7 @@ public sealed class CallerAuthenticatorSeamTests
     public async Task StubOnly_EmptyScopeSet_NamedRulesLockOut_Refused403()
     {
         // The seam alone carries the core's scope narrowing: a scope set that names
-        // nothing lets the caller's one named rule lock the request out (ADR-0004 clause 3).
+        // nothing lets the caller's one named rule lock the request out.
         using var host = StartHost(
             (registry, services, config) =>
             {

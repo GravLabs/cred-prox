@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Security pass F-8 (found by the SSE fuzz targets, not by hand): a usage event whose token
+/// Security pass (found by the SSE fuzz targets, not by hand): a usage event whose token
 /// field holds a non-number aborts the response. JsonElement.TryGetInt64 returns false only
 /// for a range overflow — a value whose kind is String, Null, True/False, Array or Object
 /// THROWS InvalidOperationException (documented BCL behaviour), and both SSE readers caught

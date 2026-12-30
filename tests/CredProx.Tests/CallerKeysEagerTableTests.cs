@@ -19,14 +19,14 @@ namespace CredProx.Tests;
 /// The contract between the caller-key table and the caller registry: the key table is
 /// built eagerly — at host start and at every accepted configuration rebind — as the
 /// same accepted unit the registry is. Consequences pinned here:
-///   - an edit whose key material cannot be resolved (a <c>secret:</c> reference that
-///     went unresolvable) REFUSES the rebind as a whole: the previous registry AND the
-///     previous table keep serving, and the refusal is logged once, naming caller and
-///     key, through the same path a shape-refused edit takes;
-///   - the same unresolvable reference at host start refuses the start;
-///   - the request path never calls a secret source: every secret read belongs to a
-///     build (start or rebind), and a source that fails afterwards leaves the built
-///     table and registry serving until a rebind is attempted.
+/// an edit whose key material cannot be resolved (a <c>secret:</c> reference that
+/// went unresolvable) REFUSES the rebind as a whole: the previous registry AND the
+/// previous table keep serving, and the refusal is logged once, naming caller and
+/// key, through the same path a shape-refused edit takes;
+/// the same unresolvable reference at host start refuses the start;
+/// the request path never calls a secret source: every secret read belongs to a
+/// build (start or rebind), and a source that fails afterwards leaves the built
+/// table and registry serving until a rebind is attempted.
 /// </summary>
 public sealed class CallerKeysEagerTableTests
 {

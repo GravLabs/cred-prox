@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Static key" row: the key resolves from a <c>secret:</c> reference or a literal,
+/// "Static key" row: the key resolves from a <c>secret:</c> reference or a literal,
 /// and placement overwrites an existing header or query parameter instead of duplicating it.
 /// </summary>
 public sealed class StaticKeyProviderTests
@@ -55,7 +55,7 @@ public sealed class StaticKeyProviderTests
         Assert.Contains("no Secret configured", error.Message, StringComparison.Ordinal);
     }
 
-    // M31 mutation triage: argument guards whose removal stays silent on the
+    // mutation triage: argument guards whose removal stays silent on the
     // literal-secret path, so the assertion is the exception itself.
     [Fact]
     public async Task NullOptions_Throws_NamingOptions()
@@ -111,8 +111,8 @@ public sealed class StaticKeyProviderTests
 }
 
 /// <summary>
-/// Placement semantics shared by every credential type (§5.2: overwritten, not duplicated;
-/// §3.4: Authorization is replaced, not merged).
+/// Placement semantics shared by every credential type (: overwritten, not duplicated;
+/// Authorization is replaced, not merged).
 /// </summary>
 public sealed class CredentialAttacherTests
 {
@@ -137,7 +137,7 @@ public sealed class CredentialAttacherTests
         Assert.Equal("key-1", Assert.Single(request.Headers.GetValues("X-Api-Key")));
     }
 
-    // M31 fuzz triage: an empty credential value used to 'succeed' while attaching
+    // fuzz triage: an empty credential value used to 'succeed' while attaching
     // nothing (the BCL header store refuses to hold an empty value for known names,
     // and nothing reaches the wire). Every placement must refuse it by name instead.
     [Theory]
@@ -168,8 +168,8 @@ public sealed class CredentialAttacherTests
         Assert.Contains("cannot be used as a credential header name", ex.Message, StringComparison.Ordinal);
     }
 
-    // M31 fuzz P-5: well-formed, unrestricted names that the BCL header store PARSES
-    // ('te', ...) used to accept a credential whose stored — and therefore wire — form
+    // fuzz P-5: well-formed, unrestricted names that the BCL header store PARSES
+    // ('te',...) used to accept a credential whose stored — and therefore wire — form
     // differed from what was configured ('te' + "\ta " came back as "a"). Placement
     // read-backs and refuses: the credential reaches the vendor byte-identical or not at all.
     [Theory]
@@ -223,6 +223,51 @@ public sealed class CredentialAttacherTests
         CredentialAttacher.Apply(request, CredentialLocation.Query, "api_key", "k1");
 
         Assert.Equal("https://vendor.example/api?api_key=k1", request.RequestUri!.ToString());
+    }
+
+    [Theory]
+    [InlineData("?flag", "flag&api_key=k1")]
+    [InlineData("?id=1&id=2", "id=1&id=2&api_key=k1")]
+    [InlineData("?a=1&A=2", "a=1&A=2&api_key=k1")]
+    [InlineData("?x=%zz", "x=%25zz&api_key=k1")] // the Uri escapes a stray '%' once
+    public void Query_KeepsCallerSegmentsVerbatimAndAppendsOneCredentialSegment(string query, string expected)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://vendor.example/api" + query);
+
+        CredentialAttacher.Apply(request, CredentialLocation.Query, "api_key", "k1");
+
+        Assert.Equal(expected, request.RequestUri!.Query.TrimStart('?'));
+    }
+
+    [Theory]
+    [InlineData("?API_KEY=caller&keep=1", "keep=1&api_key=k1")]
+    [InlineData("?Api_Key=caller", "api_key=k1")]
+    [InlineData("?API%5FKEY=caller", "api_key=k1")]
+    public void Query_DropsCaseVariantCallerCopyOfTheCredential(string query, string expected)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://vendor.example/api" + query);
+
+        CredentialAttacher.Apply(request, CredentialLocation.Query, "api_key", "k1");
+
+        Assert.Equal(expected, request.RequestUri!.Query.TrimStart('?'));
+    }
+
+    [Theory]
+    [InlineData("?x=1;api_key=evil", "x=1%3Bapi_key=evil&api_key=k1")]
+    [InlineData("?flag;API_KEY=evil", "flag%3BAPI_KEY=evil&api_key=k1")]
+    public void Query_SemicolonInCallerSegment_CannotActAsSeparator(string query, string expected)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://vendor.example/api" + query);
+
+        CredentialAttacher.Apply(request, CredentialLocation.Query, "api_key", "k1");
+
+        var rebuilt = request.RequestUri!.Query.TrimStart('?');
+        Assert.Equal(expected, rebuilt);
+        // Split as an upstream that accepts both '&' and ';' would: only the
+        // credential segment carries the credential name.
+        Assert.Single(
+            rebuilt.Split('&', ';'),
+            part => part.StartsWith("api_key=", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -296,7 +341,7 @@ public sealed class CredentialAttacherTests
         Assert.True(CredentialAttacher.IsValidCookieName("auth-token_v2"));
     }
 
-    // --- M31 mutation triage: guards and boundaries that survived because no
+    // mutation triage: guards and boundaries that survived because no
     // assertion pinned exception type, paramName, message, or the exact boundary
     // character. ---
 

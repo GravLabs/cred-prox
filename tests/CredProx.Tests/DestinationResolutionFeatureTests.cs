@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.ResolveDestination"/> feature (§3.2/§3.4): the partition header
+/// The <see cref="Stage.ResolveDestination"/> feature: the partition header
 /// decides the outbound address, a disallowed partition answers
 /// <c>400 credprox.partition_not_allowed</c> with a problem document that never echoes the
 /// value, and a route without the metadata is left to the cluster's static destinations.

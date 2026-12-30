@@ -34,7 +34,7 @@ public sealed class LiveTestsExclusionTests
         }
     }
 
-    // same walk-up-to-.git idiom as the hygiene cells (a .git file in linked worktrees)
+    // same walk-up-to-.git idiom as the hygiene cells (a.git file in linked worktrees)
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

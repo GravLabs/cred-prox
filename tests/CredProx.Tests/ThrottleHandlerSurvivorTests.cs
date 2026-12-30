@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="ThrottleHandler"/>: the cluster tag on both throttle
+/// mutation triage of <see cref="ThrottleHandler"/>: the cluster tag on both throttle
 /// counters, the vendor-pause condition boundaries (disabled switch, zero advertised
 /// duration, wait bound exactly at <c>MaxQueueWait</c>), the post-delay re-check when the
 /// pause is extended while waiting, caller-cancellation propagation through the timeout
@@ -16,7 +16,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class ThrottleHandlerSurvivorTests
 {
-    // ---- counters and their cluster tag ----
+    // - counters and their cluster tag ----
 
     [Fact]
     public async Task ThrottleRejectionAndPauseCounters_CarryTheClusterTag()
@@ -90,7 +90,7 @@ public sealed class ThrottleHandlerSurvivorTests
         }
     }
 
-    // ---- vendor-pause condition boundaries ----
+    // - vendor-pause condition boundaries ----
 
     [Fact]
     public async Task VendorThrottle_PauseDisabled_NoPauseRecorded()
@@ -168,7 +168,7 @@ public sealed class ThrottleHandlerSurvivorTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    // ---- the timeout catch must not swallow the caller's own cancellation ----
+    // - the timeout catch must not swallow the caller's own cancellation ----
 
     [Fact]
     public async Task CallerPreCancelled_PropagatesOperationCanceled_EvenWithLimiter()
@@ -203,7 +203,7 @@ public sealed class ThrottleHandlerSurvivorTests
         Assert.Equal(TimeSpan.FromSeconds(1), response.Headers.RetryAfter?.Delta);
     }
 
-    // ---- helpers ----
+    // - helpers ----
 
     private static ThrottleOptions Rate(int permits, string maxQueueWait = "00:00:05", int queueLimit = 20) => new()
     {
@@ -253,7 +253,7 @@ public sealed class ThrottleHandlerSurvivorTests
             _invoker.SendAsync(request, cancellationToken);
     }
 
-    // ---- M31 batch-2 survivors ----
+    // - batch-2 survivors ----
 
     [Fact]
     public async Task VendorThrottleWithZeroRetryAfter_PausesNothing()

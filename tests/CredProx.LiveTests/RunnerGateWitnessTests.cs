@@ -277,7 +277,7 @@ public sealed class RunnerGateWitnessTests : IDisposable
         // attribute that skips it would get zero offline witness — every one of
         // its skip arms would go dark exactly when it is added. The assembly's
         // live attributes are found by the ILiveFactAttribute MARKER, not by the
-        // name suffix (post-release item 7: the suffix was never the concept -
+        // name suffix (the suffix was never the concept -
         // renaming a live gate darkened its witness silently, and an ordinary
         // attribute carrying the suffix would have been drafted into the live
         // table), and the two sets must agree in both directions so a stale

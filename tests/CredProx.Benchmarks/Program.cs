@@ -5,8 +5,8 @@ using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Running;
 using Perfolizer.Horology;
 
-// Plan §7: tests/CredProx.Benchmarks (BenchmarkDotNet). Run a filter by name, e.g.
-//   dotnet run -c Release --project tests/CredProx.Benchmarks -- TokenCache
+// Plan: tests/CredProx.Benchmarks (BenchmarkDotNet). Run a filter by name, e.g.
+// dotnet run -c Release --project tests/CredProx.Benchmarks -- TokenCache
 // CI only builds this project (it is in the solution); running benches belongs to a
 // dedicated machine, not a shared runner. See docs/benchmarks.md for the baseline
 // procedure and scripts/bench-compare.sh for the regression gate.

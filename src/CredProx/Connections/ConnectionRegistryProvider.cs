@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Primitives;
 
 namespace CredProx;
 
@@ -28,9 +27,7 @@ namespace CredProx;
 [Experimental("CREDPROX001")]
 public sealed class ConnectionRegistryProvider
 {
-    private readonly ConnectionBinder _binder;
-    private readonly ILogger<ConnectionRegistryProvider> _logger;
-    private volatile ConnectionRegistry _current;
+    private readonly ReloadingRegistry<ConnectionRegistry> _registry;
 
     /// <summary>Creates the provider and performs the initial bind.</summary>
     /// <param name="binder">The connection binder.</param>
@@ -48,40 +45,17 @@ public sealed class ConnectionRegistryProvider
         ArgumentNullException.ThrowIfNull(secretSource);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _binder = binder;
-        _logger = logger;
-        _current = binder.Bind();
-
-        // ChangeToken.OnChange re-arms, so this keeps firing across reloads; the
-        // registration lives as long as this singleton.
-        // The completeness hold skips the rebind while a watched config file failed to load;
-        // binding against that partial configuration would drop its connections (18:03Z).
-        ChangeToken.OnChange(secretSource.GetChangeToken, () =>
-        {
-            if (secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
-            {
-                return;
-            }
-
-            Rebind();
-        });
+        _registry = new ReloadingRegistry<ConnectionRegistry>(
+            binder.Bind(),
+            binder.Rebind,
+            secretSource,
+            configuration: null,
+            _ => logger.LogInformation("CredProx connections rebound after a configuration change."),
+            ex => logger.LogError(
+                ex,
+                "CredProx connections failed to rebind after a configuration change; keeping the previous registry."));
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>
-    public ConnectionRegistry Current => _current;
-
-    private void Rebind()
-    {
-        try
-        {
-            _current = _binder.Rebind(_current);
-            _logger.LogInformation("CredProx connections rebound after a configuration change.");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(
-                ex,
-                "CredProx connections failed to rebind after a configuration change; keeping the previous registry.");
-        }
-    }
+    public ConnectionRegistry Current => _registry.Current;
 }

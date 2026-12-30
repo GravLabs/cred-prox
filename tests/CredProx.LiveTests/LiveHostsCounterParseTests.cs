@@ -3,10 +3,10 @@ using Xunit;
 namespace CredProx.LiveTests;
 
 /// <summary>
-/// Non-vacuity witness for LiveHosts.CounterValue (M50 live failure). Every live
+/// Non-vacuity witness for LiveHosts.CounterValue. Every live
 /// metered wait reads the console exporter through that one helper, so if the
 /// helper's markers ever stop matching the shipped exporter's bytes, the reads
-/// silently return -1 forever — which is exactly how the M50 live cell failed on a
+/// silently return -1 forever — which is exactly how the live cell failed on a
 /// healthy pipeline (it parsed the pre-1.12 spelling "Metric name:" / "Metric
 /// value:"; OpenTelemetry.Exporter.Console 1.15.3 prints "Metric Name:" and
 /// "Value:"). The fixture below is captured verbatim from the console exporter of

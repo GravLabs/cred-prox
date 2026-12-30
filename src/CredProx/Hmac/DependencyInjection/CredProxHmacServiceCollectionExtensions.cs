@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Registration extensions of the <c>Hmac</c> credential layer (ADR-0005); the type
+/// Registration extensions of the <c>Hmac</c> credential layer; the type
 /// ships in the core from 0.15.
 /// </summary>
 [Experimental("CREDPROX001")]
@@ -25,13 +25,13 @@ internal static class CredProxHmacServiceCollectionExtensions
     /// hand-off (<see cref="CredProxRequestState.MeasureOutgoingBodyAsync"/>), so a body
     /// over <see cref="HmacOptions.MaxBodyBytes"/> answers
     /// <c>413 credprox.body_too_large_to_sign</c> and is not forwarded;</item>
-    /// <item>the startup validator: a recipe whose component the signer cannot reproduce,
+    /// <item>the startup validator: a recipe whose component the signer cannot reproduce
     /// a missing key or signature header, or <c>bodyHash</c> without <c>BufferBody</c>
     /// fails startup.</item>
     /// </list>
     /// Configuration is unchanged from the core era: a credential section with
     /// <c>Type: Hmac</c> under <c>CredProx:Credentials</c>. From 0.15 the type ships in
-    /// the core and <c>AddCredProxBuiltInCredentials()</c> registers it — this call is
+    /// the core and <c>AddCredProxBuiltInCredentials</c> registers it — this call is
     /// kept for hosts that still carry it and is idempotent. The route metadata stays
     /// <c>CredProx.Credential</c> as for any other type.
     /// </summary>
@@ -45,7 +45,7 @@ internal static class CredProxHmacServiceCollectionExtensions
         services.TryAddSingleton<IValidateOptions<HmacOptions>, HmacOptionsValidator>();
         services.TryAddSingleton(TimeProvider.System);
         // The pipeline orders features by declared stage, so the DI registration is the
-        // whole contract — the same way a third-party feature joins (§3.5).
+        // whole contract — the same way a third-party feature joins.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, HmacSignFeature>());
         return services;
     }

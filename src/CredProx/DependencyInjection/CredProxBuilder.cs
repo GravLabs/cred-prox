@@ -6,9 +6,9 @@ namespace CredProx;
 
 /// <summary>
 /// The handle the <see cref="CredProxServiceCollectionExtensions.AddCredProx(IServiceCollection, IConfiguration)"/>
-/// entry hands back (ADR-0007 item 5). The host passes its configuration once, at the
+/// entry hands back. The host passes its configuration once, at the
 /// entry; every add-on package then adds one chained call to this builder
-/// (<c>.AddIdentity()</c>, <c>.AddOperations()</c>, <c>.AddAzure(credential)</c>), and
+/// (<c>.AddIdentity</c>, <c>.AddOperations</c>, <c>.AddAzure(credential)</c>), and
 /// plugin authors extend it through the <c>With*</c> seams. The builder carries the two
 /// things every chained call needs — the service collection and the one configuration
 /// pass — and nothing else.

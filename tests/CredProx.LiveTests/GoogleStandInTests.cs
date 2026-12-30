@@ -112,7 +112,7 @@ public sealed class GoogleStandInTests
         }
     }
 
-    // The gap the first live Google run exposed (lead, 2026-12-01, main aa3f876):
+    // The gap the first live Google run exposed:
     // Drive refused this exact request with 400 reason=required location=fields
     // while the stand-in answered 200, so every offline leg was green over a
     // request Google refuses. This cell pins the stand-in to Google's refusal:

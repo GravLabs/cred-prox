@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Direct cells for the query-parameter key strip (M61). The encoded spelling of
+/// Direct cells for the query-parameter key strip. The encoded spelling of
 /// the configured name must be removed exactly like the plain one — the strip
 /// decodes the candidate name the way the request parser does. The two early
 /// exits (an already-empty outbound query, and a query where no segment carries

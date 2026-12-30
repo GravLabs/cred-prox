@@ -4,7 +4,7 @@ using CredProx;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// The operations package's one chained call (ADR-0007): <c>.AddOperations()</c> replaces
+/// The operations package's one chained call: <c>.AddOperations</c> replaces
 /// the three separate setup calls of 0.14. Each leg switches on from its own
 /// <c>CredProx</c> section — writing the config is the setup, the same rule the core's
 /// own features follow.

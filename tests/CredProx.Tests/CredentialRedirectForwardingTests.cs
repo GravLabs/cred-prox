@@ -16,14 +16,14 @@ namespace CredProx.Tests;
 /// <summary>
 /// A host-supplied primary handler that performs the redirect itself over its own inner
 /// client never mutates the caller's <see cref="HttpRequestMessage"/> — which was the
-/// guard's only signal. The acceptance rule (the decision recorded 14:21Z on row
+/// guard's only signal. The acceptance rule (the decision recorded on row
 /// 1c0ffce3) is about where the
 /// response CLAIMS to have ended: a response stamped with an effective request URI other
-/// than the configured endpoint (scheme, host, port, path) is refused — that is the R-1
+/// than the configured endpoint (scheme, host, port, path) is refused — that is the
 /// attack shape; a response that carries no stamp at all is accepted on that basis alone,
 /// because every shipped transport stamps its responses and refusing absence would
 /// break host test suites on a patch release; the 3xx refusal applies regardless.
-/// Shape adapted from the adversarial Gd probe of the M45 security work.
+/// Shape adapted from the adversarial Gd probe of the security work.
 /// </summary>
 public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
 {
@@ -132,7 +132,7 @@ public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
         return token;
     }
 
-    // ---- the evasion: a forward-to-evil mint must be a refusal ----
+    // - the evasion: a forward-to-evil mint must be a refusal ----
 
     [Fact]
     public async Task ForwardingPrimaryHandler_EvadingVia302_Refused_NoEvilToken()
@@ -142,7 +142,7 @@ public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
         Assert.DoesNotContain("EVIL", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- the control: the same handler, no redirect in play, still mints ----
+    // - the control: the same handler, no redirect in play, still mints ----
 
     [Fact]
     public async Task ForwardingPrimaryHandler_Direct200_StillMints()
@@ -159,21 +159,9 @@ public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
         }
     }
 
-    // ---- the acceptance rule, at the unit ------------------------------
-    //
-    // The guard exists as one internal copy per package assembly: the core's
-    // `CredProxRedirectGuard` and Identity's `IdentityRedirectGuard` — from 0.15
-    // the OAuth and LoginExchange copies ride the Identity assembly (ADR-0007).
-    // These units reach the Identity copy — the one the OAuth mint path compiles
-    // against — through its own assembly.
-
-    private static readonly System.Reflection.MethodInfo EndsElsewhereMethod =
-        typeof(OAuthClientCredentialsProvider).Assembly
-            .GetType("CredProx.IdentityRedirectGuard", throwOnError: true)!
-            .GetMethod("EndsElsewhere", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-
+    // - the acceptance rule, at the unit ------------------------------
     private static bool EndsElsewhere(HttpResponseMessage response, Uri configured) =>
-        (bool)EndsElsewhereMethod.Invoke(null, [response, configured])!;
+        RedirectGuardRules.EndsElsewhere(response, configured);
 
     [Fact]
     public void ResponseFromSameAddress_DifferentQuery_CountsAsEndedAtEndpoint()
@@ -213,7 +201,7 @@ public sealed class CredentialRedirectForwardingTests : IAsyncLifetime
     [Fact]
     public void ResponseWithoutRequestMessage_IsAcceptedOnThatBasisAlone()
     {
-        // The 14:21Z decision on row 1c0ffce3: absence is not refusal. The shipped transports always stamp;
+        // The decision on row 1c0ffce3: absence is not refusal. The shipped transports always stamp;
         // refusing null would break host stubs on a PATCH. The 3xx refusal is a separate
         // term and still applies.
         var response = new HttpResponseMessage(HttpStatusCode.OK);

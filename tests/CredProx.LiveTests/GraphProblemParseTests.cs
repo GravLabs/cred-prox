@@ -8,7 +8,7 @@ namespace CredProx.LiveTests;
 // helper - so a live-cell rewrite back to a raw JsonDocument.Parse turns RED
 // here, not in a live run (m46m INFO 09030a9). The path itself against the
 // SHIPPED normaliser is pinned in ErrorNormalisationFeatureTests
-// .GraphShapedErrorBody_VendorDetailCarriesError_Code.
+// GraphShapedErrorBody_VendorDetailCarriesError_Code.
 // Class and cell names carry none of live-run.sh's leg filter tokens.
 [Trait("Layer", "Offline")]
 public sealed class GraphProblemParseTests

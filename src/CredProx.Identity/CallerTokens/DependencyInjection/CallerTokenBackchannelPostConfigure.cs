@@ -5,16 +5,16 @@ namespace CredProx;
 
 /// <summary>
 /// Decides the caller-token validation backchannel once, after every options callback
-/// has run (M45 security finding R-4). Plain assignment inside <c>Configure</c> made
+/// has run. Plain assignment inside <c>Configure</c> made
 /// the outcome depend on who configured last: before us, the host's handler was
 /// silently dropped; after us, a redirect-following host handler reopened the door
-/// (F-1). Here neither happens — a host that supplied no <c>BackchannelHttpHandler</c>
+/// Here neither happens — a host that supplied no <c>BackchannelHttpHandler</c>
 /// gets CredProx's redirect-refusing default — stamped with CredProx's default
 /// User-Agent, the same one the token-acquisition clients send — replacing only the
 /// JwtBearer handler's own default label on that transport, never an explicit host
 /// value — because an identity
 /// provider's edge can refuse a User-Agent-less request before it answers (product bug
-/// 2026-11-22: GitHub's edge answered the UA-less token exchange 403 while every
+/// GitHub's edge answered the UA-less token exchange 403 while every
 /// offline cell passed) — and a host that supplied one keeps it, running, wrapped in
 /// the same refusal so discovery and the JWKS fetch cannot land on another host's key
 /// set. A host that supplies the whole <c>Backchannel</c> client owns that transport
@@ -27,6 +27,13 @@ namespace CredProx;
 /// </summary>
 internal sealed class CallerTokenBackchannelPostConfigure : IPostConfigureOptions<JwtBearerOptions>
 {
+    /// <summary>The refusal on the caller-token validation backchannel: OIDC discovery and
+    /// the JWKS fetch ride it, and a response from another host would hand validation that
+    /// host's key set.</summary>
+    internal const string RedirectRefusal =
+        "The caller-token authority answered from another address; CredProx never "
+        + "follows redirects for caller-token validation.";
+
     public void PostConfigure(string? name, JwtBearerOptions options)
     {
         if (name != CallerTokenOptions.Scheme)
@@ -51,12 +58,12 @@ internal sealed class CallerTokenBackchannelPostConfigure : IPostConfigureOption
                     },
                 };
                 break;
-            case CallerTokenRedirectGuard:
+            case RedirectRefusingHandler:
                 break; // already wrapped — reloads must not stack guards
             case CredProxUserAgentHandler:
                 break; // already stamped — reloads must not stack stamp layers
             case { } hostHandler:
-                options.BackchannelHttpHandler = new CallerTokenRedirectGuard { InnerHandler = hostHandler };
+                options.BackchannelHttpHandler = new RedirectRefusingHandler(RedirectRefusal) { InnerHandler = hostHandler };
                 break;
         }
     }

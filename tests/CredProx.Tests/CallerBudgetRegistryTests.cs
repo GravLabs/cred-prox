@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// <see cref="CallerBudgetRegistry"/> window lifecycle (M15, plan §3.7): windows are keyed
+/// <see cref="CallerBudgetRegistry"/> window lifecycle: windows are keyed
 /// per caller × cluster, a rebind that changes a caller's limits replaces that window
 /// (fresh count), unchanged limits keep it, and keys come only from config shapes.
 /// </summary>

@@ -16,7 +16,7 @@ using Yarp.ReverseProxy.Transforms.Builder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the dispatch layer: the forwarder factory's stamp sentinels keep
+/// mutation triage of the dispatch layer: the forwarder factory's stamp sentinels keep
 /// no-connection clusters reusable, a cluster renamed onto an unresolvable connection is
 /// never reused (its client build fails closed there), a
 /// reloaded certificate reaches the handler through the refresh call, the composed chain
@@ -25,7 +25,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class YarpDispatchSurvivorTests
 {
-    // ---- forwarder factory probe ----
+    // - forwarder factory probe ----
 
     private sealed class Probe(IServiceProvider services) : CredProxForwarderHttpClientFactory(services)
     {
@@ -319,7 +319,7 @@ public sealed class YarpDispatchSurvivorTests
     {
         // The null-coalescing fallback must keep the registered logger: with NullLogger
         // the response-pipeline failure goes unlogged — the operator loses the fail-close
-        // diagnosis (§3.5).
+        // diagnosis.
         var logs = new List<string?>();
         var collection = new ServiceCollection();
         collection.AddSingleton<IOptions<RefreshOn401Options>>(Options.Create(new RefreshOn401Options()));
@@ -378,7 +378,7 @@ public sealed class YarpDispatchSurvivorTests
         Assert.Equal("post-abort failure", error.Message);
     }
 
-    // ---- response dispatcher ----
+    // - response dispatcher ----
 
     private sealed class StubTransport(HttpResponseMessage response) : HttpMessageHandler
     {
@@ -475,7 +475,7 @@ public sealed class YarpDispatchSurvivorTests
             "The CredProx response pipeline failed for this request.", logs);
     }
 
-    // ---- transform provider (driven directly) ----
+    // - transform provider (driven directly) ----
 
     private static CredProxTransformProvider Provider(
         CredProxPipeline pipeline,

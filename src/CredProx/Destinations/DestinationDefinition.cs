@@ -5,8 +5,8 @@ namespace CredProx;
 /// <summary>
 /// The bound shape of one <c>CredProx:Destinations:&lt;name&gt;</c> section:
 /// <code>
-/// { "Template": "https://target.{partition}.cayuse.com", "Partition": "header:X-API-Env",
-///   "Allowed": ["uat", "app"], "StripHeader": true }
+/// { "Template": "https://target.{partition}.cayuse.com", "Partition": "header:X-API-Env"
+/// "Allowed": ["uat", "app"], "StripHeader": true }
 /// </code>
 /// </summary>
 [Experimental("CREDPROX001")]

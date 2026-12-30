@@ -75,7 +75,7 @@ internal static class HmacSigner
                 _ => string.Empty,
             };
 
-            // Boundary binding (decided 2026-11-20): a separator that
+            // Boundary binding: a separator that
             // also occurs inside a component value lets two genuinely distinct requests
             // canonicalize to ONE string, and the signature then no longer says which
             // request it covers. The canonical form is not escaped — the vendor computes
@@ -136,7 +136,7 @@ internal static class HmacSigner
     }
 
     // Presence on BOTH header collections is refused before ResolveHeader ever runs, so
-    // its merge order never has to guess what the vendor joined. Contains() is unusable
+    // its merge order never has to guess what the vendor joined. Contains is unusable
     // here: it throws "Misused header name" for a name belonging to the other
     // collection, and header:Content-Type is a supported component. TryGetValues answers
     // true with an EMPTY set for a known-but-unset header, so a collection counts as

@@ -1,11 +1,9 @@
-using System.Collections.Specialized;
-using System.Web;
 
 namespace CredProx;
 
 /// <summary>
 /// Places an obtained credential value on an outbound request, replacing any existing
-/// value instead of duplicating it (overwritten, not duplicated;
+/// value instead of duplicating it (overwritten, not duplicated
 /// the same rule holds for every placement). Pure with respect to <see cref="HttpRequestMessage"/>
 /// state so the semantics are testable without the YARP pipeline.
 /// </summary>
@@ -29,7 +27,7 @@ internal static class CredentialAttacher
         ArgumentException.ThrowIfNullOrEmpty(name);
         // An empty credential is a misconfiguration, and for a BCL-known header name it is
         // worse than useless: the header store silently refuses to hold an empty value, so
-        // placement would 'succeed' while nothing reaches the wire (M31 fuzz triage).
+        // placement would 'succeed' while nothing reaches the wire.
         // Refuse loudly at placement instead of attaching nothing silently.
         ArgumentException.ThrowIfNullOrEmpty(value);
 
@@ -38,7 +36,7 @@ internal static class CredentialAttacher
         if (location == CredentialLocation.Header)
         {
             // Remove-then-add: a caller-supplied header is replaced, not merged
-            // (§3.4 header hygiene: Authorization is replaced, not merged).
+            // (header hygiene: Authorization is replaced, not merged).
             try
             {
                 request.Headers.Remove(name);
@@ -46,11 +44,11 @@ internal static class CredentialAttacher
             }
             catch (InvalidOperationException ex)
             {
-                // The BCL store answers well-formed but restricted names ('Content-Length',
-                // response-only names, ...) with InvalidOperationException ('Misused header
+                // The BCL store answers well-formed but restricted names ('Content-Length'
+                // response-only names,...) with InvalidOperationException ('Misused header
                 // name'). Every other placement rejection here is an ArgumentException, so
                 // translate — the pipeline surfaces one documented reject type, not a raw
-                // BCL type, for an operator-set header name (M31 fuzz triage).
+                // BCL type, for an operator-set header name.
                 throw new ArgumentException(
                     $"'{name}' cannot be used as a credential header name: {ex.Message}",
                     nameof(name));
@@ -65,8 +63,8 @@ internal static class CredentialAttacher
             }
 
             // Read-back probe: some well-formed, unrestricted names are BCL-parsed headers
-            // ('te', 'date', 'range', ...) whose stored value is re-serialized on read and
-            // on the wire — the credential would silently become its parsed form (M31 fuzz
+            // ('te', 'date', 'range',...) whose stored value is re-serialized on read and
+            // on the wire — the credential would silently become its parsed form (fuzz
             // P-5). A credential must reach the vendor byte-identical, so placement that
             // cannot preserve the value refuses, same reject type as above.
             if (!request.Headers.TryGetValues(name, out var stored)
@@ -86,7 +84,7 @@ internal static class CredentialAttacher
         {
             // The whole Cookie header is replaced, never merged: a caller-supplied Cookie
             // carries the caller's own cookies, and merging would smuggle them to the
-            // vendor next to the credential (§3.4 header hygiene, cookie-sized version).
+            // vendor next to the credential (header hygiene, cookie-sized version).
             if (!IsValidCookieName(name))
             {
                 throw new ArgumentException(
@@ -104,18 +102,38 @@ internal static class CredentialAttacher
         var uri = request.RequestUri
             ?? throw new InvalidOperationException("The request has no URI to attach a query credential to.");
 
-        var query = HttpUtility.ParseQueryString(uri.Query);
-        query[name] = content; // indexer replaces an existing key, never duplicates it
-
-        var builder = new UriBuilder(uri)
+        // Segment-wise, like the query-key strip: every caller segment keeps its
+        // place, its duplicates and its case (valueless flags included), and only
+        // the segments whose decoded name matches the credential name, ignoring
+        // case, are dropped before the credential segment is appended: an upstream
+        // that matches names case-insensitively and takes the first value must not
+        // read a caller's copy. A stray '%' is escaped once by the Uri itself;
+        // nothing here re-escapes a segment except ';', which some upstreams treat
+        // as a pair separator and which would otherwise smuggle a second
+        // credential-named pair past the drop.
+        var segments = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+        var kept = new List<string>(segments.Length + 1);
+        foreach (var segment in segments)
         {
-            Query = Rebuild(query),
-        };
-        request.RequestUri = builder.Uri;
+            var separator = segment.IndexOf('=');
+            var rawName = separator < 0 ? segment : segment[..separator];
+            if (string.Equals(Uri.UnescapeDataString(rawName), name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            kept.Add(segment.Replace(";", "%3B", StringComparison.Ordinal));
+        }
+
+        kept.Add($"{Uri.EscapeDataString(name)}={Uri.EscapeDataString(content)}");
+
+        // UriBuilder would re-escape the query and double every '%'; the segments are
+        // already caller-verbatim, so the URI is assembled from raw strings instead.
+        request.RequestUri = new Uri(uri.GetLeftPart(UriPartial.Path) + '?' + string.Join('&', kept));
     }
 
     /// <summary>
-    /// RFC 6265 §4.1.1: a cookie name is an RFC 2616 token — no CTLs, no spaces, no
+    /// RFC 6265: a cookie name is an RFC 2616 token — no CTLs, no spaces, no
     /// tspecials. Startup validation rejects bad names; this guard backs it up for
     /// options built programmatically.
     /// </summary>
@@ -160,16 +178,5 @@ internal static class CredentialAttacher
                     nameof(value));
             }
         }
-    }
-
-    private static string Rebuild(NameValueCollection query)
-    {
-        var parts = new List<string>(query.Count);
-        foreach (var key in query.AllKeys)
-        {
-            parts.Add($"{Uri.EscapeDataString(key!)}={Uri.EscapeDataString(query[key] ?? string.Empty)}");
-        }
-
-        return string.Join('&', parts);
     }
 }

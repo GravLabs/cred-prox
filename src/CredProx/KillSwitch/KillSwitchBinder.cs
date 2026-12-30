@@ -18,7 +18,7 @@ internal sealed class KillSwitchBinder(IConfiguration configuration)
     public const string SectionPath = "CredProx:KillSwitch";
 
     // Both keys are lists the binder populates by index; the walker's list rule checks
-    // every entry key is an index (M18) and the binder below also rejects a lone value
+    // every entry key is an index and the binder below also rejects a lone value
     // and blank entries, which the generic walker leaves to the consumer.
     private static readonly IReadOnlyDictionary<string, Type?> AllowedKeys =
         new Dictionary<string, Type?>(StringComparer.OrdinalIgnoreCase)
@@ -68,7 +68,7 @@ internal sealed class KillSwitchBinder(IConfiguration configuration)
 
         foreach (var entry in section.GetChildren())
         {
-            // Non-index keys and blocks under an index were already refused by the walker;
+            // Non-index keys and blocks under an index were already refused by the walker
             // here only the value itself can be missing or blank ("Clusters:0" = "").
             if (string.IsNullOrWhiteSpace(entry.Value))
             {

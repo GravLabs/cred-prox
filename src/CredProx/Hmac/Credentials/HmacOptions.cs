@@ -12,7 +12,7 @@ namespace CredProx;
 public sealed class HmacOptions : IHasPartitionConfig
 {
     /// <summary>
-    /// The shared key: a <c>secret:</c> reference or a literal. Required. Never attached,
+    /// The shared key: a <c>secret:</c> reference or a literal. Required. Never attached
     /// logged or placed in an error message.
     /// </summary>
     public string? Secret { get; set; }
@@ -24,11 +24,11 @@ public sealed class HmacOptions : IHasPartitionConfig
     public HmacSignatureEncoding Encoding { get; set; } = HmacSignatureEncoding.HexLower;
 
     /// <summary>
-    /// The ordered canonical-string components. Each entry is one of <c>method</c>,
+    /// The ordered canonical-string components. Each entry is one of <c>method</c>
     /// <c>path</c>, <c>query</c>, <c>timestamp</c>, <c>bodyHash</c>, or
     /// <c>header:&lt;Name&gt;</c>. Required, non-empty. A <c>header:&lt;Name&gt;</c>
     /// component on a request where the header is absent contributes an empty string —
-    /// and so does one present with an empty value: the two canonicalize identically,
+    /// and so does one present with an empty value: the two canonicalize identically
     /// so a signature cannot tell them apart.
     /// </summary>
     public List<string> Components { get; set; } = [];
@@ -39,7 +39,7 @@ public sealed class HmacOptions : IHasPartitionConfig
     /// header, carries the <c>,</c> that joins its values) makes the canonical string
     /// ambiguous — two distinct requests would sign identically — so such requests are
     /// refused with a <c>credprox.canonical_ambiguous</c> problem response instead of
-    /// being signed. A separator that is legal inside header values (<c>|</c>,
+    /// being signed. A separator that is legal inside header values (<c>|</c>
     /// <c>&amp;</c>, <c>:</c>, <c>,</c>, space) therefore risks refusals on real
     /// traffic; the newline default cannot occur in a validated header value.
     /// An empty <c>Separator</c> concatenates the components outright, for vendor
@@ -75,7 +75,7 @@ public sealed class HmacOptions : IHasPartitionConfig
 
     /// <summary>
     /// Whether the outbound body is buffered so <c>bodyHash</c> can be computed.
-    /// Default <see langword="false"/>: buffering conflicts with YARP streaming,
+    /// Default <see langword="false"/>: buffering conflicts with YARP streaming
     /// so it is opt-in and required only when the recipe includes <c>bodyHash</c>.
     /// </summary>
     public bool BufferBody { get; set; }
@@ -128,6 +128,6 @@ public enum HmacTimestampFormat
     /// <summary>Unix seconds.</summary>
     UnixSeconds,
 
-    /// <summary>ISO 8601 round-trip UTC (for example <c>2026-10-15T10:00:00Z</c> form).</summary>
+    /// <summary>ISO 8601 round-trip UTC.</summary>
     Iso8601Utc,
 }

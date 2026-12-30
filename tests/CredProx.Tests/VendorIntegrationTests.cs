@@ -189,7 +189,7 @@ public sealed class VendorIntegrationTests : IDisposable
             options, secrets, new CredentialRequestContext { CredentialName = "crm", Partition = "uat" }, default);
         Assert.Equal("session-uat", token);
 
-        // Cookie placement (§8.1): one pair replacing the caller's whole Cookie header.
+        // Cookie placement: one pair replacing the caller's whole Cookie header.
         var attachment = (IHasAttachment)options;
         var request = new HttpRequestMessage(HttpMethod.Get, "https://crm.example/api/contacts");
         request.Headers.Add("Cookie", "theme=dark; CRMSESSION=caller-forged");

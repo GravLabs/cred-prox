@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §8.5 vendor error normalisation (M24): the gate chain (global flag / status / HEAD /
+/// vendor error normalisation: the gate chain (global flag / status / HEAD /
 /// route opt-out / content-type / encoding), the problem document's shape, the lossless
 /// <c>vendor_detail</c> embed (parsed JSON, raw text, malformed fallback), and the cap —
 /// overflow forwards byte-identical, never a truncated body.
@@ -69,7 +69,7 @@ public sealed class ErrorNormalisationFeatureTests
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     }
 
-    // ---- the rewrite: shape, status preservation, framing ----
+    // - the rewrite: shape, status preservation, framing ----
 
     [Fact]
     public async Task VendorJsonError_Rewritten_ProblemDocumentWithParsedVendorDetail()
@@ -160,7 +160,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.Equal("not found", await response.Content.ReadAsStringAsync());
     }
 
-    // ---- the embed: raw text, malformed JSON fallback, arrays, empty ----
+    // - the embed: raw text, malformed JSON fallback, arrays, empty ----
 
     [Fact]
     public async Task TextError_EmbeddedAsRawText()
@@ -217,7 +217,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.False(extensions.TryGetProperty("vendor_content_type", out _));
     }
 
-    // ---- content the framing must never touch ----
+    // - content the framing must never touch ----
 
     [Fact]
     public async Task EventStreamError_StaysByteIdentical()
@@ -316,7 +316,7 @@ public sealed class ErrorNormalisationFeatureTests
                 .GetProperty("vendor_detail").GetProperty("error").GetProperty("code").GetString());
     }
 
-    // ---- the cap: overflow never truncates, never explodes ----
+    // - the cap: overflow never truncates, never explodes ----
 
     [Fact]
     public async Task DeclaredLengthBeyondCap_ForwardsUntouched_WithWarning()
@@ -391,7 +391,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.Equal(body, problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").GetString());
     }
 
-    // ---- the opt-outs ----
+    // - the opt-outs ----
 
     [Fact]
     public async Task GlobalDisable_FlowsUntouched()
@@ -497,7 +497,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.Equal(200, context.Response.StatusCode);
     }
 
-    // ---- proxy-side documents carry the proxy URN ----
+    // - proxy-side documents carry the proxy URN ----
 
     [Fact]
     public async Task ProxyProblemResponses_CarryProxyErrorType()
@@ -511,7 +511,7 @@ public sealed class ErrorNormalisationFeatureTests
             problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
     }
 
-    // ---- charset eligibility (F1, M24 review): the embed decodes to text, so only
+    // - charset eligibility: the embed decodes to text, so only
     // absent / UTF-8 / US-ASCII charsets can be rewritten without corrupting the payload;
     // anything else forwards byte-identical rather than arriving maimed in vendor_detail ----
 

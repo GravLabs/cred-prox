@@ -28,8 +28,8 @@ public sealed class FoundryLocalGatewayLiveFactAttribute : FactAttribute, ILiveF
 // The free gateway leg: a caller key passes to the REAL local model with 200 and
 // a usage-bearing body, a wrong key is refused 401, an operation the caller's
 // list does not name is refused 403 at the gate, and the openai usage counters
-// move on the console exporter with the audit naming this caller (the M50 export
-// pattern, waited and settled as in M53). The model id is the one the runner
+// move on the console exporter with the audit naming this caller (the export
+// pattern, waited and settled as in ). The model id is the one the runner
 // validated and exported — the same shared predicate the agent cell uses.
 [Trait("Layer", "Live")]
 public sealed class FoundryLocalGatewayLiveTests : IAsyncLifetime
@@ -157,7 +157,7 @@ public sealed class FoundryLocalGatewayLiveTests : IAsyncLifetime
             SecretLeakScanner.Sanitize(foreignBody, secrets));
 
         // Metering on the real model's own usage report, waited and settled as in
-        // M53: the audit names this caller on completion, the console exporter
+        // the audit names this caller on completion, the console exporter
         // carries both openai token counters above zero.
         await LiveHosts.WaitUntilAsync(
             () => Task.FromResult(LiveHosts.ContainsOnOneLine(

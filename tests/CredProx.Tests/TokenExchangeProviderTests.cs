@@ -13,7 +13,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §3.6 / §5.2 "Token exchange" rows: the exact wire fields per mode, inbound validation
+/// / "Token exchange" rows: the exact wire fields per mode, inbound validation
 /// that rejects before any IdP call, per-user cache isolation (user A's token is never
 /// served to user B, a forged subject cannot poison another user's key), single-flight per
 /// user, exchange failures as 502-shaped <see cref="InvalidOperationException"/>, and the
@@ -119,7 +119,7 @@ public sealed class TokenExchangeProviderTests
         return ParseForm(handler.Bodies[index]!);
     }
 
-    // ---- wire shape (§5.2: exact form fields per mode) ----
+    // - wire shape ----
 
     [Fact]
     public async Task Rfc8693_SendsSubjectTokenAndGrantUrn()
@@ -206,11 +206,11 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("api.read", form["scope"]);
     }
 
-    // Entra OBO (Mode=EntraObo wire shape) removed in M27 - docs/adr/0002.
+    // Entra OBO (Mode=EntraObo wire shape) removed in - docs/adr/0002.
     // CredentialRegistryProviderTests.RemovedEntraOboMode_FailsStartupBinding pins the
     // replacement behavior: naming the removed mode fails loudly at binding.
 
-    // ---- inbound validation: rejected before any IdP call ----
+    // - inbound validation: rejected before any IdP call ----
 
     private static async Task AssertRejected(string inbound, string expectedReason)
     {
@@ -221,7 +221,7 @@ public sealed class TokenExchangeProviderTests
             .AsTask());
 
         Assert.Equal(expectedReason, ex.Reason);
-        // The token value never reaches the message (§5.2 no-leak).
+        // The token value never reaches the message.
         Assert.DoesNotContain(inbound, ex.Message, StringComparison.Ordinal);
         // Nothing reached the exchange endpoint.
         Assert.Equal(0, ExchangeCalls(handler));
@@ -346,7 +346,7 @@ public sealed class TokenExchangeProviderTests
             .AsTask());
     }
 
-    // ---- per-user cache ----
+    // - per-user cache ----
 
     [Fact]
     public async Task SameUser_ServedFromCache_OneExchangeCall()
@@ -432,7 +432,7 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal(1, Volatile.Read(ref exchanges));
     }
 
-    // ---- exchange failures ----
+    // - exchange failures ----
 
     [Fact]
     public async Task ExchangeEndpointFailure_ThrowsInvalidOperation_NamingStatusNotBody()
@@ -458,7 +458,7 @@ public sealed class TokenExchangeProviderTests
     {
         var (provider, _) = CreateProvider(Route(JwksJson(), """{"nope":true}"""));
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider
+        var ex = await Assert.ThrowsAsync<TokenValidationException>(() => provider
             .GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), Context(IssueToken(IssuerRsa)), default)
             .AsTask());
 
@@ -479,13 +479,13 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal(0, ExchangeCalls(handler));
     }
 
-    // ---- M37 fold 2 (hardening review F1 + fold ruling): expires_in parsing is
-    // culture-invariant, and a NEGATIVE value rejects like OAuth (M33 fault 7 mirrored).
+    // - fold 2: expires_in parsing is
+    // culture-invariant, and a NEGATIVE value rejects like OAuth.
     // The old double.TryParse(string, out _) overload was CurrentCulture + AllowThousands:
     // on a de-DE host "3600.9" cached ~10 h (36 009 s) and "1,000" cached 1 s, and a
-    // negative silently took DefaultLifetime. M37 kept non-finite/grouped/non-numeric on the
-    // fallback; M38 A moved non-finite and grouped to rejection (see the M38 section below and
-    // the changed grouped pin), with non-numeric to follow under M38 B. Tests compile against
+    // negative silently took DefaultLifetime. kept non-finite/grouped/non-numeric on the
+    // fallback; A moved non-finite and grouped to rejection (see the section below and
+    // the changed grouped pin), with non-numeric to follow under B. Tests compile against
     // f34b86e and assert the base exception type only, so the RED run is the bug's own
     // behaviour, not a compile.
 
@@ -511,9 +511,9 @@ public sealed class TokenExchangeProviderTests
     [Fact]
     public async Task DecimalCommaCulture_GroupedValueRejects()
     {
-        // M38 A CHANGED this pin (it asserted "grouped keeps DefaultLifetime"): under the OAuth
+        // A CHANGED this pin (it asserted "grouped keeps DefaultLifetime"): under the OAuth
         // rule the grouped value is a protocol violation now, rejecting through the
-        // protocol-violation path on EVERY culture. The culture-invariance intent of the M37
+        // protocol-violation path on EVERY culture. The culture-invariance intent of the
         // fold-2 pin stands - what it cached never depends on the machine's culture; the answer
         // to an unparseable-without-grouping value is now uniformly "reject".
         using var _culture = new CultureOverride("de-DE");
@@ -549,8 +549,8 @@ public sealed class TokenExchangeProviderTests
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("down-tok", ex.Message);      // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("down-tok", ex.Message);      //.never the token or the value.
         Assert.DoesNotContain("-30", ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);
         Assert.Equal(1, ExchangeCalls(handler));
@@ -571,7 +571,7 @@ public sealed class TokenExchangeProviderTests
     [Fact]
     public async Task ZeroExpiresIn_KeepsDefaultLifetime()
     {
-        // M33 ruling pinned for this provider (JwtAssertionProviderTests.cs:466 pins the
+        // pinned for this provider (JwtAssertionProviderTests.cs:466 pins the
         // sibling): 0 means "no stated expiry" for some IdPs - DefaultLifetime, not a reject.
         var time = new FakeTimeProvider();
         var (provider, handler) = CreateProvider(
@@ -587,19 +587,19 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal(1, ExchangeCalls(handler));
     }
 
-    // ---- M38 (plan §8.6 policy row): this provider adopts OAuth's
+    // -: this provider adopts OAuth's
     // rejection rule (A + B): non-finite, thousands-grouped and non-numeric `expires_in` values are
     // protocol violations on the IdP-failure path - at 3b2d758 every one of them was a NaN that
     // silently cached DefaultLifetime. C: an accepted lifetime above 24 h clamps to 24 h, and values
     // that overflow TimeSpan (1e12, 1e300 — 1e12 s = 1e19 ticks > TimeSpan.MaxTicks) clamp instead of
     // dying in the generic malformed-response re-wrap. The empty-string warning and the once-per-
     // credential clamp warnings ride the logger seam (additive 4-arg ctor) added in GREEN — they
-    // cannot compile at 3b2d758, the M37 fold-2 precedent for a noted base-incompatible pin. The
+    // cannot compile at 3b2d758, the fold-2 precedent for a noted base-incompatible pin. The
     // tests below compile at 3b2d758 and assert only base types and observable caching: the RED run
     // is the bug's own behaviour, not a compile failure.
 
     [Theory]
-    [InlineData("1e400")]         // JSON number +∞: the culture-independent non-finite route (M37 matrix)
+    [InlineData("1e400")]         // JSON number +∞: the culture-independent non-finite route
     [InlineData("\"Infinity\"")]  // string arm, invariant parse: +∞ (TE already parses invariant)
     [InlineData("\"1e400\"")]
     public async Task M38_NonFiniteExpiresIn_RejectsResponse_CachesNothing(string json)
@@ -616,8 +616,8 @@ public sealed class TokenExchangeProviderTests
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("down-tok", ex.Message);      // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("down-tok", ex.Message);      //.never the token or the value.
         Assert.DoesNotContain("Infinity", ex.Message);
         Assert.DoesNotContain("1e400", ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);     // the documented rejection, not the re-wrap
@@ -640,7 +640,7 @@ public sealed class TokenExchangeProviderTests
     public async Task M38_GroupedExpiresIn_RejectsResponse_CachesNothing()
     {
         // A: "1,000" is only parseable via thousands grouping (invariant Float already rejects it);
-        // accepting it would make the cached lifetime culture-dependent — OAuth's M37 A1 ruling now
+        // accepting it would make the cached lifetime culture-dependent — OAuth's A1 now
         // applies here too. RED at 3b2d758: the unparseable value silently cached DefaultLifetime.
         var time = new FakeTimeProvider();
         var (provider, handler) = CreateProvider(
@@ -667,7 +667,7 @@ public sealed class TokenExchangeProviderTests
     [InlineData("\"١٢٣\"")]      // non-ASCII digits: not the JSON number grammar
     public async Task M38_NonNumericStringExpiresIn_RejectsResponse_CachesNothing(string json)
     {
-        // B: a value unmistakably not in the JSON number grammar rejects (M38 ruling) instead of
+        // B: a value unmistakably not in the JSON number grammar rejects instead of
         // the 3b2d758 silent DefaultLifetime. The empty string is NOT here — it is absent-with-
         // warning (its once-per-credential warning test rides the GREEN logger seam).
         var time = new FakeTimeProvider();
@@ -742,7 +742,7 @@ public sealed class TokenExchangeProviderTests
     public async Task M38_TimeSpanOverflow_ClampedNotMalformed(string json)
     {
         // C: TimeSpan-overflowing lifetimes clamp to 24 h with a warning — RED at 3b2d758: they die
-        // in the generic "malformed token response" re-wrap (the inconsistency plan §8.6 names).
+        // in the generic "malformed token response" re-wrap.
         var time = new FakeTimeProvider();
         var (provider, handler) = CreateProvider(
             Route(jwks: JwksJson(), tokenBody: $$"""{"access_token":"down-tok","expires_in":{{json}}}"""), time);
@@ -764,7 +764,7 @@ public sealed class TokenExchangeProviderTests
         // B boundary: "" is present-but-empty = absent -> DefaultLifetime WITH one warning per
         // credential (two mints here via the 80 % refresh, one notice total — the OAuth
         // zero-lifetime rule mirrored). Added WITH outcome B: the warning needs the additive
-        // 4-arg logger ctor, so this pin cannot compile at 3b2d758 (M37 fold-2 precedent —
+        // 4-arg logger ctor, so this pin cannot compile at 3b2d758 (fold-2 precedent —
         // base-incompatible warning pins, noted on the row).
         var time = new FakeTimeProvider();
         var handler = new StubHttpHandler(Route(jwks: JwksJson(),

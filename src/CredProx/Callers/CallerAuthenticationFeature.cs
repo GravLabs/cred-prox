@@ -17,7 +17,7 @@ namespace CredProx;
 /// <remarks>
 /// <para>
 /// The stage consults every registered <see cref="ICallerAuthenticator"/> in registration
-/// order (ADR-0005); the first <see cref="CallerAuthenticationOutcome.Authenticated"/> or
+/// order; the first <see cref="CallerAuthenticationOutcome.Authenticated"/> or
 /// <see cref="CallerAuthenticationOutcome.Refused"/> outcome wins, and when all answer
 /// <see cref="CallerAuthenticationOutcome.NoCredential"/> the request ends unauthenticated.
 /// What the credential is — an API key, a caller token, anything a host registers — is the
@@ -62,7 +62,7 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
         }
 
         // Registration order decides which authenticator sees the request first; the first
-        // authenticated-or-refused outcome wins (ADR-0005). Exceptions from an
+        // authenticated-or-refused outcome wins. Exceptions from an
         // authenticator propagate untouched — a broken authenticator is a host bug, not
         // an unauthenticated request.
         CallerAuthenticationResult? won = null;
@@ -83,7 +83,6 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             // Fail closed on the identity itself: an authenticated caller the configured
             // registry does not know answers the same generic 401 an unknown key holder
             // gets — no authenticator can mint callers the configuration never declared.
-            // (ADR-0004/ADR-0005: registering an authenticator brings the caller policy.)
             if (context.RequestServices.GetService<CallerRegistryProvider>() is { } registryProvider
                 && !registryProvider.Current.TryGet(identity.CallerId, out _))
             {
@@ -97,13 +96,13 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             // Publish the caller identity in one shape whichever authenticator won, so the
             // allow-list, the caller: partition and the policy all read the same record: a
             // fresh principal carrying exactly the caller claims (the winning credential
-            // itself stays out of it — see PresentedCredentialHeader), the identity feature,
+            // itself stays out of it — see PresentedCredentialHeader), the identity feature
             // the scope set when the credential type carries one, and the presented-header
             // marker when the credential arrived in a request header.
             if (won.Principal is { } carried)
             {
                 // The credential's own principal stays visible so host middleware keeps
-                // seeing its raw claims (M39); the caller identity is added as one more
+                // seeing its raw claims; the caller identity is added as one more
                 // identity, in the same shape the synthesized principal uses. The
                 // credprox.* claims belong to this stage alone: a carried principal
                 // that already names a caller would outrank the registry-verified
@@ -131,7 +130,7 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             if (won.Scopes is { } scopes)
             {
                 // Set even when empty: a credential carrying no scopes locks out the
-                // caller's named rules (ADR-0004 clause 3, fail closed).
+                // caller's named rules.
                 context.Features.Set(new CallerRequestScopes(scopes));
             }
 
@@ -175,7 +174,7 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
 
     // "A valid caller API key or caller token is required." — composed over every
     // registered authenticator's hint, in registration order, so the stage names what the
-    // host accepts without naming any credential type itself (ADR-0005).
+    // host accepts without naming any credential type itself.
     private static string RequirementText(HttpContext context)
     {
         string? composed = null;

@@ -22,7 +22,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 outcome B end to end: a validated caller token (stock JWT bearer, offline keys —
+/// outcome B end to end: a validated caller token (stock JWT bearer, offline keys —
 /// Authority nulled, RSA signing key supplied directly) maps through the registered
 /// mapper to a caller; the caller's own Authorization header never reaches the upstream
 /// on the token path (the vendor credential is what the upstream sees); an unlisted
@@ -42,7 +42,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
 
     /// <summary>Stand-in for a host's own validation keys (Microsoft.Identity.Web,
     /// another OIDC issuer, introspection) registered through the registerScheme swap
-    /// point (M39, ADR-0004). Deliberately a different key than the config-side issuer.</summary>
+    /// point. Deliberately a different key than the config-side issuer.</summary>
     private static readonly RSA CustomHostRsa = RSA.Create(2048);
 
     private static Action<AuthenticationBuilder> CustomHandlerScheme(RSA key) => builder => builder.AddJwtBearer(
@@ -110,7 +110,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
     /// token-only. The partition allow-list covers all three so the vendor account
     /// resolves per caller whichever scheme authenticated. agent-1 and agent-3 declare
     /// one catch-all entry NAMED 'proxy-call': a token must carry that role to get
-    /// through (fold-2 ruling — on the token path only a named match admits), while the
+    /// through, while the
     /// key path ignores the name entirely.</summary>
     private static Dictionary<string, string?> CallerEntries() => new()
     {
@@ -418,7 +418,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task KeyAndBearer_KeyWins_CallerBearerNowStripped()
     {
-        // Superseded by M47 F-4 (the deliberate default change): the key still wins
+        // Superseded by (the deliberate default change): the key still wins
         // authentication, but the caller's own Authorization no longer rides on any
         // route — the key path and the token path now behave alike upstream. A host
         // that wants the old ride opts the route in with
@@ -455,7 +455,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
     public async Task KeyOnlyHost_KeepsTheExactLegacy401Detail()
     {
         // A host that never ran AddCredProxCallerTokenAuthentication keeps the original
-        // problem detail text — byte-for-byte, no "or caller token". R1 (M49) refuses a
+        // problem detail text — byte-for-byte, no "or caller token". refuses a
         // token-only caller on such a host at startup, so agent-3 gets a key here — the
         // test is about the 401 detail, not about the refusal.
         ResetUpstream();
@@ -475,7 +475,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
         Assert.DoesNotContain("caller token", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ---- M39 outcome C: roles/scp intersect the caller's named rules end to end ----
+    // - outcome C: roles/scp intersect the caller's named rules end to end ----
 
     /// <summary>agent-4 is token-only with two NAMED rules: plain-read admits one
     /// segment under /plain, plain-admin admits one segment under /plain/admin.</summary>
@@ -579,7 +579,7 @@ public sealed class CallerTokenIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RegisterScheme_HostHandlerAdmitsItsOwnKey_DefaultIssuerKeyRefused()
     {
-        // The swap point (M39, ADR-0004): the host validates with its own handler and
+        // The swap point: the host validates with its own handler and
         // its own keys; CredProx still maps the validated principal to a caller, still
         // enforces named rules, and never answers 500. The config-side Authority/Audience
         // stay untouched — the custom handler ignores them.

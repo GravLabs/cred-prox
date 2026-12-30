@@ -8,7 +8,7 @@ namespace CredProx.Tests;
 /// The packed <c>releaseNotes</c> is plain text on the nuget.org package page and the documented
 /// field is a description of this release, so it leads with the version. MSBuild expands a property
 /// at assignment: a <c>PackageReleaseNotes</c> declared before <c>build/Version.props</c> is imported
-/// silently ships "Changes in :" — the M44 must-fix proved it on packed bytes, and nothing that ran
+/// silently ships "Changes in:" — the must-fix proved it on packed bytes, and nothing that ran
 /// green could see it. This guard evaluates both properties for every packable project the same way
 /// a pack does and pins that the version actually lands in the string.
 /// </summary>

@@ -267,7 +267,7 @@ all suites and a nightly schedule.
   to a line without new instrumentation. Left as the committed cost of the current
   design, not a regression.
 
-## Accepted allocation variance — 0.19.0
+## The 0.19.0 caller-budget allocation, found and removed
 The 0.19.0 release-gate pass (against `baselines/0.18.1`, quiet-gated at load1 0.99,
 2026-12-29 UTC) compared 17 methods with `FAIL=3`, each a few dozen bytes past the flat
 +32 B allowance:
@@ -276,10 +276,28 @@ The 0.19.0 release-gate pass (against `baselines/0.18.1`, quiet-gated at load1 0
 | `Metered` | 11,434 B | 11,485 B | +51 B |
 | `MeteredUsage` | 20,785 B | 20,829 B | +44 B |
 | `PlainYarp` | 5,690 B | 5,737 B | +47 B |
-`PlainYarp` runs plain YARP with no CredProx code, and it moved by the same amount, so
-these deltas are measurement variance on a shared machine, not a cost of the 0.19.0
-changes. An independent re-run measured `PlainYarp` inside its allowance and the two
-metering arms at +40 B and +42 B. The other fourteen methods measured unchanged, inside
-their allowances, or better; `OAuthCacheHit` carries its usual timing WARN. The owner
-accepted this result for the release; the baseline rotates to the `0.19.0` bytes at the
-post-publish refresh.
+
+The release notes first called these deltas measurement variance, because the
+`PlainYarp` arm (no CredProx code) moved by a similar amount in that one pass. That was
+wrong for the two metering arms. The committed baselines and three later runs put
+`Metered` at +41 B (11,434 B to 11,475 B) and `MeteredUsage` at +42 B (20,785 B to
+20,827 B) per request, with `PlainYarp` unchanged; `OpsNoMetering` read +15 B.
+
+The cause is one object: the per-caller budget stage (`CallerBudgetFeature.ApplyAsync`)
+gained a response-completion callback in 0.19.0 that releases a held inbound window.
+The callback captured the caller identity and cluster key, so the compiler allocated its
+closure (40 B on x64) at the top of `ApplyAsync`, on every request that passes the stage,
+including callers with no limits that never register the callback. Every metering arm
+authenticates with a caller key, so each paid it. The cost is the same 40 B on
+`OpsNoMetering`; its +15 B reading is run-to-run spread on an end-to-end benchmark whose
+per-request figure also carries host and client allocations.
+
+It was not part of a security fix. The callback now lives in its own method, so the
+closure is built only when a window is actually held, and the stage allocates nothing for
+a caller without limits; behaviour is unchanged. A unit test in the core battery
+(`CallerBudgetFeatureTests.CallerWithoutLimits_AllocatesNothing`) measures the stage's
+allocation exactly (40 B before the change, 0 B after) and fails if it returns. One
+run after the change, on a heavily loaded host, measured `Metered` at 11,401 B,
+`MeteredUsage` at 20,810 B and `OpsNoMetering` at 11,041 B, each at or below the 0.18.1
+baseline plus the +32 B allowance. The baseline rotates to the `0.19.0` bytes at the
+post-publish refresh, so the next release gate should read these arms about 40 B lower.

@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="TokenCacheOptions">: the setter guards were
+/// mutation triage for <see cref="TokenCacheOptions">: the setter guards were
 /// NoCoverage in the sweep — a config typo (RefreshFraction 8, negative skew) must
 /// refuse at binding time with the range named, never bind and silently change
 /// refresh behaviour.

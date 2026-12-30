@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 namespace CredProx;
 
 /// <summary>
-/// Startup validation for <see cref="JwtAssertionOptions"/>: exactly one signing material,
+/// Startup validation for <see cref="JwtAssertionOptions"/>: exactly one signing material
 /// the claim essentials, a coherent exchange mode, and sane lifetimes — so a broken
 /// signing config fails at startup, not at the first vendor call.
 /// </summary>
@@ -37,8 +37,9 @@ internal sealed class JwtAssertionOptionsValidator : IValidateOptions<JwtAsserti
         {
             failures.Add("TokenEndpoint is required.");
         }
-        else if (!Uri.TryCreate(options.TokenEndpoint, UriKind.Absolute, out var uri) ||
-                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        else if (!IsTemplateEndpoint(options.TokenEndpoint)
+            && (!Uri.TryCreate(options.TokenEndpoint, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
         {
             failures.Add("TokenEndpoint must be an absolute http(s) URL.");
         }
@@ -70,4 +71,10 @@ internal sealed class JwtAssertionOptionsValidator : IValidateOptions<JwtAsserti
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;
     }
+
+    // The documented secret and template forms are expanded per request, so they are
+    // not absolute URLs and must not be judged as one.
+    private static bool IsTemplateEndpoint(string endpoint) =>
+        endpoint.StartsWith("secret:", StringComparison.Ordinal)
+        || endpoint.Contains("{secret:", StringComparison.Ordinal);
 }

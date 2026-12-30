@@ -15,7 +15,7 @@ namespace CredProx;
 /// The key value is hashed with SHA-256 and compared to every stored hash with
 /// the span overload of
 /// <see cref="System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.ReadOnlySpan{System.Byte}, System.ReadOnlySpan{System.Byte})"/>
-/// — every entry is visited even after a match, so neither the key value nor its
+/// every entry is visited even after a match, so neither the key value nor its
 /// position in the set leaks through timing. Expired keys fail like unknown ones.
 /// (The cref names the overload: on net11.0 an unqualified reference is ambiguous
 /// against the newer (span, byte) overload, and CS0419 is an error under this

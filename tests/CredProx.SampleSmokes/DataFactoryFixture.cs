@@ -166,7 +166,7 @@ public sealed class DataFactoryFixture : IAsyncLifetime
         return (repoRoot, sampleBin);
     }
 
-    // The compose stack mounts ./certs; generate-certs.sh is idempotent (CA and server
+    // The compose stack mounts./certs; generate-certs.sh is idempotent (CA and server
     // cert created once), so a run that finds no PKI writes one before `up`.
     private void EnsureTestPki()
     {
@@ -318,7 +318,7 @@ public sealed class DataFactoryFixture : IAsyncLifetime
     // rules exactly, so it carries read-records and read-orders.
     public string ValidToken() => Issue(roles: new[] { "read-records", "read-orders" });
 
-    // Walks the pagination rule Data Factory would apply: page 1, 2, 3 ... until the
+    // Walks the pagination rule Data Factory would apply: page 1, 2, 3... until the
     // vendor answers an empty items array. Returns every item id in arrival order.
     public async Task<List<string>> WalkPagesAsync(string path, string token)
     {

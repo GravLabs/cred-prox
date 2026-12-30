@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Path-pattern semantics for caller operation allow-lists (§5.2 "Operation allow-lists"):
+/// Path-pattern semantics for caller operation allow-lists:
 /// ordinal case-sensitive matching, <c>*</c> = one non-empty segment, trailing <c>**</c> =
 /// zero or more, and the traversal/encoding refusals of <see cref="PathPatterns.IsSafePath"/>.
 /// </summary>
@@ -13,7 +13,7 @@ public sealed class PathPatternsTests
     [Theory]
     [InlineData("/reports", "/reports", true)]
     [InlineData("/reports/", "/reports", true)]           // trailing slash not distinct
-    [InlineData("/reports", "/reports/", true)]           // ... on either side
+    [InlineData("/reports", "/reports/", true)]           //. on either side
     [InlineData("/reports/q1", "/reports/*", true)]
     [InlineData("/reports", "/reports/*", false)]         // * needs one segment
     [InlineData("/reports/q1/q2", "/reports/*", false)]   // * is exactly one

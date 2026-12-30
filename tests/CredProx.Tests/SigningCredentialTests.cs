@@ -6,13 +6,13 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Startup validation for the M9 signing credential types (§3.5: bad config fails at
+/// Startup validation for the signing credential types (: bad config fails at
 /// startup, not at the first vendor call) and the <see cref="HmacProvider"/>'s key
 /// resolution (signature-style: the key resolves but is never attached).
 /// </summary>
 public sealed class SigningCredentialTests
 {
-    // ---- JwtAssertionOptionsValidator ----
+    // - JwtAssertionOptionsValidator ----
 
     private static JwtAssertionOptions ValidJwtOptions() => new()
     {
@@ -61,7 +61,7 @@ public sealed class SigningCredentialTests
         Assert.Contains(failures, f => f.Contains("Lifetime"));
     }
 
-    // ---- HmacOptionsValidator ----
+    // - HmacOptionsValidator ----
 
     private static HmacOptions ValidHmacOptions() => new()
     {
@@ -120,7 +120,7 @@ public sealed class SigningCredentialTests
         Assert.Contains(failures, f => f.Contains("SignatureHeader"));
     }
 
-    // ---- HmacProvider ----
+    // - HmacProvider ----
 
     [Fact]
     public async Task HmacProvider_ResolvesTheKey()

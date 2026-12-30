@@ -40,6 +40,13 @@ public sealed class HeaderPartitionSource : IPartitionSource
             return new((string?)null);
         }
 
+        // More than one value is a malformed partition claim: the vendor may read
+        // another line than the one CredProx routed on, so refuse rather than pick.
+        if (values.Count != 1)
+        {
+            return new((string?)null);
+        }
+
         return new(values[0]);
     }
 }

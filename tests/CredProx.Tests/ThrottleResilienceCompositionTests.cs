@@ -12,7 +12,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M8 chain composition (§8.4, design note): the outbound pipeline is
+/// chain composition: the outbound pipeline is
 /// throttle → resilience → token-refresh → transport, deterministic regardless of
 /// feature registration order — first processed is innermost, so resilience (Order 0)
 /// wraps the refresh handler and throttling (Order 10) wraps resilience. One throttle
@@ -57,7 +57,7 @@ public sealed class ThrottleResilienceCompositionTests
     {
         var time = new FakeTimeProvider();
         var throttle = new CredProxThrottleFeature(new ClusterThrottleRegistry(new ThrottleOptions(), time), time);
-        var resilience = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance));
+        var resilience = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System));
         return (throttle, resilience);
     }
 
@@ -113,7 +113,7 @@ public sealed class ThrottleResilienceCompositionTests
         Assert.Equal("CredProx.Operations", resilience.GetType().Assembly.GetName().Name);
 
         // The Hmac sign stage still precedes the outbound pipeline; the package that
-        // shipped it joined the core at 0.15 (ADR-0007), the split across packages is
+        // shipped it joined the core at 0.15, the split across packages is
         // now sign (core) against throttle and resilience (Operations).
         var configuration = TestConfig.Root(
             ("CredProx:Credentials:signer:Type", "Hmac"),
@@ -145,7 +145,7 @@ public sealed class ThrottleResilienceCompositionTests
 }
 
 /// <summary>
-/// <c>AddCredProxThrottling</c> / <c>AddCredProxResilience</c> (§8.4): features register,
+/// <c>AddCredProxThrottling</c> / <c>AddCredProxResilience</c>: features register,
 /// and nonsense limits fail fast at startup through the options validators.
 /// </summary>
 public sealed class ThrottleResilienceRegistrationTests

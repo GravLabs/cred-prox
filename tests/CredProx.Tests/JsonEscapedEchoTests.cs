@@ -44,7 +44,7 @@ public sealed class JsonEscapedEchoTests
         return await response.Content.ReadAsStringAsync();
     }
 
-    // ---- the controls: what already works must keep working ----
+    // - the controls: what already works must keep working ----
 
     [Fact]
     public async Task PlainEcho_Control_StillScrubbed()
@@ -58,7 +58,13 @@ public sealed class JsonEscapedEchoTests
         Assert.Equal("""{"u":"[redacted]"}""", await Scrubbed("""{"u":"YWJj%2Bde%2Ff%3D%3Dghij"}""", B64ish));
     }
 
-    // ---- the escaped shapes that currently walk through ----
+    [Fact]
+    public async Task ShortEscapedEcho_IsRedacted()
+    {
+        Assert.Equal("""{"k":"[redacted]"}""", await Scrubbed("""{"k":"a\/b+c"}""", "a/b+c"));
+    }
+
+    // - the escaped shapes that currently walk through ----
 
     [Fact]
     public async Task EscapedEcho_LowercaseHex_Scrubbed_AndBodyStillParses()
@@ -92,7 +98,7 @@ public sealed class JsonEscapedEchoTests
             await Scrubbed("""{"k":"\u0053UPERVENDORCRED123"}""", Ascii));
     }
 
-    // ---- multi-byte secret characters match through escapes too ----
+    // - multi-byte secret characters match through escapes too ----
 
     [Fact]
     public async Task EscapedEcho_TwoAndThreeByteSecretChars_Scrubbed_AndBodyStillParses()
@@ -112,7 +118,7 @@ public sealed class JsonEscapedEchoTests
         using var _ = JsonDocument.Parse(scrubbed);
     }
 
-    // ---- malformed escapes are ordinary text, never an exception ----
+    // - malformed escapes are ordinary text, never an exception ----
 
     [Fact]
     public async Task MalformedEscapes_NeverThrow_AndRawEchoInSameBodyStillScrubbed()
@@ -122,7 +128,7 @@ public sealed class JsonEscapedEchoTests
         Assert.Equal("""{"n":"tail\uXYZ and \u and \00 and \ud800 and \ud800\u0041","k":"[redacted]"}""", scrubbed);
     }
 
-    // ---- the error path: the normaliser must only ever see a scrubbed body ----
+    // - the error path: the normaliser must only ever see a scrubbed body ----
 
     [Fact]
     public async Task VendorError_EscapedEcho_VendorDetailCarriesNoSecret()

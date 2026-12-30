@@ -9,7 +9,7 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// The scrubber still passes bodies it cannot open straight through — what changed
-/// (M45 security finding F-3) is that the operator hears about the class of response,
+/// is that the operator hears about the class of response,
 /// once per route and shape, so a vendor echoing through an unopenable body is visible
 /// instead of silently inert. The warning names the class, never the body.
 /// </summary>

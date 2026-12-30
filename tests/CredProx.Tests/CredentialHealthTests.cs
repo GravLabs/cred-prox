@@ -19,7 +19,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M7 credential health story (§4 "Credential health", §5.2 "Credential health"):
+/// The credential health story:
 /// an expiring certificate is <c>Degraded</c> N days before expiry and <c>Unhealthy</c>
 /// once expired; a failed token probe is <c>Unhealthy</c> and recovers on the next
 /// successful round; probes go through the token cache, so a valid cached token costs no
@@ -52,7 +52,7 @@ public sealed class CredentialHealthTests
         return request.CreateSelfSigned(notAfter - TimeSpan.FromDays(365), notAfter);
     }
 
-    // ---- TokenObtainableProbe ---------------------------------------------------------
+    // - TokenObtainableProbe ---------------------------------------------------------
 
     private static CredentialRegistryProvider TokenProbeRegistry(
         Dictionary<string, string?> entries,
@@ -61,7 +61,11 @@ public sealed class CredentialHealthTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
         var services = new ServiceCollection();
-        services.AddCredProxTokenCache(configureCache);
+        services.AddCredProxTokenCache();
+        if (configureCache is not null)
+        {
+            services.Configure(configureCache);
+        }
         services.AddCredProxConfigurationSecrets(config);
         services.AddCredProxBuiltInCredentials();
         services.AddCredProxOAuth();
@@ -142,7 +146,7 @@ public sealed class CredentialHealthTests
     [Fact]
     public async Task TokenProbe_RespectsTokenCache_NoExtraVendorCalls()
     {
-        // §5.2: "probes respect the token cache — no extra token calls when a valid
+        // "probes respect the token cache — no extra token calls when a valid
         // token is cached". The probe resolves through GetCredential, which is the same
         // cache-backed path the attach stage uses.
         var handler = new StubHttpHandler((_, _) => TokenJson("cached-token"));
@@ -171,7 +175,7 @@ public sealed class CredentialHealthTests
         Assert.Equal(2, handler.Requests.Count); // second round served from the cache
     }
 
-    // ---- CertificateExpiryProbe -------------------------------------------------------
+    // - CertificateExpiryProbe -------------------------------------------------------
 
     private static ConnectionRegistryProvider ConnectionsWithCert(string connection, DateTimeOffset notAfter)
     {
@@ -195,7 +199,7 @@ public sealed class CredentialHealthTests
     [Fact]
     public async Task CertProbe_ExpiringWithinWindow_IsDegraded()
     {
-        // §5.2: "an expiring certificate yields Degraded N days before expiry".
+        // "an expiring certificate yields Degraded N days before expiry".
         var probe = new CertificateExpiryProbe(
             ConnectionsWithCert("health-cert-soon", DateTimeOffset.UtcNow.AddDays(5)),
             new CredProxHealthOptions { CertWarningDays = 30 },
@@ -241,9 +245,12 @@ public sealed class CredentialHealthTests
             ["health-cert-unloaded"] = unloaded,
         });
         var provider = ConnectionsWithCert("health-cert-ok", DateTimeOffset.UtcNow.AddDays(365));
-        typeof(ConnectionRegistryProvider)
+        var reloading = typeof(ConnectionRegistryProvider)
+            .GetField("_registry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(provider)!;
+        reloading.GetType()
             .GetField("_current", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .SetValue(provider, registry);
+            .SetValue(reloading, registry);
 
         var probe = new CertificateExpiryProbe(
             provider,
@@ -312,7 +319,7 @@ public sealed class CredentialHealthTests
         return listener;
     }
 
-    // ---- The probe loop ---------------------------------------------------------------
+    // - The probe loop ---------------------------------------------------------------
 
     private static async Task WaitForAsync(Func<bool> condition, string what)
     {
@@ -426,7 +433,7 @@ public sealed class CredentialHealthTests
     public async Task ProbeLoop_ThrowingProbe_DescriptionCarriesExceptionType_NotTheMessage()
     {
         // A probe's exception message may carry provider secret values; the published
-        // description reports only the exception type. M45 security finding R-2.
+        // description reports only the exception type. security finding.
         const string Marker = "kv-READ-FAILED-MARKER-9c41e7";
         var time = new FakeTimeProvider();
         var probe = new FakeProbe("leaking-probe", () =>
@@ -510,7 +517,7 @@ public sealed class CredentialHealthTests
                 && Equals(m.Tags["credprox.kind"], "probe"));
     }
 
-    // ---- The ASP.NET Core health check ------------------------------------------------
+    // - The ASP.NET Core health check ------------------------------------------------
 
     [Fact]
     public async Task HealthCheck_NoRoundsYet_IsHealthy()
@@ -554,7 +561,7 @@ public sealed class CredentialHealthTests
         Assert.False(result.Data.ContainsKey("ok"));
     }
 
-    // ---- Registration -----------------------------------------------------------------
+    // - Registration -----------------------------------------------------------------
 
     [Fact]
     public async Task AddCredProxHealthProbes_RegistersBuiltInsLoopAndCheck()
@@ -596,10 +603,9 @@ public sealed class CredentialHealthTests
         // not get a "credprox" entry reporting Healthy without ever probing. The options,
         // the built-in probe descriptors and the snapshot stay registered so a host can
         // still resolve them.
-        //
         // What the health pipeline actually reads is IOptions<HealthCheckServiceOptions>
-        // .Value.Registrations, not a service descriptor, so both halves assert on that
-        // list in the host's own shape — the host calls AddHealthChecks() itself first.
+        // Value.Registrations, not a service descriptor, so both halves assert on that
+        // list in the host's own shape — the host calls AddHealthChecks itself first.
         // The enabled control in the same cell keeps the disabled assert honest: it proves
         // the instrument sees "credprox" there when the feature is on, so the absence in
         // the disabled provider is the switch and not an instrument that matches nothing.

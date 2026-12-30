@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.LoadTests;
 
 /// <summary>
-/// §5.2 "Resilience" under load: sustained failures open the cluster's circuit breaker
+/// "Resilience" under load: sustained failures open the cluster's circuit breaker
 /// and the open circuit sheds concurrent callers without touching the upstream; when the
 /// upstream recovers, the half-open probe closes the circuit and load flows again.
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class CircuitBreakerLoadTests
             FailureRatio = 0.5,
             SamplingDuration = TimeSpan.FromSeconds(10),
             BreakDuration = TimeSpan.FromMilliseconds(500),
-        }, NullLogger<ClusterResilienceRegistry>.Instance);
+        }, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
         using var client = new HttpClient(
             new CredProxResilienceHandler(new TailHandler(upstream), registry.GetOrCreate("load")));
 

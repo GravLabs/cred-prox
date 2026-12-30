@@ -3,8 +3,8 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="PrefixThenRestStream"/>: the dispose path is the
-/// one behaviour the passthrough wrapper owes its callers (§5.2 byte-identical forwarding
+/// mutation triage of <see cref="PrefixThenRestStream"/>: the dispose path is the
+/// one behaviour the passthrough wrapper owes its callers (byte-identical forwarding
 /// includes cleaning up the vendor stream), and mutation triage found no witness.
 /// </summary>
 public sealed class PrefixThenRestStreamSurvivorTests

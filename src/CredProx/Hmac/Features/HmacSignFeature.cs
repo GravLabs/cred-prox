@@ -142,7 +142,7 @@ public sealed class HmacSignFeature : IRequestFeature
         }
         catch (Exception ex)
         {
-            // M45 security finding F-5: the signing provider may be a third party; the
+            // security finding: the signing provider may be a third party; the
             // log names the exception type, never its text.
             await AbortSigningErrorAsync(state, name,
                 $"The HMAC credential '{name}' could not be obtained for this request ({ex.GetType().Name}).")
@@ -159,7 +159,7 @@ public sealed class HmacSignFeature : IRequestFeature
         }
         catch (HmacCanonicalAmbiguousException ex)
         {
-            // Fail closed (same 2026-11-20 boundary-binding decision): an ambiguous canonical
+            // Fail closed: an ambiguous canonical
             // string would sign two distinct requests the same, so nothing goes upstream.
             // The log line is the exception's message, which names the component and never
             // the value that carried the separator.
@@ -174,7 +174,7 @@ public sealed class HmacSignFeature : IRequestFeature
         var signature = HmacSigner.Sign(canonical, key, options);
 
         // Replace, never merge: a caller-supplied signature header is not carried through
-        // (§3.4 header hygiene, same rule as credential attachment).
+        // (header hygiene, same rule as credential attachment).
         state.ProxyRequest.Headers.Remove(options.SignatureHeader!);
         state.ProxyRequest.Headers.Add(
             options.SignatureHeader!,

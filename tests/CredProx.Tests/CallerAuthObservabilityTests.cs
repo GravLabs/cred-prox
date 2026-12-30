@@ -17,11 +17,11 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Operator-facing log lines on the caller-authentication path (M31 mutation triage):
+/// Operator-facing log lines on the caller-authentication path:
 /// the failed-auth warning, the success debug line, and the rebind-success information
 /// line are behaviour an operator greps for — the tests pin their existence, level and
 /// content, and that a failure line never carries the key value. The caller-token
-/// refusal reasons (M39, ADR-0004) are pinned here too, exact-message, so wording
+/// refusal reasons are pinned here too, exact-message, so wording
 /// drift breaks a test instead of silently blinding log-based operations.
 /// </summary>
 public sealed class CallerAuthObservabilityTests

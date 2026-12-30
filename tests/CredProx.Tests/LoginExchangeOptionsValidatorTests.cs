@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Startup validation for <see cref="LoginExchangeOptions"/> (§8.1 session-cookie login):
+/// Startup validation for <see cref="LoginExchangeOptions"/>:
 /// header placement stays as before, cookie placement must name its cookie coherently
 /// (Name or ResponseField, a valid RFC 6265 name, no prefix), and query placement is
 /// refused for this type.
@@ -48,6 +48,18 @@ public sealed class LoginExchangeOptionsValidatorTests
         options.Name = "CRMSESSION";
 
         Assert.True(new LoginExchangeOptionsValidator().Validate("c", options).Succeeded);
+    }
+
+    [Fact]
+    public void RejectsZeroDefaultLifetime()
+    {
+        var options = Valid();
+        options.DefaultLifetime = TimeSpan.Zero;
+
+        var result = new LoginExchangeOptionsValidator().Validate("c", options);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("DefaultLifetime must be positive", result.FailureMessage!, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -136,9 +148,9 @@ public sealed class LoginExchangeOptionsValidatorTests
         Assert.Equal("Bearer ", attachment.Prefix);
     }
 
-    // --- M31 mutation triage: the cookie rules fired but no assertion pinned WHICH
-    // message the operator gets (survivors :59, :65, :69), and two rules never fired
-    // at all (NoCoverage :47 missing endpoint, :75 unsupported method). Each failure
+    // mutation triage: the cookie rules fired but no assertion pinned WHICH
+    // message the operator gets (survivors:59,:65,:69), and two rules never fired
+    // at all (NoCoverage:47 missing endpoint,:75 unsupported method). Each failure
     // message is the operator's fix-it text; a mutant blanking it must not survive. ---
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed class LiveFixtureBuildProofTests
         foreach (var (projectDir, dll, launcher) in LaunchedExecutables)
         {
             // The reference is written relative to THIS csproj: projects under
-            // this directory carry a plain relative path, the rest a ../../ path.
+            // this directory carry a plain relative path, the rest a../../ path.
             var csprojRelative = projectDir.StartsWith("tests/CredProx.LiveTests/", StringComparison.Ordinal)
                 ? projectDir["tests/CredProx.LiveTests/".Length..]
                 : $"../../{projectDir}";
@@ -137,8 +137,8 @@ public sealed class LiveFixtureBuildProofTests
         // actually execs it. The call is read by its QUOTED arguments only: a
         // samples/ or tools/ literal before a bin literal inside one flat
         // Path.Combine call. The receiver spelling is therefore irrelevant —
-        // a repoRoot-rooted and an AppContext.BaseDirectory ..-traversed bin
-        // path are the same launch to this arm; the .. hops drop when the
+        // a repoRoot-rooted and an AppContext.BaseDirectory..-traversed bin
+        // path are the same launch to this arm; the.. hops drop when the
         // directory is joined repo-relative. MEASURED LIMIT, recorded not
         // chased: a bin path whose root is produced by a NESTED call is
         // invisible to this arm — an argument list containing parentheses
@@ -232,7 +232,7 @@ public sealed class LiveFixtureBuildProofTests
         Assert.True(offenders.Count == 0, string.Join("; ", offenders));
     }
 
-    // Every .cs under the project directory, minus build intermediates - a
+    // Every.cs under the project directory, minus build intermediates - a
     // superset of the compiler's set on purpose: the csproj drops Witness/**
     // from compilation, but this scan keeps it, because the witness binary is
     // launched by this project and a roster row earned only there still needs
@@ -282,15 +282,15 @@ public sealed class LiveFixtureBuildProofTests
     }
 
     // internal: the OBSERVED pin in RunnerRunCreatedScanTests shares this exact
-    // strip (post-release item 6) - both guards must read the same code, so the
+    // strip - both guards must read the same code, so the
     // scanner lives once.
     // Both arms read CODE, never raw text. Comment and string state CROSS LINES
-    // (post-release item 5, 2026-11-25): the old line-local cut kept every body
+    // the old line-local cut kept every body
     // line of a multi-line /* */ block that did not start with *, so a call
     // named inside such a block became a phantom declaration. Now: a /* puts the
     // scanner in comment mode that holds until */ (comment bytes are dropped and
     // never toggle string state); a """ raw literal keeps its content VERBATIM
-    // — that content is data another scan reads — and neither quotes nor comment
+    // that content is data another scan reads — and neither quotes nor comment
     // markers inside it can open or close a comment. A // outside a string still
     // ends the line's code; a // inside a quoted literal (any https URL) never
     // does, and inside a quoted literal a backslash escapes the char it
@@ -351,8 +351,8 @@ public sealed class LiveFixtureBuildProofTests
                 if (inString && c == '\\')
                 {
                     // an escape is data: a backslash never lets the char it
-                    // escapes close the string (measured 2026-11-25: a "  \"...
-                    // /**...\""  config assertion closed its string early and
+                    // escapes close the string (measured: a " \"...
+                    // /**...\"" config assertion closed its string early and
                     // the /** inside the URL pattern opened a comment that
                     // ate the rest of the file for every consumer of this
                     // strip):

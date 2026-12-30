@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §3.3 validation: every <c>secret:</c> reference must resolve at startup; a missing one
+/// validation: every <c>secret:</c> reference must resolve at startup; a missing one
 /// produces one <see cref="OptionsValidationException"/> naming the reference, not the value.
 /// </summary>
 public sealed class SecretReferenceValidatorTests

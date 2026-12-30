@@ -10,7 +10,7 @@ namespace CredProx;
 /// <see cref="ICredentialHealthProbe"/> on the configured interval — first round at
 /// startup — swaps the result into the <see cref="CredentialHealthSnapshot"/> and logs
 /// on state transitions only: into Degraded (warning), into Unhealthy (error), and
-/// recovery (information). A probe that throws is an Unhealthy round for that probe,
+/// recovery (information). A probe that throws is an Unhealthy round for that probe
 /// never a crash of the loop.
 /// </summary>
 [Experimental("CREDPROX001")]

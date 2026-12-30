@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The shared retry clone (§8.4): every retry attempt sends a clone because a sent
+/// The shared retry clone: every retry attempt sends a clone because a sent
 /// <see cref="HttpRequestMessage"/> cannot be resent. Headers, version and the message
 /// <c>Options</c> must survive the copy — the credential and refresh features stash their
 /// per-request state there — and the body must come from the pre-captured buffer.

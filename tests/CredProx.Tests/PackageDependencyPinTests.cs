@@ -4,14 +4,14 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// ADR-0007 sells six packages by one rule: install a package for the outside library it
-/// brings. The table below mirrors docs/adr/0007-six-packages-one-entry-point.md decision 1
+/// sells six packages by one rule: install a package for the outside library it
+/// brings. The table below mirrors decision 1
 /// and the measured 0.14.0 table it replaced. A PackageReference added in the wrong place
 /// does not just compile differently - it lands in every consumer's dependency graph through
 /// the package's nuspec dependency group, which is exactly the drift the 0.12 split existed
 /// to prevent. Nothing else reads a csproj, a nuspec or a package graph, so this pin is the
 /// keeper: each package's outside dependencies are exactly its table row, and its internal
-/// edges stay within the core and the abstractions (ADR-0005: never another feature package).
+/// edges stay within the core and the abstractions (: never another feature package).
 /// </summary>
 public sealed class PackageDependencyPinTests
 {
@@ -34,8 +34,8 @@ public sealed class PackageDependencyPinTests
     // the shared framework directory), so they are part of the pinned set, not drift.
     private static readonly Dictionary<string, string[]> InFrameworkReferences = new(StringComparer.Ordinal)
     {
-        // FileExtensions joins at slice 4b: the completeness hold observes file load failures
-        // (lead ruling 2026-11-27 18:03Z, ADR-0010); in the shared framework like its neighbors,
+        // FileExtensions joins at: the completeness hold observes file load failures
+        // in the shared framework like its neighbors,
         // a new nuspec dependency line - disclosed in the CHANGELOG.
         ["CredProx"] = ["Microsoft.Extensions.Http", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Configuration.FileExtensions"],
         ["CredProx.Abstractions"] = [],
@@ -45,7 +45,7 @@ public sealed class PackageDependencyPinTests
         ["CredProx.Testing"] = [],
     };
 
-    // Internal edges allowed by ADR-0007 decision 1 (with ADR-0005): the core takes the
+    // Internal edges allowed by ADR-0007 decision 1: the core takes the
     // abstractions; an add-on takes the core and the abstractions it wires through; the
     // abstractions take nothing. A feature package referenced by another feature package
     // breaks the one-rule package choice, so the set is exact, not a supertype.

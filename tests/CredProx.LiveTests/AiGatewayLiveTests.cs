@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 
 namespace CredProx.LiveTests;
 
-// The M46 unit-2 proof against the real Anthropic API: the shipped AiGateway sample
+// The unit-2 proof against the real Anthropic API: the shipped AiGateway sample
 // host, launched with configuration-only overrides (the README's Anthropic-style
 // repoint — credential header x-api-key with no prefix, anthropic-version via a
 // route transform, address api.anthropic.com) and the machine-local key, answers a

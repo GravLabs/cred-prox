@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Audit lead 11 (NEEDS-VALIDATION §7): when a vendor pushes many tiny SSE events fast,
+/// Audit lead 11: when a vendor pushes many tiny SSE events fast,
 /// one buffer load holds hundreds of whole events, and the caller drains them one read
 /// at a time. The scrubber must not pay for the whole remaining buffer on every emitted
 /// event — the per-emit down-shift made the work quadratic in one coalesced load

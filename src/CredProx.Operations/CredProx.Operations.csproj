@@ -21,8 +21,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CredProx.Tests" />
     <InternalsVisibleTo Include="CredProx.LoadTests" />
-    <!-- M56 security pass: the fuzz targets probe the metering readers' internal gates
-         directly (plan 5.4 shape, same as the core's CredProx.Fuzz grant). -->
+    <!-- The fuzz targets probe the metering readers' internal gates
+         directly (same shape as the core's CredProx.Fuzz grant). -->
     <InternalsVisibleTo Include="CredProx.Fuzz" />
   </ItemGroup>
 

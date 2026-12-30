@@ -15,7 +15,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.ApplyCallerBudget"/> feature (M15, plan §3.7): declared budgets
+/// The <see cref="Stage.ApplyCallerBudget"/> feature: declared budgets
 /// admit exactly <c>PermitsPerInterval</c> requests per window with a
 /// <c>429 credprox.caller_throttled</c> + <c>Retry-After</c> beyond, per-cluster overrides
 /// replace the default field by field, the window is per caller app (key rotation shares
@@ -35,6 +35,23 @@ public sealed class CallerBudgetFeatureTests
             await feature.ApplyAsync(context, default);
             Assert.False(Aborted(context));
         }
+    }
+
+    [Fact]
+    public async Task CallerWithoutLimits_AllocatesNothing()
+    {
+        // The budget stage runs on every caller-authenticated request; a caller
+        // without limits must pass it without a per-request allocation.
+        var (feature, _) = Setup(permits: null);
+        var context = Context();
+        await feature.ApplyAsync(context, default);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var pending = feature.ApplyAsync(context, default);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(pending.IsCompletedSuccessfully);
+        Assert.Equal(0, allocated);
     }
 
     [Fact]
@@ -128,7 +145,7 @@ public sealed class CallerBudgetFeatureTests
     public async Task KeyRotation_SharesTheCallerBudget()
     {
         // The budget belongs to the caller app, not the key: rotating keys mid-window
-        // must not hand out a fresh budget (§3.7).
+        // must not hand out a fresh budget.
         var (feature, _) = Setup(permits: 1);
 
         Assert.False(Aborted(await Apply(feature, keyId: "k1")));
@@ -162,7 +179,7 @@ public sealed class CallerBudgetFeatureTests
     [Fact]
     public void Stage_SitsBetweenDestinationAndShaping()
     {
-        // Ordering properties (§3.7): after AuthorizeOperation (blocked operations
+        // Ordering properties: after AuthorizeOperation (blocked operations
         // consume no budget — the pipeline stops at the first abort) and after
         // ResolveDestination (cluster overrides), before ShapeHeaders/AttachCredential
         // (a rejected request never reaches a token endpoint or the upstream).
@@ -240,7 +257,7 @@ public sealed class CallerBudgetFeatureTests
     [Fact]
     public async Task ClusterId_FallsBackToRouteConfig_WhenClusterFeatureAbsent()
     {
-        // Destination resolution runs before this stage (§3.7), but a host may carry the
+        // Destination resolution runs before this stage, but a host may carry the
         // cluster id on the route alone; per-cluster overrides must still find it.
         var (feature, _) = Setup(permits: 50, clusterOverrides: ("route-only", "1", null));
 

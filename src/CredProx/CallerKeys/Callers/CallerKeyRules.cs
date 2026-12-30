@@ -14,7 +14,7 @@ namespace CredProx;
 /// secret resolver; a reference that cannot be resolved refuses the bind there. A caller
 /// needs at least one authentication path — a declaration-valid key here, or the token
 /// client ids the CredProx.CallerTokens add-on reads. Unknown keys under a <c>Keys</c>
-/// entry fail closed (M14a): a typo would otherwise leave a key half-configured. The core
+/// entry fail closed: a typo would otherwise leave a key half-configured. The core
 /// runs these rules at host start AND on every live configuration change, so a live edit
 /// into a refused shape never takes effect — the previous registry keeps serving. Errors
 /// name the caller and the key id — never a key value or hash.
@@ -40,7 +40,7 @@ internal sealed class CallerKeyRules : ICallerRegistryValidator
             var callerKeyErrors = 0;
             var before = errors.Count;
 
-            // Fail closed on a typo one level under each Keys entry (M14a), exactly as the
+            // Fail closed on a typo one level under each Keys entry, exactly as the
             // core binder did while it read keys: an unknown field is ignored, which would
             // silently weaken the caller's credential.
             foreach (var entry in keysSection.GetChildren())

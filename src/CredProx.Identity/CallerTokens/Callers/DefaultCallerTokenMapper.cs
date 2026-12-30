@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 namespace CredProx;
 
 /// <summary>
-/// The built-in <see cref="ICallerTokenMapper"/> (ADR-0004): the client id is the first
+/// The built-in <see cref="ICallerTokenMapper"/>: the client id is the first
 /// non-empty claim among <see cref="CallerTokenOptions.ClientClaimNames"/> (<c>azp</c>
 /// then <c>appid</c>), matched case-insensitively against the
 /// <c>CredProx:Callers:&lt;id&gt;:TokenClientIds</c> listing frozen into the serving
@@ -19,7 +19,7 @@ namespace CredProx;
 /// <c>scp</c>). No client claim, an unlisted client id, or no caller listing it maps to
 /// nothing: a valid token from an app nobody configured is not a caller. Token freshness
 /// (<see cref="CallerTokenOptions.MaxTokenAge"/>) is enforced by the caller-authentication
-/// stage <em>before</em> this mapper runs (ADR-0004), so replacing the mapper cannot
+/// stage <em>before</em> this mapper runs, so replacing the mapper cannot
 /// drop the bound; that limit is read at startup and changing it requires a restart.
 /// The serving registry generation is read per call, and it carries the client-id
 /// listing its bind accepted: an added client id takes effect on the reload that
@@ -103,8 +103,8 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
 
             var tokenId = FirstClaimValue(principal, ["uti", "jti"]);
             var keyId = tokenId is null ? UnknownKeyId : "token:" + tokenId;
-            // The matched client id rides on the identity so audit records caller id,
-            // client id and token id (ADR-0004) — never the token itself.
+            // The matched client id rides on the identity so audit records caller id
+            // client id and token id — never the token itself.
             return new CallerTokenMapping(
                 new CallerIdentity(definition.CallerId, keyId, clientId),
                 ReadScopes(principal));
@@ -141,9 +141,22 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
                 continue;
             }
 
+            var spaceDelimited = IsSpaceDelimitedScopeClaim(name);
             foreach (var claim in principal.FindAll(name))
             {
-                scopes.Add(claim.Value);
+                if (!spaceDelimited)
+                {
+                    // Role names may contain spaces ("Billing Admin"); splitting them
+                    // would grant "Admin".
+                    scopes.Add(claim.Value);
+                    continue;
+                }
+
+                // Entra and RFC 8693 deliver space-separated scope lists in one claim.
+                foreach (var scope in claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    scopes.Add(scope);
+                }
             }
 
             break;
@@ -151,4 +164,11 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
 
         return scopes;
     }
+
+    // Only the OAuth scope claim types carry a space-delimited list; .NET may map
+    // "scp" to the long URI form.
+    private static bool IsSpaceDelimitedScopeClaim(string claimType) =>
+        string.Equals(claimType, "scp", StringComparison.Ordinal)
+        || string.Equals(claimType, "scope", StringComparison.Ordinal)
+        || string.Equals(claimType, "http://schemas.microsoft.com/identity/claims/scope", StringComparison.Ordinal);
 }

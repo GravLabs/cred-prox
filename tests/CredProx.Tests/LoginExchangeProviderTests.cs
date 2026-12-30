@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Login exchange" row: GET/POST, Basic/Form credentials, token read from raw body,
+/// "Login exchange" row: GET/POST, Basic/Form credentials, token read from raw body,
 /// JSON path, header or cookie; endpoint and credentials are templates expanded per request,
 /// so per-partition secrets resolve correctly and cache entries stay separate.
 /// </summary>
@@ -167,6 +167,28 @@ public sealed class LoginExchangeProviderTests
     }
 
     [Fact]
+    public async Task CookieMode_SkipsADeletedCookie_AndTakesTheNextMatch()
+    {
+        var (provider, _) = Create(new StubHttpHandler((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ignored") };
+            response.Headers.TryAddWithoutValidation("Set-Cookie", "session=; Path=/; Max-Age=0");
+            response.Headers.TryAddWithoutValidation("Set-Cookie", "session=cookie-token; Path=/; HttpOnly");
+            return response;
+        }));
+
+        var options = new LoginExchangeOptions
+        {
+            LoginEndpoint = "https://vendor.example/login",
+            Response = LoginExchangeResponse.Cookie,
+            ResponseField = "session",
+        };
+
+        Assert.Equal("cookie-token", await provider.GetCredentialAsync(
+            options, TestSecrets.AccessorFor(new()), Context(), default));
+    }
+
+    [Fact]
     public async Task PerPartitionSecrets_UseSeparateCacheEntriesAndSecrets()
     {
         var (provider, handler) = Create(new StubHttpHandler((_, index) =>
@@ -216,7 +238,7 @@ public sealed class LoginExchangeProviderTests
     {
         var (provider, _) = Create(new StubHttpHandler(HttpStatusCode.OK, "   "));
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAsync<TokenValidationException>(() =>
             provider.GetCredentialAsync(AcmeOptions(), AcmeSecrets(), Context(), default).AsTask());
 
         Assert.Contains("empty", error.Message);
@@ -236,7 +258,7 @@ public sealed class LoginExchangeProviderTests
         Assert.Contains("PUT", error.Message);
     }
 
-    // --- M31 mutation triage: every failure message here is the operator's diagnosis
+    // mutation triage: every failure message here is the operator's diagnosis
     // of a live vendor response shape; none was asserted, and the runtime guards
     // (null args, missing endpoint, empty templates) had no test at all. ---
 
@@ -320,7 +342,7 @@ public sealed class LoginExchangeProviderTests
         var options = AcmeOptions();
         options.Response = LoginExchangeResponse.RawBody;
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAsync<TokenValidationException>(() =>
             provider.GetCredentialAsync(options, AcmeSecrets(), Context(), default).AsTask());
 
         Assert.Contains("credential 'acme' has an empty response body", error.Message, StringComparison.Ordinal);
@@ -376,11 +398,11 @@ public sealed class LoginExchangeProviderTests
     [Fact]
     public void AValuelessHeader_IsNotTreatedAsPresent_EquivalenceBasisForFirstVsFirstOrDefault()
     {
-        // :184 FirstOrDefault -> First survived as an EQUIVALENCE mutant, and this is
+        // 184 FirstOrDefault -> First survived as an EQUIVALENCE mutant, and this is
         // the evidence: the BCL never reports a zero-value header as present, so the
-        // value list at :184 is non-empty whenever FirstOrDefault is reached and First
+        // value list at:184 is non-empty whenever FirstOrDefault is reached and First
         // can never see an empty sequence. If a future runtime changes this contract,
-        // this test goes red and the equivalence row in the M31 report is re-opened.
+        // this test goes red and the equivalence row in the report is re-opened.
         var response = new HttpResponseMessage(HttpStatusCode.OK);
         response.Headers.Add("X-Auth-Token", Array.Empty<string>());
 
@@ -446,7 +468,7 @@ public sealed class LoginExchangeProviderTests
     [Fact]
     public async Task UndefinedResponseMode_FailsNamingTheValue()
     {
-        // Same binder quirk as TokenExchangeMode (M27 review N1): an undefined enum
+        // Same binder quirk as TokenExchangeMode: an undefined enum
         // NUMBER reaches the provider; the default arm's message is the diagnosis.
         var (provider, _) = Create(new StubHttpHandler(HttpStatusCode.OK, "t"));
 

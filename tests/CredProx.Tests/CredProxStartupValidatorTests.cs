@@ -11,7 +11,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The startup gate (§3.3 "Validation"): registries bind eagerly, secret declarations are
+/// The startup gate: registries bind eagerly, secret declarations are
 /// shape-checked, and every YARP <c>CredProx.*</c> metadata reference resolves — all
 /// problems arrive in one failure, naming references, never values.
 /// </summary>
@@ -247,7 +247,7 @@ public sealed class CredProxStartupValidatorTests
             entries["CredProx:Credentials:contoso:ClientSecret"] = "secret:contoso-key";
             entries["CredProx:Credentials:contoso:Connection"] = "nowhere";
             // Name and Secret are StaticKey keys (OAuth uses ClientSecret and computes
-            // Name). M16 rejects the leftovers, so the switch drops them — the connection
+            // Name). rejects the leftovers, so the switch drops them — the connection
             // error below is the point of this test.
             entries.Remove("CredProx:Credentials:contoso:Name");
             entries.Remove("CredProx:Credentials:contoso:Secret");
@@ -335,7 +335,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task PresetIntroducedSecret_UnconfiguredAtHost_FailsStartup()
     {
-        // §5.2 "Presets" through the hosted gate: the scan runs on the preset-composed
+        // "Presets" through the hosted gate: the scan runs on the preset-composed
         // view, so a secret reference the preset introduces must resolve through the
         // host's secret source exactly like one the host wrote itself.
         var configuration = Config(
@@ -396,7 +396,7 @@ public sealed class CredProxStartupValidatorTests
         await validator.StartAsync(default);
     }
 
-    // --- M31 mutation triage: the eager-resolution catches and the caller-route /
+    // mutation triage: the eager-resolution catches and the caller-route /
     // dynamic-shape edges. Every registry whose bind can throw gets a witness that its
     // failures land in the collected startup report (a swallowed catch would turn a
     // loud startup failure back into a first-request surprise); the caller operation
@@ -467,7 +467,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task BrokenKillSwitchSection_LandsInStartupReport()
     {
-        // M18: an unreadable switch is a startup failure, never an unarmed switch.
+        // an unreadable switch is a startup failure, never an unarmed switch.
         var configuration = Config();
         using var services = BuildServices(
             configuration,
@@ -584,7 +584,7 @@ public sealed class CredProxStartupValidatorTests
         Assert.DoesNotContain(_logger.Messages, m => m.Contains("fully-dynamic", StringComparison.Ordinal));
     }
 
-    // ---- the CredProx.Operations add-on refusal (ADR-0005): a configured operations
+    // - the CredProx.Operations add-on refusal: a configured operations
     // section without its feature fails startup naming the package, never sits inert ----
 
     [Fact]
@@ -655,7 +655,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task MeteringSection_WithoutTheOperationsAddOn_RefusesAtStartup()
     {
-        // M50 fold LOW-3: refusing with the package message (not the unknown-section text)
+        // fold LOW-3: refusing with the package message (not the unknown-section text)
         // is also the witness that "Metering" rides CoreSections — an unknown section is
         // rejected as unknown, never as a missing package.
         var configuration = Config(("CredProx:Metering:MaxUsageParseBytes", "1048576"));
@@ -673,7 +673,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task MeteringSection_WithTheResponseFeatureRegistered_IsAccepted()
     {
-        // M50 fold LOW-3: the acceptance arm of the same gate — with the add-on's response
+        // fold LOW-3: the acceptance arm of the same gate — with the add-on's response
         // feature registered, a configured CredProx:Metering starts cleanly.
         var configuration = Config(("CredProx:Metering:MaxUsageParseBytes", "1048576"));
         using var services = BuildServices(configuration, mutateServices: s =>
@@ -734,7 +734,7 @@ public sealed class CredProxStartupValidatorTests
     {
         // Observed configuration-layer fact behind the refusal's predicate: every
         // childless shape the audit names — scalar value, null value, and empty object
-        // — materializes as a key entry (the empty object and the null as null-valued
+        // materializes as a key entry (the empty object and the null as null-valued
         // keys), none as children. So a key-presence check reaches all three shapes,
         // and none of them is the truly-absent shape the leg stays off for. Checked
         // once here at the layer that decides it, not assumed.
@@ -808,10 +808,10 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task CoreOnlyHost_EnumerableFeatureReadsAreNull_SectionStillRefused()
     {
-        // F-5 (4c) validator :296/:299/:302 (mutants 5107/5109/5111, fold survivors).
+        // (4c) validator:296/:299/:302 (mutants 5107/5109/5111, fold survivors).
         // A core-only host has no registrations for the add-on's abstractions, and
         // MS.DI GetService(typeof(IEnumerable<T>)) returns NULL at zero registrations
-        // (GetServices<T>() is the non-null API) - the "?? []" fallbacks are live code,
+        // (GetServices<T> is the non-null API) - the "?? []" fallbacks are live code,
         // not dead: remove one and the gate NREs before the operator ever sees the
         // missing-package refusal. The full test host keeps these ids alive because
         // something there registers the contracts; this wrapper makes the host
@@ -822,7 +822,7 @@ public sealed class CredProxStartupValidatorTests
 
         var error = await Assert.ThrowsAsync<OptionsValidationException>(
             () => validator.StartAsync(default));
-        Assert.Equal("CredProx", error.OptionsName); // :168 - the name every refusal carries
+        Assert.Equal("CredProx", error.OptionsName); // 168 - the name every refusal carries
         Assert.Contains(
             "The 'CredProx:Throttling' section needs the CredProx.Operations package: ",
             error.Message);
@@ -831,7 +831,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task UnwrappedProviderWarning_MergesBothSourcesJoinedByCommaSpace()
     {
-        // F-5 (4c) validator :231-233 (mutant 5076, fold survivor): the runtime-unwrapped
+        // (4c) validator:231-233 (mutant 5076, fold survivor): the runtime-unwrapped
         // provider (a constructor provider that is not completeness-held) and the
         // registration-time skipped names merge into ONE warning, joined with ", ".
         // Emptying the separator glues operator-visible names together; Contains checks
@@ -867,7 +867,7 @@ public sealed class CredProxStartupValidatorTests
     }
 
     /// <summary>
-    /// F-5 (4c): observably core-only. Returns null for exactly the three enumerable
+    /// (4c): observably core-only. Returns null for exactly the three enumerable
     /// feature reads RejectUnregisteredOperationsSections makes - what MS.DI itself
     /// returns for those types on a host without the add-on - and delegates everything
     /// else unchanged, so the rest of the gate runs against the real services.
@@ -887,7 +887,7 @@ public sealed class CredProxStartupValidatorTests
         }
     }
 
-    // ---- the caller-admission startup line: one Information line naming the LIVE
+    // - the caller-admission startup line: one Information line naming the LIVE
     // admission mechanisms, so a missing one is visible (configuration cannot tell an
     // empty section from an absent one). Names only — never configuration values. ----
 
@@ -941,7 +941,7 @@ public sealed class CredProxStartupValidatorTests
             || e.Message.Contains(keyHash, StringComparison.Ordinal));
     }
 
-    // ---- F-5: a secret source not backed by configuration gets one Information line
+    // -: a secret source not backed by configuration gets one Information line
     // naming which hold parts still apply (the non-configuration-root line's shape);
     // a configuration-backed host gets no such line — the announcement is per shape,
     // not noise on every start. ----
@@ -965,7 +965,7 @@ public sealed class CredProxStartupValidatorTests
     [Fact]
     public async Task NonConfigSecretSource_OneInformationLineNamesSourceAndInactiveHold()
     {
-        // Replaced from the old wording (slice-7 Tier B): the previous text claimed the
+        // Replaced from the old wording: the previous text claimed the
         // registry and route-table parts stay active with a replaced source. Nothing
         // can — the completeness tracker exists only inside the configuration-backed
         // source, so a replaced host leaves no tracker anywhere. One line, named and true.

@@ -10,12 +10,12 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The per-connection token client filter (M5 note N2): <c>credprox-token:&lt;name&gt;</c>
+/// The per-connection token client filter: <c>credprox-token:&lt;name&gt;</c>
 /// clients get the connection's certificate from the <em>live</em> registry at
 /// handler-creation time — including a connection added by a reload — while other clients
 /// keep their own transport, and an unknown connection fails loudly instead of presenting
 /// no certificate. Across the whole credprox-token name space the filter also appends the
-/// default User-Agent stamp (product bug 2026-11-22).
+/// default User-Agent stamp.
 /// </summary>
 public sealed class CredProxTokenClientFilterTests
 {
@@ -100,7 +100,7 @@ public sealed class CredProxTokenClientFilterTests
 
         // The client's own configuration stands — the filter takes no position on the
         // plain client's transport — but it carries the default User-Agent stamp
-        // (product bug 2026-11-22: GitHub 403s a UA-less token exchange at its edge).
+        //
         Assert.Same(sentinel, builder.PrimaryHandler);
         Assert.Contains(builder.AdditionalHandlers, static h => h is CredProxUserAgentHandler);
     }
@@ -147,7 +147,7 @@ public sealed class CredProxTokenClientFilterTests
     [Fact]
     public void ConnectionClient_NeverFollowsRedirects()
     {
-        // M45 security finding F-1: a per-connection credential mint must never believe a
+        // security finding: a per-connection credential mint must never believe a
         // redirect target's response, so the handler the filter builds carries the refusal
         // itself — not the BCL default of following.
         var (provider, _) = ProviderWithContoso(out _);

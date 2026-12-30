@@ -33,7 +33,7 @@ namespace CredProx;
 /// and an absent one bind the same);</item>
 /// <item>refuses <c>CredProx:Throttling</c> / <c>CredProx:Resilience</c> /
 /// <c>CredProx:Health</c> / <c>CredProx:Metering</c> configuration whose feature is not
-/// registered — those sections ship in the CredProx.Operations add-on (ADR-0005), and a
+/// registered — those sections ship in the CredProx.Operations add-on, and a
 /// configured limit must never sit inert.</item>
 /// </list>
 /// All problems are collected into one <see cref="OptionsValidationException"/> naming
@@ -84,65 +84,22 @@ public sealed class CredProxStartupValidator : IHostedService
 
         // Eager binds: the constructors throw OptionsValidationException with their own
         // collected errors; resolve them all so one startup reports everything fixable.
-        CredentialRegistry? credentials = null;
-        DestinationRegistry? destinations = null;
-        ConnectionRegistry? connections = null;
+        var credentials = Collect(_services.GetRequiredService<CredentialRegistry>, errors);
+        var destinations = Collect(_services.GetService<DestinationRegistry>, errors);
+        var connections = Collect(_services.GetService<ConnectionRegistry>, errors);
 
-        try
-        {
-            credentials = _services.GetRequiredService<CredentialRegistry>();
-        }
-        catch (OptionsValidationException ex)
-        {
-            errors.AddRange(ex.Failures);
-        }
+        // Optional: present only when caller authentication is registered. The provider's
+        // constructor performs the initial bind, so resolving it here is what makes a bad
+        // caller section a startup failure rather than a first-request surprise.
+        var callers = Collect(_services.GetService<CallerRegistry>, errors);
 
-        try
-        {
-            destinations = _services.GetService<DestinationRegistry>();
-        }
-        catch (OptionsValidationException ex)
-        {
-            errors.AddRange(ex.Failures);
-        }
-
-        try
-        {
-            connections = _services.GetService<ConnectionRegistry>();
-        }
-        catch (OptionsValidationException ex)
-        {
-            errors.AddRange(ex.Failures);
-        }
-
-        CallerRegistry? callers = null;
-        try
-        {
-            // Optional: present only when caller authentication is registered. The
-            // provider's constructor performs the initial bind, so resolving it here is
-            // what makes a bad caller section a startup failure rather than a
-            // first-request surprise.
-            callers = _services.GetService<CallerRegistry>();
-        }
-        catch (OptionsValidationException ex)
-        {
-            errors.AddRange(ex.Failures);
-        }
-
-        try
-        {
-            // The kill switch (M18, §8.4): bound eagerly too — a section that refuses
-            // validation must fail startup, not first leave the switch unarmed until the
-            // first request the operator meant to block.
-            _ = _services.GetService<KillSwitchRegistry>();
-        }
-        catch (OptionsValidationException ex)
-        {
-            errors.AddRange(ex.Failures);
-        }
+        // The kill switch is bound eagerly too: a section that refuses validation must
+        // fail startup, not leave the switch unarmed until the first request the operator
+        // meant to block.
+        _ = Collect(_services.GetService<KillSwitchRegistry>, errors);
 
         // Scan the preset-composed view: a secret reference a preset introduces must
-        // resolve through the host's secret source just like one the host wrote (§5.2
+        // resolve through the host's secret source just like one the host wrote (
         // "Presets"). Unknown-preset errors are reported by the binder, not duplicated here.
         var credProxSection = PresetConfiguration
             .Compose(_configuration, _presetSources, [])
@@ -185,9 +142,9 @@ public sealed class CredProxStartupValidator : IHostedService
     }
 
     /// <summary>
-    /// F-5 (fold): a host that replaces <see cref="Abstractions.ISecretSource"/> with a
+    /// (fold): a host that replaces <see cref="Abstractions.ISecretSource"/> with a
     /// source not backed by configuration (a vault, an external store) takes the secret
-    /// part out of the completeness hold's reach — the hold watches configuration files,
+    /// part out of the completeness hold's reach — the hold watches configuration files
     /// and a non-configuration source is not one. The marker interface is the truth, not
     /// a type list: any source carrying the hold's own
     /// <see cref="IConfigurationBackedSecretSource"/> is watched; everything else gets
@@ -217,14 +174,14 @@ public sealed class CredProxStartupValidator : IHostedService
     }
 
     /// <summary>
-    /// Unit three (ruling 19:04Z): <c>AddCredProx(IReverseProxyBuilder)</c> wraps every proxy
+    /// <c>AddCredProx(IReverseProxyBuilder)</c> wraps every proxy
     /// configuration provider registered at that point in the completeness hold, but a provider
     /// registered after it — or supplied outside the CredProx chain — cannot be wrapped. The
     /// documented shape (README.md:24, <c>LoadFromConfig</c> then <c>AddCredProx</c>) is
     /// covered; this is the honest gap named at startup, not silently unprotected: while the
     /// completeness hold is up, an unwrapped provider still rebuilds its route table from the
     /// cleared file data and its routes drop while the held tables keep serving.
-    /// F-4 (fold ruling): keyed registrations the wrapping pass left in place are invisible
+    /// keyed registrations the wrapping pass left in place are invisible
     /// to the unkeyed enumerable resolved here — an unresolvable provider is not in it — so
     /// the names recorded at registration time by <see cref="ProxyConfigUnwrappedRegistrations"/>
     /// are merged in. The distinct merge is what keeps one Warning line: a provider named by
@@ -301,7 +258,7 @@ public sealed class CredProxStartupValidator : IHostedService
     /// inert: an operator who wrote a limit, enabled a probe or armed metering expects it
     /// enforced, and silence is the worst outcome. Detection goes through the public
     /// abstractions the add-on registers into
-    /// (<see cref="IPipelineFeature"/>, <see cref="ICredentialHealthProbe"/>,
+    /// (<see cref="IPipelineFeature"/>, <see cref="ICredentialHealthProbe"/>
     /// <see cref="IResponseFeature"/>) matched on the built-in implementation names — the
     /// core must not know the add-on's assembly the way the credential binder already does
     /// not know the OAuth providers'.
@@ -336,7 +293,7 @@ public sealed class CredProxStartupValidator : IHostedService
     }
 
     /// <summary>
-    /// R2 (ADR-0007): a configured section whose feature never arrived refuses startup in
+    /// a configured section whose feature never arrived refuses startup in
     /// the same shape as a credential Type without its package — the section names the
     /// package and the one call that brings the feature.
     /// A section written without settings under it (scalar value, null value, or empty
@@ -439,6 +396,20 @@ public sealed class CredProxStartupValidator : IHostedService
         return literal.Length == 0;
     }
 
+    private static T? Collect<T>(Func<T?> resolve, List<string> errors)
+        where T : class
+    {
+        try
+        {
+            return resolve();
+        }
+        catch (OptionsValidationException ex)
+        {
+            errors.AddRange(ex.Failures);
+            return null;
+        }
+    }
+
     private void ValidateProxyMetadata(
         List<string> errors,
         CredentialRegistry? credentials,
@@ -459,47 +430,22 @@ public sealed class CredProxStartupValidator : IHostedService
 
             foreach (var route in proxyConfig.Routes)
             {
-                var metadata = route.Metadata;
-                if (metadata is null)
-                {
-                    continue;
-                }
-
-                if (metadata.TryGetValue(CredProxMetadata.Credential, out var credentialName)
-                    && !string.IsNullOrEmpty(credentialName))
-                {
-                    if (credentials is null || !credentials.TryGet(credentialName, out var binding))
-                    {
-                        errors.Add(
-                            $"Route '{route.RouteId}' references unknown credential '{credentialName}' in {CredProxMetadata.Credential}.");
-                    }
-                    else if (binding.ConnectionName is { } connectionName
-                        && (connections is null || !connections.TryGet(connectionName, out _)))
-                    {
-                        errors.Add(
-                            $"The credential '{credentialName}' references unknown connection '{connectionName}' in its Connection option.");
-                    }
-                }
-
-                if (metadata.TryGetValue(CredProxMetadata.Destination, out var destinationName)
-                    && !string.IsNullOrEmpty(destinationName)
-                    && (destinations is null || !destinations.TryGet(destinationName, out _)))
-                {
-                    errors.Add(
-                        $"Route '{route.RouteId}' references unknown destination '{destinationName}' in {CredProxMetadata.Destination}.");
-                }
+                ProxyMetadataRules.CheckRoute(
+                    route,
+                    credentialName => credentials is not null && credentials.TryGet(credentialName, out var binding)
+                        ? (true, binding.ConnectionName)
+                        : (false, null),
+                    destinationName => destinations is not null && destinations.TryGet(destinationName, out _),
+                    connectionName => connections is not null && connections.TryGet(connectionName, out _),
+                    errors.Add);
             }
 
             foreach (var cluster in proxyConfig.Clusters)
             {
-                if (cluster.Metadata is { } metadata
-                    && metadata.TryGetValue(CredProxMetadata.Connection, out var connectionName)
-                    && !string.IsNullOrEmpty(connectionName)
-                    && (connections is null || !connections.TryGet(connectionName, out _)))
-                {
-                    errors.Add(
-                        $"Cluster '{cluster.ClusterId}' references unknown connection '{connectionName}' in {CredProxMetadata.Connection}.");
-                }
+                ProxyMetadataRules.CheckCluster(
+                    cluster,
+                    connectionName => connections is not null && connections.TryGet(connectionName, out _),
+                    errors.Add);
             }
         }
 

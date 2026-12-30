@@ -5,10 +5,10 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation survivors, Abstractions: the FromPrincipal null/empty guards and the
+/// mutation survivors, Abstractions: the FromPrincipal null/empty guards and the
 /// InboundTokenRejectedException reason guard were untested at the type level (only
 /// reached incidentally through feature tests). These close the gaps the mutants
-/// exposed (plan §5.2 "Abstractions contract" row).
+/// exposed.
 /// </summary>
 public class AbstractionsGuardTests
 {

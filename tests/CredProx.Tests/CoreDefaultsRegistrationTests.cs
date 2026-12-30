@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Slice 5b (ADR-0005 item 5): <c>AddCredProx(configuration)</c> is the one core call a
+/// Slice 5b (item 5): <c>AddCredProx(configuration)</c> is the one core call a
 /// host makes before its package calls. It must register the whole core default stack —
 /// a sample host that calls nothing else must resolve every core service the granular
 /// calls would have given it — and calling it twice must be the same as once.
@@ -30,7 +30,7 @@ public sealed class CoreDefaultsRegistrationTests
         Assert.NotNull(provider.GetRequiredService<SecretAccessorFactory>());
         Assert.NotNull(provider.GetRequiredService<CredentialRegistryProvider>().Current);
 
-        // The core's credential types ride in with their validators (ADR-0007): a
+        // The core's credential types ride in with their validators: a
         // credentials-only host gets exactly what the granular calls gave.
         Assert.Contains(
             provider.GetServices<IValidateOptions<StaticKeyOptions>>(),

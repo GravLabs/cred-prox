@@ -1,6 +1,6 @@
 namespace CredProx.LiveTests;
 
-// The AgentTokens vendor's machine-local contract (plan M46 unit 3): one
+// The AgentTokens vendor's machine-local contract: one
 // variable, TENANT_ID, in the central ~/.config/credprox-live/live.env at mode
 // exactly 600 (the value is shared with graph and aca). The run's three app registrations and their secrets are NOT in
 // this file — scripts/live-agenttokens-app.sh creates them and deletes them

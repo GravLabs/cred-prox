@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="EventScrubbingStream">: the framing and buffer
+/// mutation triage for <see cref="EventScrubbingStream">: the framing and buffer
 /// mutants that the example-level SSE tests could not see — the zero-length probe,
 /// dispose wiring, every recognised event-boundary spelling, boundary detection when a
 /// fill splits the boundary bytes, and the never-terminating-event overflow path
@@ -16,7 +16,7 @@ public sealed class EventScrubbingStreamFramingTests
     private const string Secret = "tok-abc";
     private const string Redacted = "[redacted]";
 
-    // --- guards and lifecycle ---------------------------------------------------------
+    // guards and lifecycle ---------------------------------------------------------
 
     [Fact]
     public void Ctor_NullInner_Throws_NamingInner()
@@ -52,6 +52,18 @@ public sealed class EventScrubbingStreamFramingTests
     }
 
     [Fact]
+    public void CrOnlyEvents_AreFramedPerEvent_NotHeldToTheBuffer()
+    {
+        using var stream = new EventScrubbingStream(
+            new MemoryStream("data: tok-abc\r\rdata: next\r\r"u8.ToArray()), [Secret]);
+
+        var buffer = new byte[64];
+        var read = stream.Read(buffer, 0, buffer.Length);
+
+        Assert.Equal("data: [redacted]\r\r", Encoding.UTF8.GetString(buffer, 0, read));
+    }
+
+    [Fact]
     public void Dispose_DisposesInner_AndMarksStreamDisposed()
     {
         var inner = new TrackingStream("x\n\n"u8.ToArray());
@@ -63,7 +75,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Throws<ObjectDisposedException>(() => stream.Read(new byte[8], 0, 8));
     }
 
-    // --- boundary spellings (all four recognised, one-terminator never) ---------------
+    // boundary spellings (all four recognised, one-terminator never) ---------------
 
     [Theory]
     [InlineData("a\n\n")]            // ␊␊
@@ -107,7 +119,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(input, Encoding.UTF8.GetString(output.ToArray()));
     }
 
-    // --- boundary detection across fills ----------------------------------------------
+    // boundary detection across fills ----------------------------------------------
 
     // A chunked upstream can split the two bytes of a boundary across fills. The resume
     // offset (previous fill's tail) must catch it: the first event completes and emits,
@@ -140,7 +152,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(input, Encoding.UTF8.GetString(written)); // framing bytes verbatim
     }
 
-    // --- overflow: an event that never terminates --------------------------------------
+    // overflow: an event that never terminates --------------------------------------
 
     // The pathological upstream from the remarks: bytes must keep flowing before any
     // EOF (latency and memory are bounded), so a reader sees data while the inner
@@ -278,7 +290,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(data, output.ToArray());
     }
 
-    // --- capability surface --------------------------------------------------------------
+    // capability surface --------------------------------------------------------------
 
     [Fact]
     public void CapabilityFlags_AndUnsupportedMembers()
@@ -298,7 +310,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Throws<NotSupportedException>(() => stream.WriteByte(1));
     }
 
-    // --- EOF flush of an unterminated tail ------------------------------------------------
+    // EOF flush of an unterminated tail ------------------------------------------------
 
     // The final-event flush at EOF is the only path that emits bytes with no boundary
     // anywhere after them; without it a tail event would sit in the buffer forever.
@@ -330,7 +342,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(input, Encoding.UTF8.GetString(output.ToArray()));
     }
 
-    // --- boundary spelling discrimination ------------------------------------------------
+    // boundary spelling discrimination ------------------------------------------------
 
     // Each row's secret contains the byte run that a negated boundary-clause mutant
     // reads as a false event boundary. Cutting there splits the secret across two
@@ -338,8 +350,6 @@ public sealed class EventScrubbingStreamFramingTests
     // contiguous secret is redacted. This is what pins every spelling clause.
     [Theory]
     [InlineData("data: a\nb\nc\r\n\r\n", "a\nb\nc")]          // ␊X␊ is not ␊␍␊
-    [InlineData("data: a\r\rXb\n\n", "a\r\rXb")]              // ␍␍X is not ␊␍␊-tail / ␍␍␊
-    [InlineData("data: a\r\rXb\r\n\r\n", "a\r\rXb")]          // ␍␍X before a true ␍␊␍␊
     [InlineData("data: a\rX\r\nb\r\n\r\n", "a\rX\r\nb")]      // ␍X␍␊ is not ␍␊␍␊
     [InlineData("data: a\r\nX\r\nb\n\n", "a\r\nX\r\nb")]      // ␍␊X␊ is not ␍␊␍␊
     [InlineData("data: a\rX\nb\r\n\r\n", "a\rX\nb")]          // ␍X␊ is not ␍␍␊
@@ -355,7 +365,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(input.Replace(secret, Redacted), Encoding.UTF8.GetString(output.ToArray()));
     }
 
-    // --- overflow boundary conditions ------------------------------------------------------
+    // overflow boundary conditions ------------------------------------------------------
 
     // Exactly at the cap nothing may flush: only a pending strictly over the cap has
     // provably passed the point where a match could still start and complete earlier.
@@ -438,7 +448,7 @@ public sealed class EventScrubbingStreamFramingTests
         Assert.Equal(input.Replace(Secret, Redacted), Encoding.UTF8.GetString(output.ToArray()));
     }
 
-    // --- test-only streams --------------------------------------------------------------
+    // test-only streams --------------------------------------------------------------
 
     // Random filler that cannot accidentally spell an event boundary.
     private static byte[] NonLineBytes(int length)
@@ -533,8 +543,8 @@ public sealed class EventScrubbingStreamFramingTests
         }
     }
 
-    // ---- M31 batch-4b survivors: probe consumption, async dispose, hold-back exactness,
-    // ---- fill sizing, and boundary clauses at the pending-buffer head ---------------------
+    // - batch-4b survivors: probe consumption, async dispose, hold-back exactness,
+    // - fill sizing, and boundary clauses at the pending-buffer head ---------------------
 
     private sealed class CountingStream(byte[] data) : MemoryStream(data)
     {
@@ -571,7 +581,7 @@ public sealed class EventScrubbingStreamFramingTests
     {
         // The probe must not even ask the inner for bytes: consuming a fill and
         // returning 0 through the output path would burn a round trip the forwarder
-        // never sees (the bytes re-emit, so content tests miss it — M31 triage).
+        // never sees.
         var inner = new CountingStream("data: hi\n\n"u8.ToArray());
         await using var stream = new EventScrubbingStream(inner, [Secret]);
 
@@ -599,7 +609,7 @@ public sealed class EventScrubbingStreamFramingTests
         // The overflow flush releases everything but the longest possible partial
         // match: exactly maxPattern-1 bytes held back. The 4096-byte-buffer progress
         // witness masks the two-byte differences; an 80 KiB destination sees the exact
-        // first batch (M31 triage).
+        // first batch.
         var filler = NonLineBytes(70 * 1024);
         var inner = new BlockingAfterCapPassed(filler);
         await using var stream = new EventScrubbingStream(inner, [Secret]);
@@ -615,7 +625,7 @@ public sealed class EventScrubbingStreamFramingTests
     {
         // The resize fires only when free space falls BELOW a chunk. With a paced inner
         // the second fill lands on exactly 16,384 free bytes: it must read 16,384, not
-        // a resized 32,768 (M31 :192 triage).
+        // a resized 32,768.
         var input = new string('a', 40000) + "\n\n" + new string('b', 20000);
         var inner = new ChunkCappedRecordingStream(Encoding.UTF8.GetBytes(input));
         await using var stream = new EventScrubbingStream(inner, [Secret]);
@@ -636,9 +646,26 @@ public sealed class EventScrubbingStreamFramingTests
     {
         // After the first event flushes, the pending buffer restarts exactly at the
         // next boundary's first byte — every clause must read forward from there,
-        // never behind the head (M31 triage: index-behind mutants faulted right here).
+        // never behind the head.
         using var stream = new EventScrubbingStream(
             new MemoryStream(Encoding.UTF8.GetBytes(input)), [Secret]);
+        using var output = new MemoryStream();
+        stream.CopyTo(output);
+
+        Assert.Equal(input, Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    // A lone CR pair is a true event boundary, so a secret that itself carries
+    // CR CR straddles two events and is scrubbed per event: it survives, and the
+    // stream still frames per event instead of stalling to the buffer.
+    [Theory]
+    [InlineData("data: a\r\rXb\n\n", "a\r\rXb")]
+    [InlineData("data: a\r\rXb\r\n\r\n", "a\r\rXb")]
+    [InlineData("data: X\r\rQ\nb\n\n", "X\r\rQ\nb")]
+    public void SecretCarryingCRCR_StraddlesTheBoundary_AndSurvives(string input, string secret)
+    {
+        using var stream = new EventScrubbingStream(
+            new MemoryStream(Encoding.UTF8.GetBytes(input)), [secret]);
         using var output = new MemoryStream();
         stream.CopyTo(output);
 
@@ -648,7 +675,6 @@ public sealed class EventScrubbingStreamFramingTests
     [Theory]
     [InlineData("data: a\nQ\n\rb\n\n", "a\nQ\n\rb")] // ␊Q␊␍ must not cut at the ␍
     [InlineData("data: Q\r\nX\nb\n\n", "Q\r\nX\nb")] // ␍␊X␊ must not cut as ␍␊␍␊
-    [InlineData("data: X\r\rQ\nb\n\n", "X\r\rQ\nb")] // ␍␍Q␊ must not cut as ␍␍␊
     public void BoundaryClauses_CutOnlyAtTheirOwnSpelling(string input, string secret)
     {
         using var stream = new EventScrubbingStream(

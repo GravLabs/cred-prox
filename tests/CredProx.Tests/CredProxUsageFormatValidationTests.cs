@@ -17,13 +17,13 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M54 ADR-0009 item 3: the fail-closed usage-format gate. Unit cells drive
+/// item 3: the fail-closed usage-format gate. Unit cells drive
 /// <see cref="CredProxUsageFormatConfigValidator"/> directly (the message names the route id
 /// and the value; empty is opt-out; a broken reader set refuses the load). Host cells pin
 /// both arms the ADR promises through the real YARP pipeline: startup refuses a route
 /// naming an unknown format (nothing serves, the refusal reason is logged naming route and
 /// value), and a reload introducing one is refused while the previously applied
-/// configuration keeps serving — the same mechanism M5 established for credential
+/// configuration keeps serving — the same mechanism established for credential
 /// references. A registration cell proves the metering leg really contributes the
 /// validator to the host's <see cref="IConfigValidator"/> set.
 /// </summary>
@@ -122,7 +122,7 @@ public sealed class CredProxUsageFormatValidationTests
     }
 
     [Theory]
-    [InlineData("true")] // the M50 preview spelling is gone: it names no registered format
+    [InlineData("true")] // the preview spelling is gone: it names no registered format
     [InlineData(" ")] // whitespace is a name, and it names nothing
     public async Task LegacyAndBlankNames_AreRefused(string value)
     {
@@ -229,7 +229,7 @@ public sealed class CredProxUsageFormatValidationTests
         Assert.Single(validators.OfType<CredProxUsageFormatConfigValidator>());
     }
 
-    // ---- host arms: startup refusal and reload refusal through the real YARP load ----
+    // - host arms: startup refusal and reload refusal through the real YARP load ----
 
     private sealed class CollectingLoggerProvider : ILoggerProvider
     {

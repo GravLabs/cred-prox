@@ -8,11 +8,11 @@ namespace CredProx.LiveTests;
 // Config is the docs/vendors/openai.md block verbatim (StaticKey Bearer header), with
 // only Urls and the caller harness wiring. The model-list cell is free. The chat
 // cells spend credits and additionally require CREDPROX_M56_BILLABLE=1 (owner
-// approval 2026-11-28, a few cents): exactly TWO billable calls happen per run — one
+// approval, a few cents): exactly TWO billable calls happen per run — one
 // tiny completion and one tiny streamed completion with include_usage whose usage the
 // credprox.usage meters must record for the route. The chat model is chosen at run
 // time from the free /v1/models catalog (OpenAIChatModelChoice; the first live run
-// 2026-12-01 proved hard-coded ids rot — gpt-4.1-nano answered 404 deprecated), the
+// proved hard-coded ids rot — gpt-4.1-nano answered 404 deprecated), the
 // chosen id is printed, and an account listing none of the preferred ids ends the
 // cell without spending, its OBSERVED line naming the list and the override
 // (xunit v2 has no runtime skip, so this is the skip's honest shape here).
@@ -102,7 +102,7 @@ public sealed class OpenAILiveTests
                 SecretLeakScanner.Sanitize(served.Body, secrets) + "\n" +
                 SecretLeakScanner.Sanitize(host.Stdout + host.Stderr, secrets));
             // parsed, never substring-matched: the real API pretty-prints
-            // ("object": "list" with a space — first live run 2026-12-01), and
+            // and
             // a formatting-dependent assert would fail on a correct answer
             var parsed = TryParseJson(served.Body);
             Assert.True(
@@ -157,7 +157,7 @@ public sealed class OpenAILiveTests
 
             // the run-time chat-model choice, on the free models call (the
             // account's own catalog — a hard-coded id rotted the first run:
-            // gpt-4.1-nano, 404 model_not_found, 2026-12-01). OPENAI_CHAT_MODEL
+            // gpt-4.1-nano, 404 model_not_found). OPENAI_CHAT_MODEL
             // (the runner exports it when the central file carries one) wins
             // outright; none preferred listed skips the cell with nothing spent
             var models = await OpenAIStandInTests.ModelsAsync(client, caller);

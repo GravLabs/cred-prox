@@ -16,10 +16,10 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M45 security finding F-4, the default change: header hygiene now removes the caller's
+/// security finding, the default change: header hygiene now removes the caller's
 /// own <c>Authorization</c> and <c>Cookie</c> on every route, so a credential of the
 /// caller's cannot ride to a third party. A route opts out with metadata
-/// <c>CredProx.CallerHeaderStrip = "off"</c> (ADR-0006: a switch that says off is off;
+/// <c>CredProx.CallerHeaderStrip = "off"</c> (: a switch that says off is off;
 /// any other value strips like every other route). CredProx's own attachments survive:
 /// a header-placed vendor credential replaces the stripped slot (attachment runs after
 /// hygiene), and query placement is untouched by it. YARP's <c>RequestHeaderRemove</c>
@@ -146,7 +146,7 @@ public sealed class CallerHeaderRideTests : IAsyncLifetime
             new Dictionary<string, string> { ["RequestHeaderRemove"] = "Cookie" },
         ]);
 
-    // The M47 F-4 door: this route alone keeps the old ride.
+    // The door: this route alone keeps the old ride.
     private static readonly RouteConfig RidingRoute =
         WithMetadata(Route("riding"), CredProxMetadata.CallerHeaderStrip, "off");
 
@@ -183,7 +183,7 @@ public sealed class CallerHeaderRideTests : IAsyncLifetime
         return request;
     }
 
-    // ---- the new default: the caller's own secrets do not ride ----
+    // - the new default: the caller's own secrets do not ride ----
 
     [Fact]
     public async Task QueryPlacedRoute_Default_CallerAuthorizationAndCookieAreStripped()
@@ -200,7 +200,7 @@ public sealed class CallerHeaderRideTests : IAsyncLifetime
         Assert.Equal(string.Empty, cookie);
     }
 
-    // ---- the documented door still works alongside the default ----
+    // - the documented door still works alongside the default ----
 
     [Fact]
     public async Task QueryPlacedRoute_RequestHeaderRemove_VendorSeesNeitherCallerHeader()
@@ -217,7 +217,7 @@ public sealed class CallerHeaderRideTests : IAsyncLifetime
         Assert.Equal(string.Empty, cookie);
     }
 
-    // ---- the per-route switch (ADR-0006: off means off; anything else is the default) ----
+    // - the per-route switch ----
 
     [Fact]
     public async Task CallerHeaderStripOff_CallerAuthorizationAndCookieStillRide()
@@ -244,7 +244,7 @@ public sealed class CallerHeaderRideTests : IAsyncLifetime
         Assert.Equal(string.Empty, cookie);
     }
 
-    // ---- the survival case: the credential CredProx attaches IS the header ----
+    // - the survival case: the credential CredProx attaches IS the header ----
 
     [Fact]
     public async Task HeaderPlacedCredential_SurvivesTheDefaultStrip()

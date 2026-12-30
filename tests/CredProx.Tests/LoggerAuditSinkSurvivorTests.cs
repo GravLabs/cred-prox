@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="LoggerAuditSink"/>: the argument guards, the
+/// mutation triage of <see cref="LoggerAuditSink"/>: the argument guards, the
 /// structured-property shape a log aggregator consumes (EventName, per-field items,
 /// the {OriginalFormat} terminator), and the one-line message renderer (null dash,
 /// map braces, and the ToString-null fallback).

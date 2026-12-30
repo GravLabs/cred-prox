@@ -11,10 +11,9 @@ namespace CredProx.LiveTests;
 // because an outside pin can pass by reflecting a stale assembly list, and the
 // pin cell itself carries Layer=Offline because an unlabelled pin could only
 // ever run under the forbidden unfiltered command.
-//
 // The cell SET is reflected from the assembly; the Layer VALUE is read from the
 // source text of the declaring file (the attribute block attached to the method
-// plus the block attached to its class). Measured reason, 2026-11-24: the pinned
+// plus the block attached to its class). Measured reason,: the pinned
 // xunit materialises the trait attribute instance but keeps its data outside any
 // readable field or property, so a metadata read of the value is not available
 // to reflection here — the filter works because the runner reads traits through
@@ -60,7 +59,7 @@ public sealed class LayerPartitionTests
                 // never by first match in the file: two classes in one file may
                 // declare same-named fact methods, and a file-wide search would
                 // hand the second class's cell the first one's trait (measured
-                // 2026-11-24, reviewer demo). No declaration in scope is itself
+                // reviewer demo). No declaration in scope is itself
                 // an offender, not a silent pass.
                 var methodDeclIndex = MethodDeclIndex(typeLines, method.Name, classDeclIndex, classScopeEnd);
                 if (methodDeclIndex < 0)
@@ -102,7 +101,7 @@ public sealed class LayerPartitionTests
     }
 
     // The file declaring the test type: convention here is one class per name,
-    // the type's own name is unique across the project's .cs files.
+    // the type's own name is unique across the project's.cs files.
     private static (string File, string[] Lines) LocateSource(
         string projectDir,
         Dictionary<string, string[]> cache,

@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="TokenExchangeProvider"> authority mode: the whole
+/// mutation triage for <see cref="TokenExchangeProvider"> authority mode: the whole
 /// discovery cluster (well-known path, issuer precedence, discovered token endpoint,
 /// metadata failure wrapping, cancellation passthrough) had zero unit coverage. The
 /// discovery and JWKS fetches ride the credential's per-connection egress client, so the
@@ -160,7 +160,7 @@ public sealed class TokenExchangeAuthorityDiscoveryTests
     [InlineData(true, "\"\"")] // token_endpoint empty
     public async Task AuthorityMode_NoDiscoveredTokenEndpoint_Throws_NamingRemedy(bool present, string? endpointJson)
     {
-        var doc = $$"""{"issuer":"https://idp.example","jwks_uri":"https://idp.example/jwks"{{(present ? ",\"token_endpoint\":" + endpointJson : "")}}}""";
+        var doc = $$"""{"issuer":"https://idp.example","jwks_uri":"https://idp.example/jwks"{{(present ? ",\"token_endpoint\":" + endpointJson: "")}}}""";
         var (provider, handler) = Create(Idp(doc));
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetCredentialAsync(

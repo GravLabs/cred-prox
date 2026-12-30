@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage (Pipeline): the clone's typed-options re-key is the mechanism
+/// mutation triage (Pipeline): the clone's typed-options re-key is the mechanism
 /// the per-request stashes ride on; the decoding classifier's empty out-value and the
 /// two degenerate media-type edges were the surviving judgement calls.
 /// </summary>

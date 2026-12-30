@@ -12,7 +12,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The CredProx forwarder client factory (§3.3): the cluster's client certificate is
+/// The CredProx forwarder client factory: the cluster's client certificate is
 /// applied in <c>ConfigureHandler</c>, the version stamp decides <c>CanReuseOldClient</c>
 /// across a rotation, and <c>ComposePipeline</c> orders the outbound chain — registered
 /// pipeline features outermost-first by ascending stage, the refresh-on-401 handler
@@ -233,7 +233,7 @@ public sealed class CredProxForwarderHttpClientFactoryTests
     [Fact]
     public void CanReuseOldClient_SwitchBetweenEqualVersionConnections_Rebuilds()
     {
-        // F1 (M4 review): Version is per-connection and starts at 1, so two connections
+        // F1: Version is per-connection and starts at 1, so two connections
         // routinely carry equal stamps — the stamp must carry the connection identity.
         using var certA = TestCertificates.CreateSelfSigned("factory-switch-a");
         using var certB = TestCertificates.CreateSelfSigned("factory-switch-b");
@@ -281,7 +281,7 @@ public sealed class CredProxForwarderHttpClientFactoryTests
     [Fact]
     public void CanReuseOldClient_ReferenceChangeVersionReset_Rebuilds()
     {
-        // F1 (M5 review): repointing a connection's ClientCertificate reference at a
+        // F1: repointing a connection's ClientCertificate reference at a
         // different secret — the versioned-secret-name rotation pattern — replaces the
         // connection object, whose Version restarts at 1. A name+version stamp collided
         // with the old one and the cluster kept presenting the previous certificate; the

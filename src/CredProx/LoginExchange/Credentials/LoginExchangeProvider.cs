@@ -8,7 +8,7 @@ namespace CredProx;
 
 /// <summary>
 /// The built-in <c>LoginExchange</c> provider: calls a login endpoint and reads
-/// the credential from the raw body, a JSON path,
+/// the credential from the raw body, a JSON path
 /// a response header or a cookie. Endpoint and credentials are templates expanded per
 /// request — <c>{partition}</c> first, then <c>{secret:...}</c> through the credential's
 /// scoped accessor — so per-partition secrets resolve correctly and the token is cached per
@@ -54,7 +54,8 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
             context.CredentialName,
             context.Partition,
             ct => ExchangeAsync(context.CredentialName, context.Partition, options, secrets, ct),
-            cancellationToken);
+            cancellationToken,
+            OptionsFingerprint.ForBound(options, static o => Fingerprint(o)));
     }
 
     private async ValueTask<(string Value, DateTimeOffset ExpiresAt)> ExchangeAsync(
@@ -93,33 +94,9 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
         }
 
         var client = _httpClientFactory.CreateClient(CredProxHttpClientNames.ForConnection(options.Connection));
-        var configured = request.RequestUri;
-        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-
-        if ((int)response.StatusCode is >= 300 and < 400 || CredProxRedirectGuard.WasRedirected(request, configured))
-        {
-            // M45 security finding F-1: a redirect off the configured login endpoint is a
-            // refusal — the status is named, never a target URL or the response body.
-            throw new InvalidOperationException(
-                $"The login endpoint for credential '{credentialName}' answered with a redirect "
-                + $"(HTTP {(int)response.StatusCode}); CredProx never follows redirects for credential acquisition.");
-        }
-
-        if (CredProxRedirectGuard.EndsElsewhere(response, configured))
-        {
-            // M45 security finding R-1: the response stamps an effective request URI
-            // at another address than the configured endpoint — the status is named,
-            // never a target URL or body.
-            throw new InvalidOperationException(
-                $"The login endpoint for credential '{credentialName}' did not end at its configured address "
-                + $"(HTTP {(int)response.StatusCode}); CredProx never accepts a credential response from another address.");
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException(
-                $"The login endpoint for credential '{credentialName}' failed with HTTP {(int)response.StatusCode}.");
-        }
+        using var response = await CredentialEndpoint.SendAsync(
+                client, request, $"The login endpoint for credential '{credentialName}'", cancellationToken)
+            .ConfigureAwait(false);
 
         var token = await ReadTokenAsync(credentialName, options, response, cancellationToken).ConfigureAwait(false);
         return (token, _time.GetUtcNow() + options.DefaultLifetime);
@@ -216,6 +193,14 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
                 var setCookies = response.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [];
                 foreach (var setCookie in setCookies)
                 {
+                    // A deleted cookie (Max-Age=0) is not a value to take.
+                    if (setCookie.Split(';').Any(part =>
+                            part.TrimStart().StartsWith("Max-Age=", StringComparison.OrdinalIgnoreCase)
+                            && part.Split('=')[1].Trim() == "0"))
+                    {
+                        continue;
+                    }
+
                     var pair = setCookie.Split(';')[0];
                     var separator = pair.IndexOf('=');
                     if (separator > 0 &&
@@ -247,12 +232,33 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
         return options.ResponseField;
     }
 
+    // Every option that decides which session the login yields, or whose it is. The
+    // user enters as configured; the password only through SecretField: a reference by
+    // name, a literal as a marker, since the fingerprint is stored and a literal could
+    // be recovered from it. A missing Basic or Form pair is
+    // marked apart from one with null members. Left out: DefaultLifetime (cache
+    // lifetime), Partition (the partition value is already part of the cache key) and
+    // AttachPrefix, Location and Name (where the token is attached, not which one).
+    internal static string Fingerprint(LoginExchangeOptions options) =>
+        OptionsFingerprint.Compute(
+            options.LoginEndpoint,
+            options.Method,
+            options.Basic is null ? null : "basic",
+            options.Basic?.User,
+            OptionsFingerprint.SecretField(options.Basic?.Password),
+            options.Form is null ? null : "form",
+            options.Form?.User,
+            OptionsFingerprint.SecretField(options.Form?.Password),
+            options.Response.ToString(),
+            options.ResponseField,
+            options.Connection);
+
     private static string NonEmpty(string value, string credentialName, string what)
     {
-        if (string.IsNullOrEmpty(value))
+        if (string.IsNullOrWhiteSpace(value) || value.Any(c => c < 0x21 || c == 0x7f))
         {
-            throw new InvalidOperationException(
-                $"The login response for credential '{credentialName}' has an empty {what}.");
+            throw new TokenValidationException(
+                $"The login response for credential '{credentialName}' has an empty {what} or one carrying a control character.");
         }
 
         return value;

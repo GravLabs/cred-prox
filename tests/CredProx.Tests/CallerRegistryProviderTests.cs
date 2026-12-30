@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The live caller registry (the config-reload story applied to M6 callers): construction
+/// The live caller registry: construction
 /// argument guards, a reload that adds a caller taking effect without a restart, and a bad
 /// reload keeping the previous registry — a failed rebind must never turn a running proxy
 /// into one that authenticates nobody.

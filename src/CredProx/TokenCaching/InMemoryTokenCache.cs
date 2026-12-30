@@ -24,7 +24,7 @@ public sealed class InMemoryTokenCache : ITokenCache
     /// <summary>
     /// Keys the cache currently tracks. Witness for the tracked-key bound test (the
     /// <c>PendingShiftBytes</c>/<c>FrameCopyBytes</c> house pattern): the bound sweeps
-    /// content-free entries once the table passes <see cref="TokenCacheOptions.MaxTrackedKeys"/>,
+    /// content-free entries once the table passes <see cref="TokenCacheOptions.MaxTrackedKeys"/>
     /// so live keys may hold the count above the option.
     /// </summary>
     internal int TrackedKeyCount => _states.Count;
@@ -42,17 +42,59 @@ public sealed class InMemoryTokenCache : ITokenCache
     }
 
     /// <inheritdoc />
-    public async ValueTask<string> GetTokenAsync(
+    /// <summary>
+    /// The pre-fingerprint shape of the cache fetch, kept so published callers bind
+    /// unchanged; the fingerprint is null, the unpartitioned-options key.
+    /// </summary>
+    public ValueTask<string> GetTokenAsync(
+        string credential,
+        string? partition,
+        Func<CancellationToken, ValueTask<(string Value, DateTimeOffset ExpiresAt)>> acquire,
+        CancellationToken cancellationToken)
+        => GetTokenAsync(credential, partition, acquire, cancellationToken, null);
+
+    /// <summary>
+    /// The pre-fingerprint shape of the invalidation; a null fingerprint drops every
+    /// fingerprint under the key.
+    /// </summary>
+    public void Invalidate(string credential, string? partition) => Invalidate(credential, partition, null);
+
+    /// <summary>
+    /// Returns the cached token for the key, fetching once under concurrency, or throws
+    /// the negatively cached failure; <paramref name="fingerprint"/> is the bound-options
+    /// digest that separates reloads of the same credential.
+    /// </summary>
+    public ValueTask<string> GetTokenAsync(
+        string credential,
+        string? partition,
+        Func<CancellationToken, ValueTask<(string Value, DateTimeOffset ExpiresAt)>> acquire,
+        CancellationToken cancellationToken,
+        string? fingerprint)
+    {
+        // Not async itself: the fingerprint is only needed for the key, so it stays out of
+        // the state machine every queued waiter boxes. Argument errors still surface as a
+        // faulted ValueTask, as they did from the async method.
+        if (credential is null)
+        {
+            return ValueTask.FromException<string>(new ArgumentNullException(nameof(credential)));
+        }
+
+        if (acquire is null)
+        {
+            return ValueTask.FromException<string>(new ArgumentNullException(nameof(acquire)));
+        }
+
+        var state = _states.GetOrAdd(new TokenCacheKey(credential, partition, fingerprint), static _ => new KeyState());
+        return GetTokenAsync(state, credential, partition, acquire, cancellationToken);
+    }
+
+    private async ValueTask<string> GetTokenAsync(
+        KeyState state,
         string credential,
         string? partition,
         Func<CancellationToken, ValueTask<(string Value, DateTimeOffset ExpiresAt)>> acquire,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(credential);
-        ArgumentNullException.ThrowIfNull(acquire);
-
-        var state = _states.GetOrAdd(new TokenCacheKey(credential, partition), static _ => new KeyState());
-
         // Fast path: a fresh token is served without touching the gate.
         lock (state.Sync)
         {
@@ -66,6 +108,10 @@ public sealed class InMemoryTokenCache : ITokenCache
         // One gate wait per key: the first caller fetches, everyone else waits on the gate
         // and then reads the result the fetcher stored. The fetch itself runs with
         // CancellationToken.None, so cancelling one waiter never cancels the shared fetch.
+        // One hoisted long holds two snapshots in turn — the fetch sequence across the gate
+        // wait, then the generation across the fetch — so every queued waiter's state
+        // machine box carries one field, not two.
+        var snapshot = Volatile.Read(ref state.Sequence);
         await state.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -76,11 +122,27 @@ public sealed class InMemoryTokenCache : ITokenCache
                     CredProxDiagnostics.RecordCacheResult(credential, hit: true);
                     return cached;
                 }
+
+                // A fetch landed while this waiter queued: take its result instead of
+                // fetching again, even when the token is already due on arrival.
+                if (Volatile.Read(ref state.Sequence) != snapshot)
+                {
+                    if (state.Token is { } stored)
+                    {
+                        CredProxDiagnostics.RecordCacheResult(credential, hit: true);
+                        return stored.Value;
+                    }
+
+                    if (state.Failure is { } failed)
+                    {
+                        ExceptionDispatchInfo.Capture(failed.Error).Throw();
+                    }
+                }
             }
 
             CredProxDiagnostics.RecordCacheResult(credential, hit: false);
 
-            var generation = Volatile.Read(ref state.Generation);
+            snapshot = Volatile.Read(ref state.Generation);
             var startedAt = _time.GetUtcNow();
             string value;
             DateTimeOffset expiresAt;
@@ -109,7 +171,7 @@ public sealed class InMemoryTokenCache : ITokenCache
             {
                 // A concurrent Invalidate bumped the generation: this fetch predates it, so
                 // its result is dropped and the next caller refetches.
-                if (state.Generation == generation)
+                if (state.Generation == snapshot)
                 {
                     if (error is null)
                     {
@@ -118,13 +180,19 @@ public sealed class InMemoryTokenCache : ITokenCache
                     }
                     else
                     {
+                        // Every failure is held for the negative TTL, a rejected malformed
+                        // response (TokenValidationException) included: an endpoint that keeps
+                        // answering badly is not called again, with the client secret, on
+                        // every request until the TTL passes.
                         state.Failure = new CachedFailure(error, _time.GetUtcNow() + _options.NegativeCacheTtl);
                         state.Token = null;
                     }
+
+                    state.Sequence++;
                 }
             }
 
-            // A store is where the table grew, so the bound check rides here — amortized,
+            // A store is where the table grew, so the bound check rides here — amortized
             // never on a cache hit.
             SweepIfNeeded();
 
@@ -146,12 +214,25 @@ public sealed class InMemoryTokenCache : ITokenCache
     }
 
     /// <inheritdoc />
-    public void Invalidate(string credential, string? partition)
+    public void Invalidate(string credential, string? partition, string? fingerprint)
     {
         ArgumentNullException.ThrowIfNull(credential);
 
-        if (_states.TryGetValue(new TokenCacheKey(credential, partition), out var state))
+        // Enumerated live rather than through a Keys snapshot, which copies every key twice
+        // per call. A pair a concurrent sweep just removed is detached: bumping it is
+        // harmless, as for any caller already holding a removed KeyState.
+        foreach (var (key, state) in _states)
         {
+            if (key.Credential != credential || key.Partition != partition)
+            {
+                continue;
+            }
+
+            if (fingerprint is not null && key.Fingerprint != fingerprint)
+            {
+                continue;
+            }
+
             lock (state.Sync)
             {
                 state.Generation++;
@@ -230,13 +311,13 @@ public sealed class InMemoryTokenCache : ITokenCache
     }
 
     /// <summary>
-    /// A token is served while <c>now &lt; min(started + lifetime × RefreshFraction,
+    /// A token is served while <c>now &lt; min(started + lifetime × RefreshFraction
     /// ExpiresAt − Skew)</c> — whichever comes first.
     /// </summary>
     private DateTimeOffset ComputeRefreshAt(DateTimeOffset startedAt, DateTimeOffset expiresAt)
     {
         var refreshAt = startedAt + (expiresAt - startedAt) * _options.RefreshFraction;
-        // M38: expiresAt - Skew used to underflow the DateTimeOffset range for a year-1
+        // expiresAt - Skew used to underflow the DateTimeOffset range for a year-1
         // expiry and threw ArgumentOutOfRangeException from inside the cache — outside every
         // provider catch filter, so the documented 502 mapping never happened. Floor at
         // DateTimeOffset.MinValue instead: such an entry simply reads as already due.
@@ -249,7 +330,7 @@ public sealed class InMemoryTokenCache : ITokenCache
         return skewBound < refreshAt ? skewBound : refreshAt;
     }
 
-    private readonly record struct TokenCacheKey(string Credential, string? Partition);
+    private readonly record struct TokenCacheKey(string Credential, string? Partition, string? Fingerprint);
 
     private sealed class KeyState
     {
@@ -260,6 +341,10 @@ public sealed class InMemoryTokenCache : ITokenCache
         public readonly SemaphoreSlim Gate = new(1, 1);
 
         public long Generation;
+
+        /// <summary>Bumped on every stored fetch, so a waiter that queued behind a
+        /// fetch can tell whether the result it is waiting for has landed.</summary>
+        public long Sequence;
 
         public CachedToken? Token;
 

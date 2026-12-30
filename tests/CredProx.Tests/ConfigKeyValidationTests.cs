@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M17 (§3.3, §5.2 "Sections unknown keys"): the fail-closed unknown-key rule covers the
+/// the fail-closed unknown-key rule covers the
 /// remaining CredProx sections — <c>CredProx:Destinations</c> and <c>CredProx:Connections</c>
 /// (startup AND reload; a rejected rebind keeps the previous registry), the one-shot options
 /// sections <c>CredProx:Audit</c>/<c>Health</c>/<c>Throttling</c>/<c>Resilience</c> (eager
@@ -18,7 +18,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class ConfigKeyValidationTests
 {
-    // ---- CredProx:Destinations ----
+    // - CredProx:Destinations ----
 
     private static DestinationRegistry BindDestinations(params (string Key, string? Value)[] entries) =>
         new DestinationBinder(
@@ -54,8 +54,8 @@ public sealed class ConfigKeyValidationTests
     [Fact]
     public void NonIndexKeyInsideDestinationList_FailsStartup()
     {
-        // M18 walker rule: list entries must be indexed — Allowed:oops is read by nobody,
-        // and the M17 leaf rule left it through because a list's children are its elements.
+        // walker rule: list entries must be indexed — Allowed:oops is read by nobody,
+        // and the leaf rule left it through because a list's children are its elements.
         var ex = Assert.Throws<OptionsValidationException>(() => BindDestinations(
             ("Destinations:acme:Template", "https://acme.example/"),
             ("Destinations:acme:Allowed:oops", "prod")));
@@ -113,7 +113,7 @@ public sealed class ConfigKeyValidationTests
         Assert.NotNull(provider.Current.Get("vendor"));
     }
 
-    // ---- CredProx:Connections ----
+    // - CredProx:Connections ----
 
     private readonly X509Certificate2 _cert = TestCertificates.CreateSelfSigned("m17-conn");
 
@@ -183,7 +183,7 @@ public sealed class ConfigKeyValidationTests
         Assert.NotNull(before);
     }
 
-    // ---- one-shot options sections (eager startup rejection) ----
+    // - one-shot options sections (eager startup rejection) ----
 
     [Fact]
     public void UnknownKeyUnderAudit_FailsStartup()
@@ -281,7 +281,7 @@ public sealed class ConfigKeyValidationTests
         Assert.NotNull(services);
     }
 
-    // ---- the CredProx root ----
+    // - the CredProx root ----
 
     [Fact]
     public void MisspelledSectionName_FailsStartup()
@@ -317,7 +317,7 @@ public sealed class ConfigKeyValidationTests
     }
 
     /// <summary>
-    /// M20 review F3: the <c>Scrubbing</c> section joined the fail-closed topology, and a
+    /// review F3: the <c>Scrubbing</c> section joined the fail-closed topology, and a
     /// typo in its only key (<c>Enabled</c>) must refuse startup — silently dropping it
     /// would leave scrubbing on (or off) the opposite of what the config says.
     /// </summary>
@@ -339,7 +339,7 @@ public sealed class ConfigKeyValidationTests
     }
 
     /// <summary>
-    /// M24: the <c>Errors</c> section joined the fail-closed topology — a typo'd key
+    /// the <c>Errors</c> section joined the fail-closed topology — a typo'd key
     /// would silently leave vendor normalisation on (or the cap at its default).
     /// </summary>
     [Fact]
@@ -376,8 +376,8 @@ public sealed class ConfigKeyValidationTests
             () => services.AddReverseProxy().AddCredProx(config));
 
         Assert.Contains("MaxNormalisedBodyBytes must be greater than 0", ex.Message);
-        // F-5 (4c): the exception's NAME is operator-visible ("Options validation failed
-        // for CredProx ..."); the fold's String mutant emptied it while the Contains above
+        // (4c): the exception's NAME is operator-visible ("Options validation failed
+        // for CredProx..."); the fold's String mutant emptied it while the Contains above
         // stayed green. Pin the name and the exact failure text.
         Assert.Equal("CredProx", ex.OptionsName);
         Assert.Equal(
@@ -388,7 +388,7 @@ public sealed class ConfigKeyValidationTests
     [Fact]
     public void FailClosedWithoutScrubbingEnabled_FailsStartup_NamingBothKeysAndTheFix()
     {
-        // M47 F-3: FailClosed=true with Scrubbing Enabled=false is a contradiction —
+        // FailClosed=true with Scrubbing Enabled=false is a contradiction —
         // with scrubbing off nothing is ever inspected, so the knob cannot fail
         // anything. It used to bind silently and log nothing (P2: the echo forwarded
         // byte-identical with the option ON). Rejected at startup now, naming both
@@ -406,7 +406,7 @@ public sealed class ConfigKeyValidationTests
         Assert.Contains("CredProx:Scrubbing:FailClosed", ex.Message, StringComparison.Ordinal);
         Assert.Contains("CredProx:Scrubbing:Enabled", ex.Message, StringComparison.Ordinal);
         Assert.Contains("Enabled=true", ex.Message, StringComparison.Ordinal);
-        // F-5 (4c): full pin - the exception name and the exact fix text. The fold's
+        // (4c): full pin - the exception name and the exact fix text. The fold's
         // String mutant on the "CredProx" argument survived every Contains above.
         Assert.Equal("CredProx", ex.OptionsName);
         Assert.Equal(
@@ -418,7 +418,7 @@ public sealed class ConfigKeyValidationTests
 
     [Theory]
     [InlineData(null, null)]     // defaults
-    [InlineData("false", null)]  // scrubbing off alone stays legal (opt-out, M20)
+    [InlineData("false", null)]  // scrubbing off alone stays legal
     [InlineData(null, "true")]   // fail-closed alone stays legal
     [InlineData("true", "true")] // the intended combination
     public void ScrubbingOptionCombinations_ExceptTheContradiction_StartupIsAccepted(
@@ -467,7 +467,7 @@ public sealed class ConfigKeyValidationTests
         Assert.NotNull(services);
     }
 
-    // ---- M31 mutation triage: walker branches the product-shape tests never reached ----
+    // - mutation triage: walker branches the product-shape tests never reached ----
 
     [Fact]
     public void TypeKeyAtOptionsSectionRoot_IsUnknown_OnlyCredentialsOwnIt()
@@ -545,7 +545,7 @@ public sealed class ConfigKeyValidationTests
     public void BlockUnderIntegerScalar_IsScalarNesting_NotListIndex()
     {
         // The scalar-list detector must only fire for real IEnumerable<T> properties: an int
-        // with a block under it is the M16 scalar-nesting class, not a misindexed list entry.
+        // with a block under it is the scalar-nesting class, not a misindexed list entry.
         var ex = Assert.Throws<OptionsValidationException>(
             () => new ServiceCollection().AddCredProxThrottling(Root(new()
             {
@@ -617,7 +617,7 @@ public sealed class ConfigKeyValidationTests
         Assert.Contains("Interval", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- helpers ----
+    // - helpers ----
 
     private static IConfiguration Root(Dictionary<string, string?> entries) =>
         new ConfigurationBuilder().AddInMemoryCollection(entries).Build();

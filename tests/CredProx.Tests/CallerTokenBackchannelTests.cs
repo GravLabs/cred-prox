@@ -18,10 +18,10 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// The caller-token validation backchannel carries OIDC discovery and the JWKS fetch —
-/// whoever's handler rides it decides whose keys authenticate callers (M45 security
-/// finding F-1). A host that supplies its own <c>BackchannelHttpHandler</c> (a proxy, a
+/// whoever's handler rides it decides whose keys authenticate callers (security
+/// finding ). A host that supplies its own <c>BackchannelHttpHandler</c> (a proxy, a
 /// telemetry handler) must keep it running, and it must not reopen the redirect door
-/// (M45 security finding R-4): the shipped answer wraps, never replaces. Both
+/// the shipped answer wraps, never replaces. Both
 /// registration orders are pinned because plain Configure-callback assignment made the
 /// outcome depend on who configured last.
 /// </summary>
@@ -118,13 +118,11 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
     {
         var handler = options.BackchannelHttpHandler;
         Assert.NotNull(handler);
-        // The caller-token validation guard carries its own name since M49 merged the
-        // packages that each shipped a same-named internal copy; assert the exact type.
-        Assert.Equal("CallerTokenRedirectGuard", handler!.GetType().Name);
+        Assert.IsType<RedirectRefusingHandler>(handler);
         Assert.Same(expectedInner, Assert.IsAssignableFrom<DelegatingHandler>(handler).InnerHandler);
     }
 
-    // ---- a host handler is kept and actually runs, in either order ----
+    // - a host handler is kept and actually runs, in either order ----
 
     [Fact]
     public async Task HostHandlerConfiguredBefore_IsKeptRunsAndIsGuarded()
@@ -156,7 +154,7 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
         Assert.Equal(1, marker.Hits);
     }
 
-    // ---- a kept host handler must not reopen the redirect door ----
+    // - a kept host handler must not reopen the redirect door ----
 
     [Fact]
     public async Task HostHandlerThatFollows_IsRefusedThroughTheWrap()
@@ -168,7 +166,7 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
 
         var bearer = BearerOptions(services);
         Assert.NotNull(bearer.BackchannelHttpHandler);
-        Assert.Equal("CallerTokenRedirectGuard", bearer.BackchannelHttpHandler!.GetType().Name);
+        Assert.IsType<RedirectRefusingHandler>(bearer.BackchannelHttpHandler);
         using var client = new HttpClient(bearer.BackchannelHttpHandler);
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             client.GetStringAsync($"http://127.0.0.1:{_idpPort}/metadata"));
@@ -177,7 +175,7 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
         Assert.NotEmpty(_evilHits);
     }
 
-    // ---- host-absent: CredProx's own closed default still lands ----
+    // - host-absent: CredProx's own closed default still lands ----
 
     [Fact]
     public void NoHostHandler_ShipsRedirectRefusingPrimary()
@@ -187,14 +185,13 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
 
         var bearer = BearerOptions(services);
         // CredProx's default carries its own User-Agent over the closed primary — the
-        // same stamp the token-exchange clients send (product bug 2026-11-22).
+        // same stamp the token-exchange clients send.
         var userAgent = Assert.IsType<CredProxUserAgentHandler>(bearer.BackchannelHttpHandler);
         var primary = Assert.IsType<SocketsHttpHandler>(userAgent.InnerHandler);
         Assert.False(primary.AllowAutoRedirect);
     }
 
-    // ---- the DECIDED handler is the one the handler actually rides ----
-    //
+    // - the DECIDED handler is the one the handler actually rides ----
     // JwtBearer builds options.Backchannel inside its own post-configure, from the
     // handler property as it stands at that moment. Everything above asserts the
     // property; these two drive options.Backchannel itself — the transport the
@@ -231,11 +228,10 @@ public sealed class CallerTokenBackchannelTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 
-    // ---- CredProx's own default transport identifies itself like the token clients do ----
-    //
+    // - CredProx's own default transport identifies itself like the token clients do ----
     // Discovery and the JWKS fetch ride options.Backchannel, and an identity provider's
     // edge can refuse a User-Agent-less request before it answers (the same class as the
-    // GitHub 403 of product bug 2026-11-22). Only the transport CredProx builds itself
+    // GitHub 403 of product bug ). Only the transport CredProx builds itself
     // is stamped; the two host-handler cells above already pin that a host's handler
     // stays byte-identical on the chain — AssertWrappedWith asserts the guard's inner is
     // the host handler itself, so no stamp layer can hide between them.

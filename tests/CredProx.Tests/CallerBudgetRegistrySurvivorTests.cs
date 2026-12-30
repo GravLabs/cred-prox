@@ -4,9 +4,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="CallerBudgetRegistry"/>: the key separator that keeps
+/// mutation triage of <see cref="CallerBudgetRegistry"/>: the key separator that keeps
 /// caller/cluster splits unambiguous, and the interval as an independent trigger for the
-/// rebind window replacement (§3.7).
+/// rebind window replacement.
 /// </summary>
 public sealed class CallerBudgetRegistrySurvivorTests
 {
@@ -31,7 +31,7 @@ public sealed class CallerBudgetRegistrySurvivorTests
     public void IntervalChange_AloneReplacesTheWindow()
     {
         // A rebind that only widens the window (permits unchanged) must still replace the
-        // limiter — a fresh window on rebind is the documented §3.7 semantics.
+        // limiter — a fresh window on rebind is the documented semantics.
         var registry = new CallerBudgetRegistry(new FakeTimeProvider());
 
         Assert.True(registry.TryAcquire("app-a", "openai", 1, TimeSpan.FromSeconds(10), out _));

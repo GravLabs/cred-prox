@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §8.1 cookie placement as a property (§3.4 hygiene, cookie-sized): whatever the caller
+/// cookie placement as a property: whatever the caller
 /// sends in its <c>Cookie</c> header, none of it survives placement — the header is
 /// replaced wholesale, never merged — and whatever a vendor hands back as the session
 /// value, an accepted value can never carry a second cookie pair or end the header

@@ -15,7 +15,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the kill switch: the binder's guidance texts (a switch silently
+/// mutation triage of the kill switch: the binder's guidance texts (a switch silently
 /// unarmed is the failure mode), the cluster-id resolution order between the matched
 /// cluster and the route's own cluster binding, the cluster rejection metric tags, and the
 /// provider's guards and rebind log lines.
@@ -66,7 +66,7 @@ public sealed class KillSwitchSurvivorTests
         Assert.EndsWith("remove it or give it the id.", failure, StringComparison.Ordinal);
     }
 
-    // ---- feature ----
+    // - feature ----
 
     private sealed class ClusterStub(RouteModel route, ClusterModel cluster) : IReverseProxyFeature
     {
@@ -168,7 +168,7 @@ public sealed class KillSwitchSurvivorTests
         Assert.Equal(expected, seen);
     }
 
-    // ---- provider ----
+    // - provider ----
 
     private sealed class ManualChangeToken : IChangeToken
     {

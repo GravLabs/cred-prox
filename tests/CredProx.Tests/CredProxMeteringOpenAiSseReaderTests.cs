@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M54 ADR-0009: OpenAI streaming usage-reader units. The events are the shapes measured
+/// OpenAI streaming usage-reader units. The events are the shapes measured
 /// against a Foundry Local 2.5.0 CPU server (docs/foundry-local-notes.md): content deltas,
 /// a finish_reason event, and — only when the caller asked for
 /// <c>stream_options.include_usage</c> — exactly one usage-only event (empty
@@ -225,7 +225,7 @@ public sealed class CredProxMeteringOpenAiSseReaderTests
     [Fact]
     public void ConstructionStaysCheapUntilBytesArrive()
     {
-        // Same M50 bench finding as the Anthropic reader: selection constructs every
+        // Same bench finding as the Anthropic reader: selection constructs every
         // registered reader per response, so the 64 KB frame must materialise only once
         // a chunk really carries bytes.
         GC.GetAllocatedBytesForCurrentThread(); // settle the measuring machinery

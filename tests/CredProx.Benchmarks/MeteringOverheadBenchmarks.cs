@@ -17,16 +17,15 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// The metering cost report (M50 row): the same loopback request through CredProx with
+/// The metering cost report: the same loopback request through CredProx with
 /// the Operations add-on registered but unarmed, then armed (`CredProx:Metering`), then
 /// armed with the route opted into usage (`CredProx.Metering.Usage`) against a payload
 /// that really reports usage — the AiGateway sample's production shape. Every arm sees
 /// identical request and response bytes, so the same-run ratios are the cost deltas:
 /// OpsNoMetering → the add-on registration itself (this is also the OFF posture the
-/// §5.6 gate protects: metering unregistered must cost nothing on the gated arms, which
+/// gate protects: metering unregistered must cost nothing on the gated arms, which
 /// OverheadBenchmarks measures without the add-on at all); Metered → the request counter
 /// and byte histograms; MeteredUsage → plus the usage peek/parse on the opted-in route.
-///
 /// Gated, in two modes: the committed baselines carry these arms (they joined at the
 /// 0.15.2 baselines), so bench-compare reads them — timing as warn-only (TIMING_BY_SUITE:
 /// these are live loopback-HTTP arms, same drift class as OverheadBenchmarks) and

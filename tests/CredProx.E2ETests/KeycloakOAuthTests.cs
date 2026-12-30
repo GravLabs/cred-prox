@@ -18,7 +18,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.E2ETests;
 
 /// <summary>
-/// The plan §5.1 Keycloak row end to end: CredProx fetches an OAuth client-credentials
+/// The plan Keycloak row end to end: CredProx fetches an OAuth client-credentials
 /// token from a real Keycloak, attaches it to the forwarded request, and the upstream
 /// introspects that token at Keycloak to confirm it is genuine. Two requests carrying the
 /// same access token confirm the token cache served the second one (Keycloak issues a fresh

@@ -6,11 +6,11 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The two operator pages written by the M45 docs round carry the same risk
+/// The two operator pages written by the docs round carry the same risk
 /// <see cref="ProductionDocGuardTests"/> guards in <c>docs/production.md</c>: every API call
 /// and every option name they print must exist on the shipped surface, or the page instructs
-/// a deploy that fails. Widened per the lead's 2026-11-19 decision, with <c>docs/upgrading.md</c>
-/// line 21 (the parameterless <c>AddCredProxThrottling()</c> the 0.12 split table shipped with)
+/// a deploy that fails. Widened per the lead's decision, with <c>docs/upgrading.md</c>
+/// line 21 (the parameterless <c>AddCredProxThrottling</c> the 0.12 split table shipped with)
 /// as the shape this must catch: name-exists-greps pass on that typo, a signature match does
 /// not — so call checks compare parameter counts against the real overloads via reflection,
 /// never a text grep.
@@ -45,7 +45,7 @@ public sealed class OpsDocsSurfaceGuardTests
     /// <summary>Every <c>AddCredProx…(…)</c> call printed in upgrading.md must ship as a public
     /// static extension with an overload accepting the documented number of arguments, on the
     /// receiver the doc prints it against: the service collection, or the
-    /// <c>IReverseProxyBuilder</c> a call printed right after <c>AddReverseProxy().</c> rides on.</summary>
+    /// <c>IReverseProxyBuilder</c> a call printed right after <c>AddReverseProxy.</c> rides on.</summary>
     [Fact]
     public void UpgradingDoc_EveryAddCallMatchesAShippedSignature()
     {
@@ -67,7 +67,7 @@ public sealed class OpsDocsSurfaceGuardTests
         // "fill in your arguments" rows does not), Options-member resolution by public
         // instance property with IgnoreCase, and the fact that the rotation runbook as
         // shipped prints exactly one Options.Member pair today.
-        // Arity per documented call: "(builder.Configuration)" → 1, "()" → 0 (the extension
+        // Arity per documented call: "(builder.Configuration)" → 1, "" → 0 (the extension
         // receiver is not counted; args split on commas outside generics).
         foreach (var match in System.Text.RegularExpressions.Regex.Matches(doc, @"(AddCredProx[A-Za-z0-9]*)\(([^()]*(?:<[^<>]*>[^()]*)*)\)").Cast<System.Text.RegularExpressions.Match>())
         {
@@ -87,7 +87,7 @@ public sealed class OpsDocsSurfaceGuardTests
                 else if (ch == ',' && depth == 0) arity++;
             }
             // Receiver group keyed off the printed context: a call right after
-            // "AddReverseProxy()." is the reverse-proxy hookup and resolves against the
+            // "AddReverseProxy." is the reverse-proxy hookup and resolves against the
             // IReverseProxyBuilder receiver; every other call resolves against the
             // service collection, exactly as before. A wrong-arity call in either group
             // still fails the arity assert below.

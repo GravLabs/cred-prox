@@ -17,22 +17,22 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Unit 3 (lead rulings 19:03Z + 19:04Z): the completeness hold extends to the YARP route
+/// Unit 3: the completeness hold extends to the YARP route
 /// table. With the hold up, the gutted reload (failed file + an unrelated provider's tick)
 /// currently rebuilds the route table from the file data the failed load cleared, and requests
 /// die at endpoint routing before any authentication - the d6 third-lever finding
-/// (slice 4b evaluation record, drill d6 third lever). The hold must hold the last complete route
+/// The hold must hold the last complete route
 /// table and hand YARP a change token that fires once on recovery.
-/// Cell (a) is the empty-table shape the 19:04Z ruling demanded: every route and cluster lives
+/// Cell (a) is the empty-table shape the demanded: every route and cluster lives
 /// in the broken file, so the gutted reload carries ZERO routes and zero clusters. Cell (a2)
 /// is the partial shape: one route survives from another provider. Cell (d) is the
 /// detected-and-warned rule: a provider registered after AddCredProx cannot be wrapped, and
-/// startup must say so. The startup cell guards the ruling's addendum: the hold can never fail
+/// startup must say so. The startup cell guards the 's addendum: the hold can never fail
 /// the host's initial load. Cells (c), (e), (f) pin the pass-through: with no breakage, or with
 /// no file at all, behavior is what it is today.
 /// RED before / GREEN after where they apply; (c), (e), (f) and the startup cell are expected
 /// GREEN throughout - they guard against the fix breaking the quiet paths.
-/// Cell (g), from the lead's 19:28Z ruling, closes the test-shape gap: it drives the REAL YARP
+/// Cell (g), from the lead's, closes the test-shape gap: it drives the REAL YARP
 /// host path - the hosted watcher pulls the provider ONLY when the wrapper's watched token
 /// fires, and while the hold is up that token deliberately never fires - and asserts the
 /// operator-visible witness lines. Before the announcement moves to hold inception this cell
@@ -231,7 +231,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         logs.Entries.Count(e => e.Level == LogLevel.Information
             && e.Message.Contains("released the YARP route table", StringComparison.Ordinal));
 
-    // ---- cell (a): the empty-table shape the 19:04Z ruling demanded -------------------
+    // - cell (a): the empty-table shape the demanded -------------------
 
     [Fact]
     public async Task GuttedReload_AllRoutesInBrokenFile_RoutesKeepServing()
@@ -254,7 +254,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.True(HoldWarnings(p.Logs) >= 1, "the hold announced itself");
     }
 
-    // ---- cell (a2): the partial shape --------------------------------------------------
+    // - cell (a2): the partial shape --------------------------------------------------
 
     [Fact]
     public async Task GuttedReload_PartialShape_RoutesFromBothSourcesKeepServing()
@@ -284,7 +284,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(p.Host, "/gamma"));
     }
 
-    // ---- cell (b): recovery fires one reload, and the fix's edits apply ----------------
+    // - cell (b): recovery fires one reload, and the fix's edits apply ----------------
 
     [Fact]
     public async Task Recovery_FiresExactlyOneReload_AndFixEditsApply()
@@ -315,7 +315,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(p.Host, "/beta"));
     }
 
-    // ---- cell (c): a good edit with no breakage applies as today -----------------------
+    // - cell (c): a good edit with no breakage applies as today -----------------------
 
     [Fact]
     public async Task GoodRouteEdit_NoBreakage_AppliesAsToday()
@@ -332,7 +332,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(0, HoldWarnings(p.Logs));
     }
 
-    // ---- cell (d): a provider registered after AddCredProx is detected and warned ------
+    // - cell (d): a provider registered after AddCredProx is detected and warned ------
 
     [Fact]
     public async Task LateProvider_RegisteredAfterAddCredProx_WarnedUnprotected()
@@ -349,7 +349,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             "the startup Warning naming the late provider unprotected", seconds: 5);
     }
 
-    // ---- cell (e): no breakage, the wrapped providers pass everything through ------------
+    // - cell (e): no breakage, the wrapped providers pass everything through ------------
 
     [Fact]
     public async Task NoBreakage_BehaviorUnchanged_NoHoldNoWarnings()
@@ -370,7 +370,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             e.Level == LogLevel.Warning && e.Message.Contains("not wrapped", StringComparison.Ordinal));
     }
 
-    // ---- cell (f): a host with no config file at all behaves as today --------------------
+    // - cell (f): a host with no config file at all behaves as today --------------------
 
     [Fact]
     public async Task InMemoryOnlyHost_NoHoldNoWarnings_ReloadStillAddsRoute()
@@ -439,7 +439,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             e.Level == LogLevel.Warning && e.Message.Contains("not wrapped", StringComparison.Ordinal));
     }
 
-    // ---- startup guard: the hold must never fail the initial load ------------------------
+    // - startup guard: the hold must never fail the initial load ------------------------
 
     [Fact]
     public async Task BrokenFileAtStartup_HostStillStarts_AndRecoversWhenHealed()
@@ -458,7 +458,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(p.Host, "/beta"));
     }
 
-    // ---- cell (g): the witness through the REAL host path (lead ruling 19:28Z) ------------
+    // - cell (g): the witness through the REAL host path ------------
 
     [Fact]
     public async Task RealHostPath_HoldAndRelease_RouteTableLinesAnnounceOnceEach()
@@ -474,7 +474,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
 
         WriteAtomically(path, Truncated);
         await GutAndWait(p);
-        p.Probe.Reload(); // the d6 lever-3 tick. This cell never calls GetConfig(): the only
+        p.Probe.Reload(); // the d6 lever-3 tick. This cell never calls GetConfig: the only
                           // puller on this path is YARP's hosted watcher, and while the hold is
                           // up its watched token never fires - the exact production shape the
                           // d6 re-run proved invisible for the pull-path announcement.
@@ -495,10 +495,9 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(1, RouteHoldLines(p.Logs));    // not re-announced
     }
 
-    // ---- cell (h) (F-4, fold): a keyed provider is never silently deleted ---------------
+    // - cell (h): a keyed provider is never silently deleted ---------------
 
     /// <summary>
-    /// F-4 (real bug, fold ruling "never remove a descriptor you cannot re-add exactly"):
     /// the wrapping pass removed every IProxyConfigProvider descriptor and re-added only the
     /// three unkeyed shapes, but a keyed descriptor reports ImplementationType,
     /// ImplementationInstance and ImplementationFactory ALL null and would lose its key on a
@@ -528,7 +527,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
                 services.AddCredProxBuiltInCredentials();
                 services.AddCredProxCredentials(context.Configuration);
                 services.AddRouting();
-                // The F-4 shape: a keyed provider registered BEFORE AddCredProx - the
+                // The shape: a keyed provider registered BEFORE AddCredProx - the
                 // wrapping pass used to remove it regardless of order.
                 services.AddKeyedSingleton<IProxyConfigProvider>("fold", keyed);
                 services.AddReverseProxy()
@@ -570,10 +569,10 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(host, "/acme")); // the protected path is unaffected
     }
 
-    // ---- cell (i) (F-4, fold): two registrations of one type stay two instances ----------
+    // - cell (i): two registrations of one type stay two instances ----------
 
     /// <summary>
-    /// F-4 second shape: two AddSingleton registrations of ONE implementation type collapsed
+    /// second shape: two AddSingleton registrations of ONE implementation type collapsed
     /// because both holders resolved it with GetRequiredService(type), which hands back only
     /// the LAST instance (measured: both holders resolve the same instance). RED before: the two
     /// wrappers present the same inner's route set. GREEN after: each holder takes its own
@@ -637,14 +636,13 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             && e.Message.Contains("not wrapped", StringComparison.Ordinal))); // wrapped, so not named
     }
 
-    // ---- cells (j)(k)(l): release ordering vs the inner rebuild (fold ruling 23:46Z) ----
-    //
+    // - cells (j)(k)(l): release ordering vs the inner rebuild ----
     // The wrapper's release used to race the inner provider's rebuild: when the root-token
     // callback won the reload dispatch it fired YARP while the inner still handed out the
     // gutted snapshot (measured: 17 routing-layer 404s in 16 of 30 release episodes). These
     // cells force BOTH orders deterministically. The fake inner provider watches the root the
     // way YARP's own provider does - every root reload rebuilds its content into a fresh
-    // IProxyConfig object with a fresh token - and Arm() registers that subscription, so
+    // IProxyConfig object with a fresh token - and Arm registers that subscription, so
     // arming before vs after the wrapper's construction chooses who runs first in the reload
     // dispatch (CancellationTokenSource fires callbacks in registration order). The captured
     // pulls stand in for YARP's reload loop: a pull taken inside the change-token callback
@@ -787,13 +785,12 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             count >= 2, $"a pull at the release fire saw {count} routes"));
     }
 
-    // ---- cells (m)(n)(o)(p) (fold stryker): the four observable gaps the mutants proved ---
-    //
+    // - cells (m)(n)(o)(p) (fold stryker): the four observable gaps the mutants proved ---
     // Scoped mutation testing at the fold SHA left exactly four functional survivors. Cells
     // (m)(n) close the two hold-path record/guard gaps: both are only observable in the
     // post-clear window - the moment the clean reload has restored completeness but the
     // inner provider has not yet rebuilt. The window is made deterministic by registering
-    // the pulling root callback BEFORE inner.Arm(): on the clean reload the callback runs
+    // the pulling root callback BEFORE inner.Arm: on the clean reload the callback runs
     // between the completeness recovery and the inner rebuild, so a served gutted snapshot
     // or a stale table is caught exactly where YARP would have caught it (the measured
     // release-404 defect). Cell (m) deliberately never pulls DURING the hold - a held pull
@@ -801,7 +798,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     // survived cell (j). Cells (o)(p) close the wrap-pass gaps: an instance-registered
     // provider must be wrapped (not "unrecognized shape"), and each skipped keyed
     // registration must name its own implementation type in the startup Warning - the
-    // F-4 naming contract for both the typed chain and the factory chain.
+    // naming contract for both the typed chain and the factory chain.
 
     [Fact]
     public async Task HeldEpisodeWithoutPullDuringHold_PostClearWindowServesHeldTable()
@@ -986,7 +983,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     [Fact]
     public async Task KeyedTypeAndFactoryRegistrations_WarningNamesEachByTypeAndKey()
     {
-        // (p): F-4 naming contract on the keyed branch. A keyed registration is left in
+        // (p): naming contract on the keyed branch. A keyed registration is left in
         // place and must be named in the merged startup Warning by the type behind it. The
         // type is resolved through the KeyedImplementationType -> Instance -> Factory-
         // return-type chain; dropping either outer link silently degrades the operator-
@@ -1043,7 +1040,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             .ToList();
         Assert.Single(warnings); // merged, never per-provider
         var message = warnings[0].Message;
-        // F-5 (4c) full-message pin (mutant 1969, fold survivor): dropping the keyed
+        // (4c) full-message pin (mutant 1969, fold survivor): dropping the keyed
         // branch's `continue` makes each keyed descriptor ALSO fall into the
         // unrecognized-shape branch and add a false "a registration of an unrecognized
         // descriptor shape" name to this merged line. The previous Contains chain stayed
@@ -1063,11 +1060,11 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     [Fact]
     public async Task IncompleteFromTheFirstDispatch_StartupGuardAnnouncesNothing()
     {
-        // F-5 (4c) :138 (mutant 1064 [Survived] widens `&&` to `||`): with _lastComplete
+        // (4c):138 (mutant 1064 [Survived] widens `&&` to `||`): with _lastComplete
         // null - nothing complete ever served yet - the widened condition enters the
-        // announcement block and :148 dereferences _lastComplete.Routes.Count: a NRE on
+        // announcement block and:148 dereferences _lastComplete.Routes.Count: a NRE on
         // the reload thread inside the change-token callback, which surfaces here through
-        // the tick's dispatch. The startup guard (ruling 19:04Z) must hold: no crash,
+        // the tick's dispatch. The startup guard must hold: no crash,
         // no announcement without a complete snapshot, and the initial configuration
         // passes through. RED: tick.Reload throws NRE; tip: this whole shape is quiet.
         var path = PathFor();
@@ -1079,7 +1076,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         var sut = new CompletenessHeldProxyConfigProvider(
             inner, completeness, root, logs.CreateLogger("CredProx"));
         // Deliberate: NO pull before the break - _lastComplete stays null through the
-        // whole incomplete phase, the exact startup-incomplete shape of ruling 19:04Z.
+        // whole incomplete phase, the exact startup-incomplete shape of.
 
         WriteAtomically(path, Truncated);
         await WaitUntil(() => Task.FromResult(completeness.ShouldHold()), "the hold to come up");
@@ -1087,7 +1084,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         await WaitUntil(() => Task.FromResult(inner.CurrentRouteCount == 0), "the gutted rebuild");
         Assert.Equal(0, RouteHoldLines(logs)); // startup guard: nothing announced, nothing crashed
         var startupPass = sut.GetConfig();
-        Assert.Empty(startupPass.Routes); // the initial configuration passes through (:118)
+        Assert.Empty(startupPass.Routes); // the initial configuration passes through
 
         WriteAtomically(path, ConfigJson("acme"));
         await WaitUntil(
@@ -1102,13 +1099,13 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     [Fact]
     public async Task PullDuringStartupHold_RecordsTheUnseenConfig_ReleaseContractStillHolds()
     {
-        // F-5 (4c) floor pin for :107/:109 (mutants 1051/1053 [Survived]). A pull while
+        // (4c) floor pin for:107/:109 (mutants 1051/1053 [Survived]). A pull while
         // held, before ANY inner dispatch, is the one production order where the pull-path
         // TryAdd is the config's only recorder (the gutted rebuild's token is never fired
         // here - no tick - so OnInnerChange never sees this object). What no contract-legal
         // IProxyConfigProvider then allows is the recorded gutted object being HANDED AGAIN
         // after the heal (every real rebuild is a fresh object whose dispatch records at
-        // :137) - so the deletion mutants cannot be flipped by any contract-legal cell.
+        // 137) - so the deletion mutants cannot be flipped by any contract-legal cell.
         // Named on the 4c row as by-design-unverified for those two ids; pinned here:
         // the pull reaches the record, the startup guard passes the config through, the
         // hold announces nothing without a complete snapshot, and release serves only
@@ -1125,13 +1122,13 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         WriteAtomically(path, Truncated);
         await WaitUntil(() => Task.FromResult(completeness.ShouldHold()),
             "the failed reload to put the hold up before any pull or dispatch");
-        var held = sut.GetConfig(); // :107/:109 path: holding, config unseen by OnInnerChange
+        var held = sut.GetConfig(); // 107/:109 path: holding, config unseen by OnInnerChange
         Assert.Equal(2, held.Routes.Count); // startup guard: the current content passes through
 
         tick.Reload(); // the gutted rebuild now dispatches; _lastComplete is still null
         await WaitUntil(() => Task.FromResult(inner.CurrentRouteCount == 0), "the gutted rebuild");
         Assert.Equal(0, RouteHoldLines(logs)); // no announcement yet: startup guard
-        // Ruling 19:04Z shape: with no complete snapshot ever served there is nothing to
+        // Ruling shape: with no complete snapshot ever served there is nothing to
         // hold back - the gutted rebuild passes through (documented, asserted here so a
         // future change to the guard cannot flip this silently).
         Assert.Empty(sut.GetConfig().Routes);
@@ -1158,7 +1155,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             builder.AddJsonFile(path, optional: false, reloadOnChange: true);
         }
 
-        // The d6 third lever as the host cells use it: an unrelated provider whose Reload()
+        // The d6 third lever as the host cells use it: an unrelated provider whose Reload
         // fires the root token. A FAILED file reload never fires it (the reload aborts before
         // the token - that is the d6 mechanism), so the gutted rebuild is driven by this tick,
         // exactly like the KV tick drove it in the measurement runs. And deliberately no
@@ -1176,7 +1173,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     /// IProxyConfig object with a fresh change token, and the old config's token expires, so
     /// the wrapper's inner-token re-arm chain fires exactly like it does with YARP. The content
     /// gate decides full vs empty from the root AT REBUILD TIME (the faithful gutted rebuild).
-    /// Arm() registers the subscription, which is how the test chooses the dispatch order
+    /// Arm registers the subscription, which is how the test chooses the dispatch order
     /// against the wrapper's own root-token callback (CancellationTokenSource runs callbacks
     /// in registration order).
     /// </summary>
@@ -1228,7 +1225,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         public void Expire() => _cts.Cancel();
     }
 
-    // ---- host plumbing (same shapes ConfigReloadIntegrationTests proved) ------------------
+    // - host plumbing (same shapes ConfigReloadIntegrationTests proved) ------------------
 
     private sealed class CountingListener : IConfigChangeListener
     {

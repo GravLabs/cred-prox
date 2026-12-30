@@ -248,7 +248,7 @@ public class AiGatewaySmokeTests(AiGatewayFixture fixture)
     [Trait("Sample", "AiGateway")]
     public async Task Metering_EmitsPerCallerCounters_OnTheConfiguredExporter()
     {
-        // The metering leg (M50): with Metrics__Console=true the sample prints the
+        // The metering leg: with Metrics__Console=true the sample prints the
         // CredProx meter instead of exporting OTLP. One forwarded chat call must show
         // up as request and byte measurements carrying the caller name — proving the
         // leg arms from the CredProx:Metering section and the config switch works.

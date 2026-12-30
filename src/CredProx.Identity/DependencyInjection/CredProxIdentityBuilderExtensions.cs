@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// The identity family's one chained call (ADR-0007): <c>.AddIdentity()</c> brings the
+/// The identity family's one chained call: <c>.AddIdentity</c> brings the
 /// OAuth credential types and, when caller tokens are configured, the caller-token
 /// machinery. A host with <c>CredProx.CallerTokens</c> or <c>CredProx.OAuth</c> at 0.14
 /// replaces both setup calls with this one.
@@ -19,12 +19,12 @@ public static class CredProxIdentityBuilderExtensions
     /// (<c>OAuthClientCredentials</c>, <c>JwtAssertion</c>, <c>TokenExchange</c>) and the
     /// shared token HttpClient. The caller-token authentication scheme — and with it any
     /// authentication scheme at all — is registered only when the
-    /// <c>CredProx:CallerToken</c> section is configured (ADR-0007 item 3): an OAuth-only
+    /// <c>CredProx:CallerToken</c> section is configured: an OAuth-only
     /// host carries no scheme and no policy.
     /// </summary>
     /// <param name="builder">The CredProx builder from <c>AddCredProx(configuration)</c>.</param>
     /// <param name="registerScheme">
-    /// The host-first caller-token scheme swap (M39): a delegate that registers the host's
+    /// The host-first caller-token scheme swap: a delegate that registers the host's
     /// own handler under the caller-token scheme name instead of the stock JWT bearer
     /// validation. Requires a configured <c>CredProx:CallerToken</c> section.
     /// </param>

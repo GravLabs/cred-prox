@@ -95,7 +95,7 @@ public sealed class AzureTokenCredentialProviderTests
         Assert.Equal("Bearer ", attachment.Prefix);
     }
 
-    // M31 mutation survivors: the argument guards on the provider and the add-on, and
+    // mutation survivors: the argument guards on the provider and the add-on, and
     // the registered type name, were untested at their own level.
 
     [Fact]

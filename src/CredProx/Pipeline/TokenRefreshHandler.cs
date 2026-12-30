@@ -89,6 +89,23 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
             targets.Attach(request, initial);
         }
 
+        // Buffer before the first send when a retry is possible: on the live path the
+        // content is YARP's stream, readable once, and the 401 retry below would fail
+        // re-reading it. A known length over the cap is left unbuffered and never retried.
+        if (ShouldRetry(request) && request.Content is { } preContent
+            && preContent.Headers.ContentLength is { } declared && declared <= _options.MaxRetriedBodyBytes)
+        {
+            var buffered = await preContent.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var copy = new ByteArrayContent(buffered);
+
+            // request.Content is still preContent here. Reading it back through the request
+            // keeps preContent from living across the await, so it stays out of this method's
+            // state machine, which every send through the handler allocates.
+            copy.Headers.CopyHeadersFrom(request.Content!.Headers);
+
+            request.Content = copy;
+        }
+
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode != HttpStatusCode.Unauthorized || !ShouldRetry(request))
         {
@@ -98,19 +115,12 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
         byte[]? body = null;
         if (request.Content is { } content)
         {
-            // An unknown length means a streamed, unbuffered body: never retried (§5.2)
-            // and never buffered — a 401-triggered POST must not amplify an
-            // attacker-sized stream into memory. A known length over the cap is likewise
-            // refused before reading.
-            if (content.Headers.ContentLength is null ||
-                content.Headers.ContentLength > _options.MaxRetriedBodyBytes)
-            {
-                return response;
-            }
-
-            // The declared length can lie; the actual size is checked again after reading.
-            body = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            if (body.LongLength > _options.MaxRetriedBodyBytes)
+            // A streamed or over-cap body is never retried: a 401-triggered POST must not
+            // amplify an attacker-sized stream into memory.
+            body = await ProxyRequestCloner
+                .TryBufferForReplayAsync(content, _options.MaxRetriedBodyBytes, cancellationToken)
+                .ConfigureAwait(false);
+            if (body is null)
             {
                 return response;
             }
@@ -124,7 +134,7 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
         }
         catch (ConsentRequiredException)
         {
-            // Consent is an interactive step, not a transient failure (§8.3): a retry
+            // Consent is an interactive step, not a transient failure: a retry
             // cannot help, and letting this escape would turn the upstream 401 into a 500
             // on the proxy path. The caller receives the upstream's own 401 — the same
             // answer a second 401 gets.
@@ -150,5 +160,7 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
         HttpMethod.Get.Equals(method) ||
         HttpMethod.Head.Equals(method) ||
         HttpMethod.Options.Equals(method) ||
-        HttpMethod.Trace.Equals(method);
+        HttpMethod.Trace.Equals(method) ||
+        HttpMethod.Put.Equals(method) ||
+        HttpMethod.Delete.Equals(method);
 }

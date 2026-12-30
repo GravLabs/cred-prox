@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The single admission gate (§3.4, M2/M3 review carry): exact ordinal match only — no
+/// The single admission gate: exact ordinal match only — no
 /// trimming, no case folding, no normalization — and the rejection message never contains
 /// the rejected value.
 /// </summary>
@@ -59,7 +59,7 @@ public sealed class PartitionSourceBindingTests
         var error = await Assert.ThrowsAsync<PartitionNotAllowedException>(
             () => binding.ResolveAsync(ContextWith(value), default).AsTask());
 
-        // The message names the source, never the rejected value (§3.4).
+        // The message names the source, never the rejected value.
         Assert.DoesNotContain("attacker", error.Message);
         Assert.DoesNotContain("evil", error.Message);
         Assert.DoesNotContain("%2e", error.Message);

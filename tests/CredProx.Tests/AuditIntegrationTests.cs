@@ -20,11 +20,11 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M7 audit log end to end (§4 "Audit log", §5.2 "Audit"): one record per
+/// The audit log end to end: one record per
 /// CredProx-processed request — forwarded or short-circuited — with the documented
 /// fields and the trace id; redacted headers and JSON fields never reach a sink; a
 /// throwing or hanging sink never fails the request and is bounded; the caller key value
-/// never appears in a record (§5.2:367).
+/// never appears in a record.
 /// </summary>
 public sealed class AuditIntegrationTests : IAsyncLifetime
 {
@@ -373,7 +373,7 @@ public sealed class AuditIntegrationTests : IAsyncLifetime
     public async Task SinkHangs_RequestCompletesAndSinkIsAbandonedAtTheBound()
     {
         // A sink that ignores the cancellation token: the bound is the WhenAny timer, so
-        // the request completes and the record is abandoned with a warning — the §5.2
+        // the request completes and the record is abandoned with a warning — the
         // "does not fail or delay the proxied request beyond a bound".
         var sink = new CapturingAuditSink(
             () => new ValueTask(Task.Delay(TimeSpan.FromSeconds(30))));

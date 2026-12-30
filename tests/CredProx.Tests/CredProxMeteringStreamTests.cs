@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 (M50 row): the counting and peek stream units. Byte identity is the first
+/// the counting and peek stream units. Byte identity is the first
 /// property of every one of these wrappers (a metering failure may change counts, never
 /// caller bytes); the rest pins the ownership rules (read views own and dispose the
 /// dropped content, the write view never disposes the server-owned body) and the peek's
@@ -100,7 +100,7 @@ public sealed class CredProxMeteringStreamTests
 
     private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 
-    // ---- CountingReadStream (request direction) ----
+    // - CountingReadStream (request direction) ----
 
     [Fact]
     public void CountingRead_ByteIdentity_AndCountsOnlyActualBytes()
@@ -175,7 +175,7 @@ public sealed class CredProxMeteringStreamTests
         Assert.Throws<NotSupportedException>(() => counting.SetLength(0));
     }
 
-    // ---- CountingWriteStream (response direction) ----
+    // - CountingWriteStream (response direction) ----
 
     [Fact]
     public async Task CountingWrite_ByteIdentity_CountsIncludeArraySlices()
@@ -217,7 +217,7 @@ public sealed class CredProxMeteringStreamTests
         Assert.Throws<NotSupportedException>(() => _ = counting.Position);
     }
 
-    // ---- UsagePeekStream ----
+    // - UsagePeekStream ----
 
     private const string Payload = "event: message_start\ndata: {\"usage\":{\"input_tokens\":100}}\n\nevent: done\ndata: {}";
 
@@ -302,7 +302,7 @@ public sealed class CredProxMeteringStreamTests
     [Fact]
     public void Peek_DisposeWhenFinalObservationThrows_CompletesQuietlyAndOwnsInner()
     {
-        // M50 fold LOW-3: the SafeComplete catch — a reader that fails at the disposal-time
+        // fold LOW-3: the SafeComplete catch — a reader that fails at the disposal-time
         // final observation changes nothing on the wire (witness for the uncovered catch).
         var reader = new RecordingUsageReader(n => n == 1); // the final observation throws
         var inner = new RecordingReadStream(Bytes("abc"));
@@ -433,7 +433,7 @@ public sealed class CredProxMeteringStreamTests
     [Fact]
     public async Task Peek_DisposeAsync_InnerDisposalThrowCannotEscape()
     {
-        // M50 live verdict OPEN (the only offline-visible escape route, UsagePeekStream.cs:146):
+        // live verdict OPEN (the only offline-visible escape route, UsagePeekStream.cs:146):
         // at this point the record is already made — SafeComplete's final observation ran
         // before the inner disposal — and the caller already has its bytes. A vendor stream
         // whose DisposeAsync throws must not carry that failure out of the peek into the
@@ -485,10 +485,10 @@ public sealed class CredProxMeteringStreamTests
     [Fact]
     public async Task Peek_StreamContentWrapper_SyncDisposalThrowCannotReachCaller()
     {
-        // LOW-1 on the M50 follow-ups verdict: the shipped wrapper — StreamContent over the peek,
+        // LOW-1 on the follow-ups verdict: the shipped wrapper — StreamContent over the peek,
         // installed as response.Content by CredProxMeteringResponseFeature — tears the vendor
         // stream down through the SYNC arm (UsagePeekStream.Dispose(bool)), not DisposeAsync:
-        // the checker's M10/M11b differential showed a sync-arm throw reaching the caller while
+        // the checker's / differential showed a sync-arm throw reaching the caller while
         // the async-arm throw stayed invisible. Pre-guard, this escape surfaced at the caller
         // through StreamContent.Dispose. The record is already made by the full read, and the
         // caller already holds its bytes — a vendor-stream disposal failure must change neither.

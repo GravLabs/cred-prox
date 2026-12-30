@@ -7,19 +7,19 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx;
 
 /// <summary>
-/// Unit three (lead ruling 2026-11-27 19:03Z, shape confirmed 19:11Z): the completeness hold
+/// the completeness hold
 /// extended to the YARP route table. While <see cref="ConfigurationCompleteness"/> reports an
 /// incomplete configuration, the root reload token still fires whenever another provider
 /// reloads - and YARP's own provider would then rebuild its route table from the file data the
 /// failed load cleared, dropping every route the broken file carried. Requests die at endpoint
 /// routing before any authentication, with no audit line and nothing logged (the d6 third-lever
-/// finding: 8020/14229 caller failures with the library itself healthy and silent;
-/// slice 4b evaluation record, drill d6 third lever).
+/// finding: 8020/14229 caller failures with the library itself healthy and silent
+/// evaluation record, third lever).
 /// This decorator, registered by <c>AddCredProx(IReverseProxyBuilder)</c> around every provider
 /// present at that point, makes YARP read the provider through the hold:
 /// <list type="bullet">
 /// <item><see cref="GetConfig"/> serves the last configuration seen while the configuration was
-/// complete; an initial load is never held (with no complete snapshot there is nothing to hold,
+/// complete; an initial load is never held (with no complete snapshot there is nothing to hold
 /// and startup must never fail because of this class);</item>
 /// <item>the change token handed to YARP does not fire for changes made while incomplete; after
 /// recovery it fires exactly once - and only once the inner provider has produced a
@@ -38,11 +38,11 @@ namespace CredProx;
 /// whichever change callback dispatches first: watching the root token for release let the
 /// wrapper fire while the inner provider still held the gutted snapshot, and YARP's pull then
 /// passed that snapshot through - measured as 17 routing-layer 404s in 16 of 30 release
-/// episodes (slice 4b, fold ruling 2026-11-27 23:46Z).
-/// Two Information lines per hold episode (lead ruling 19:28Z), own category: one at hold
+/// episodes.
+/// Two Information lines per hold episode, own category: one at hold
 /// inception naming the held route count, one at release. Neither comes from <see
 /// cref="GetConfig"/> - while the hold is up YARP's watched token never fires and nothing
-/// pulls, so a pull-path announcement is invisible in production (drill d6 re-run witness
+/// pulls, so a pull-path announcement is invisible in production (re-run witness
 /// element; cell (g)); the existing hold Warning keeps its own words; a provider registered after
 /// <c>AddCredProx</c> cannot be wrapped here - the startup validator names it as unprotected.
 /// </summary>
@@ -78,7 +78,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
         _completeness = completeness;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-        // YARP 2.3.0 carries the change token on the configuration (IProxyConfig.ChangeToken);
+        // YARP 2.3.0 carries the change token on the configuration (IProxyConfig.ChangeToken)
         // ChangeToken.OnChange re-arms, so this tracks every rebuild of the inner provider -
         // including the one guaranteed after recovery, which is the sole release evidence. The
         // root token is deliberately NOT watched: it carries no information about which inner
@@ -102,7 +102,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
             }
 
             // Either the hold is up, or this exact object was produced while it was - YARP must
-            // not see it even though the hold has since cleared (fold ruling 23:46Z). Record
+            // not see it even though the hold has since cleared. Record
             // the identity while held so the check outlives the episode.
             if (holding)
             {
@@ -113,8 +113,8 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
             // pulls this method mid-episode and a pull-path announcement is production-invisible
             // (d6 re-run witness element FAIL; cell (g) RED). The announcement lives at hold
             // inception in OnInnerChange; the matching release line logs at FireCurrentLocked.
-            // Startup guard (ruling 19:04Z): with no complete snapshot yet the hold cannot hold
-            // - pass the initial configuration through, whatever it is.
+            // Startup guard: with no complete snapshot yet the hold cannot hold
+            // pass the initial configuration through, whatever it is.
             return new HeldConfig(_lastComplete ?? config, CurrentTokenLocked());
         }
     }
@@ -137,7 +137,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
                 _seenWhileHeld.TryAdd(config, new object());
                 if (_lastComplete is not null && !_announced)
                 {
-                    // Hold inception, exactly once per episode (lead ruling 19:28Z): YARP is
+                    // Hold inception, exactly once per episode: YARP is
                     // NOT told about this change, so no pull follows - this is the one point
                     // on the production path where a held route table can be announced. The
                     // startup guard suppresses it until a complete snapshot exists: with
@@ -153,7 +153,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
 
             // Not holding. If the current rebuild is one we saw while the hold was up, the
             // inner provider has not rebuilt since recovery - firing now would hand YARP the
-            // gutted snapshot, the measured release-404 defect. ChangeToken.OnChange re-arms,
+            // gutted snapshot, the measured release-404 defect. ChangeToken.OnChange re-arms
             // so the post-recovery rebuild always arrives; release waits for it.
             if (_seenWhileHeld.TryGetValue(config, out _))
             {
@@ -168,7 +168,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
     {
         if (_announced)
         {
-            // One release line per episode (lead ruling 19:28Z), logged at the single release
+            // One release line per episode, logged at the single release
             // choke point - OnInnerChange with a configuration never seen while held. There is
             // no second path anymore, so the line cannot be order-skipped.
             _announced = false; // a future episode announces again, once

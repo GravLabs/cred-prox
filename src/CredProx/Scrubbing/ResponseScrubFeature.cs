@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Compression;
@@ -13,7 +12,7 @@ namespace CredProx;
 /// <summary>
 /// The built-in response secret scrubber: when the upstream reflects
 /// a credential the pipeline injected — error pages echoing the request, echo endpoints
-/// — the caller must not see it. Runs at <see cref="Stage.ShapeResponse"/>; on by
+/// the caller must not see it. Runs at <see cref="Stage.ShapeResponse"/>; on by
 /// default, opted out with <c>CredProx:Scrubbing:Enabled=false</c>. The scan engages
 /// only when the request actually injected a value and the response is text-like, so
 /// every other response passes through byte-identical.
@@ -25,7 +24,7 @@ namespace CredProx;
 /// types stream through <see cref="ScrubbingStream"/>; gzip (and its <c>x-gzip</c> alias), deflate and br bodies of
 /// eligible types are transparently decoded, scrubbed and forwarded decompressed
 /// (<c>Content-Encoding</c> dropped) — a secret must not hide behind the encoding
-/// header. An encoding this build cannot decode — <c>zstd</c> among them, .NET ships
+/// header. An encoding this build cannot decode — <c>zstd</c> among them,.NET ships
 /// no streaming decompressor for it — is logged once and forwarded untouched:
 /// refusing exotic responses would break working traffic for a documented residue.
 /// <c>CredProx:Scrubbing:FailClosed=true</c> inverts that stance for every class the
@@ -62,10 +61,10 @@ public sealed class ResponseScrubFeature : IResponseFeature
     private readonly CredProxScrubbingOptions _options;
     private readonly ILogger<ResponseScrubFeature> _logger;
 
-    // M45 security finding F-3: the classes of response the scrubber declines to open
+    // security finding: the classes of response the scrubber declines to open
     // are now operator-visible, once per route and shape — routes come from
     // configuration, so the key space is the operator's, not the vendor's.
-    private readonly ConcurrentDictionary<(string Route, string Shape), byte> _uninspectedWarned = new();
+    private readonly OnceGate _uninspectedWarned = new();
 
     /// <summary>Creates the feature.</summary>
     /// <param name="options">The scrubbing options (global enable flag).</param>
@@ -102,7 +101,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
         // Response headers scrub here. Trailer fields cannot — their values only
         // arrive with the last bytes of the body, so the trailer set is empty at
         // this moment. The response-trailers transform that CredProxTransformProvider
-        // adds scrubs them, at YARP's final response step: after the values exist,
+        // adds scrubs them, at YARP's final response step: after the values exist
         // before the caller's copy.
         if (ScrubHeaders(response.Headers, secrets.Values)
             || (response.Content is not null && ScrubHeaders(response.Content.Headers, secrets.Values)))
@@ -129,9 +128,9 @@ public sealed class ResponseScrubFeature : IResponseFeature
     {
         if (!ResponseBodies.IsTextLike(content.Headers.ContentType))
         {
-            // M45 security finding F-3: byte-identical pass-through is still the
+            // security finding: byte-identical pass-through is still the
             // answer, but the operator hears about the class of response that can
-            // carry an echo unopened. M47 F-3 (Low-3): with fail-closed on the
+            // carry an echo unopened.: with fail-closed on the
             // decision comes FIRST — a withheld body logs as refused, never as
             // forwarded; the pass-through warning stays exactly where the body
             // really is forwarded (off mode, or a response with no body).
@@ -169,21 +168,21 @@ public sealed class ResponseScrubFeature : IResponseFeature
             return;
         }
 
-        // The scrubber asks its own charset question, deliberately different from M24's
-        // ResponseBodies.IsCharsetUtf8OrAscii: that predicate gates ERROR NORMALISATION,
+        // The scrubber asks its own charset question, deliberately different from 's
+        // ResponseBodies.IsCharsetUtf8OrAscii: that predicate gates ERROR NORMALISATION
         // where only utf-8/ascii round-trip as text, while this one asks whether the
         // raw-byte matcher can see an ASCII echo — every single-byte ASCII-compatible
-        // charset answers yes. Two features now disagree on the same header by design;
+        // charset answers yes. Two features now disagree on the same header by design
         // do not merge the predicates.
         if (!IsCharsetReadable(content.Headers.ContentType))
         {
-            // M47 F-3 (Low-4): a body in a charset the byte matcher genuinely cannot read
+            // a body in a charset the byte matcher genuinely cannot read
             // (utf-16/32 family, stateful names, unknown names) keeps an echoed credential
             // intact, so with the option on it is refused. Readable ASCII-compatible
             // charsets — the exact published names on IsCharsetReadable — are
             // scrubbed and never refused. The class is operator-visible in both modes:
             // forward with the pass-through warning when the option is off, refusal line
-            // when it is on. A bodyless response is never refused whatever its charset,
+            // when it is on. A bodyless response is never refused whatever its charset
             // and its warning must not claim a search of a body that is not there
             // (log accuracy, same class as the searched-as-is wording). The bodiless
             // message carries its OWN dedupe shape so it cannot swallow the has-body
@@ -192,7 +191,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
             // to the matcher, and skipping the matcher also skips its framing rewrite
             // (declared Content-Length survives). HEAD is bodiless by this predicate's
             // own rule — free, no probe — so the off mode states the absence too without
-            // starting to read bytes (M47 round 3, lead 07:25Z instruction).
+            // starting to read bytes.
             // The HEAD arm rests on the rule that a HEAD response carries no body: the
             // HTTP stack hands back zero bytes for it, so the matcher has nothing to
             // read and is skipped here by design, not by omission.
@@ -231,7 +230,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
                 if (_options.FailClosed && !await IsBodylessAsync(context, response, cancellationToken)
                         .ConfigureAwait(false))
                 {
-                    // M47 F-3 (Low-3): decide before logging — see the media-type branch.
+                    // decide before logging — see the media-type branch.
                     LogRefused(state, "unknown content encoding");
                     RefuseUninspected(context, response, "unknown-content-encoding");
                     return;
@@ -261,7 +260,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
         var original = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         var decoded = decoder is null ? original : decoder(original);
 
-        // Event-streams scrub per event so streaming latency survives (M22): the
+        // Event-streams scrub per event so streaming latency survives: the
         // byte-stream hold-back would otherwise delay every event by the longest
         // secret's look-ahead.
         Stream scrubbed = ResponseBodies.IsEventStream(content.Headers.ContentType)
@@ -271,10 +270,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
         // Carry the content headers over — the old framing described bytes that no
         // longer exist on the wire, so drop it (unknown length → chunked).
-        foreach (var (name, values) in content.Headers)
-        {
-            replacement.Headers.TryAddWithoutValidation(name, values);
-        }
+        replacement.Headers.CopyHeadersFrom(content.Headers);
 
         replacement.Headers.ContentEncoding.Clear();
         replacement.Headers.ContentLength = null;
@@ -284,7 +280,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
     }
 
     /// <summary>
-    /// M47 finding F-3: fail-closed mode (<c>CredProx:Scrubbing:FailClosed</c>). Replaces
+    /// finding: fail-closed mode (<c>CredProx:Scrubbing:FailClosed</c>). Replaces
     /// the uninspectable body with the refusal document. Honest status: a refused 2xx/3xx
     /// is answered 502 — CredProx never reports success for bytes it withheld — and a
     /// vendor 4xx/5xx keeps its status, the vendor's own error class staying visible.
@@ -311,7 +307,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
     }
 
     /// <summary>
-    /// M47 F-3 (Low-3): the refusal's only log line. The pass-through warning it
+    /// the refusal's only log line. The pass-through warning it
     /// replaces claimed the body "was forwarded untouched" — the opposite of what
     /// happened to a refused response. One warning per refusal (the once-per-route
     /// shape census is about forwards; a refusal is an event), naming the response
@@ -328,7 +324,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
     }
 
     /// <summary>
-    /// M47 F-3: a response with no body is never refused — there is nothing to inspect.
+    /// a response with no body is never refused — there is nothing to inspect.
     /// An empty <c>Content-Length</c> and a <c>HEAD</c> response are bodyless by
     /// definition; a bodiless redirect (and every other empty response) rides the same
     /// rule, which is what keeps redirects working with the option on. A chunked or
@@ -393,12 +389,12 @@ public sealed class ResponseScrubFeature : IResponseFeature
     /// <summary>
     /// Whether the scrubber's byte matcher can find an ASCII credential echo in a body
     /// declaring this charset: only the exact names in <see cref="ReadableCharsets"/>
-    /// — <c>utf-8</c>/<c>utf8</c>, <c>us-ascii</c>/<c>ascii</c>, <c>iso-8859-1</c>
+    /// <c>utf-8</c>/<c>utf8</c>, <c>us-ascii</c>/<c>ascii</c>, <c>iso-8859-1</c>
     /// through <c>iso-8859-11</c> and <c>iso-8859-13</c> through <c>iso-8859-16</c>
     /// (there is no iso-8859-12: reserved and withdrawn, so its refusal is the
     /// permanent record), and <c>windows-1250</c> through <c>windows-1258</c>, the
     /// complete published set. Nothing else is readable: not prefix extensions of a
-    /// family (<c>iso-8859-99</c>) and not alias spellings (<c>latin1</c>, <c>l1</c>,
+    /// family (<c>iso-8859-99</c>) and not alias spellings (<c>latin1</c>, <c>l1</c>
     /// <c>iso8859-1</c>, <c>cp1252</c>) — declare the canonical name. Deliberately not
     /// the error-normalisation predicate in ResponseBodies — that admits only utf-8 and
     /// ascii because it embeds the payload as text; this one asks a byte-matching
@@ -407,7 +403,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
     /// pair of surrounding double quotes stripped (the RFC 9110 quoted form keeps its
     /// quotes through MediaTypeHeaderValue), case-insensitive. The gate reads the
     /// DECLARED charset, never the bytes: a response that misreports its charset is
-    /// not detected. No name ever resolves a .NET Encoding, so a bogus name answers
+    /// not detected. No name ever resolves a.NET Encoding, so a bogus name answers
     /// unreadable instead of throwing.
     /// </summary>
     private static bool IsCharsetReadable(MediaTypeHeaderValue? contentType)
@@ -438,7 +434,8 @@ public sealed class ResponseScrubFeature : IResponseFeature
     private void WarnUninspected(CredProxRequestState state, string shape, string message)
     {
         var route = state.Destination?.Name ?? "(unbound)";
-        if (_uninspectedWarned.TryAdd((route, shape), 0))
+        // The shape is a fixed literal without a NUL, so the joined key cannot collide.
+        if (_uninspectedWarned.First(shape + "\0" + route))
         {
             // Names the class of response, never the body and never a URL.
             _logger.LogWarning(

@@ -13,7 +13,7 @@ public sealed record CallerKeyMatch(CallerIdentity Identity);
 /// <summary>
 /// The caller-authentication plugin point: maps a
 /// presented inbound API key value to a caller. The built-in store reads hashed keys from
-/// the <c>CredProx:Callers</c> configuration section; third-party stores (databases,
+/// the <c>CredProx:Callers</c> configuration section; third-party stores (databases
 /// identity providers) implement the same contract.
 /// </summary>
 /// <remarks>

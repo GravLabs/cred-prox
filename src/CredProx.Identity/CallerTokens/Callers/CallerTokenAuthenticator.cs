@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace CredProx;
 
 /// <summary>
-/// The built-in caller-token authenticator (ADR-0004; seam per ADR-0005): admits a
+/// The built-in caller-token authenticator (; seam per): admits a
 /// validated caller token whose client id a caller declares. A token can carry scopes, so a
 /// success reports the mapper's scope set too — even when empty, which locks out the
 /// caller's named rules (the fail-closed reading of "scope only narrows"). Before any
@@ -70,14 +70,14 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
             return CallerAuthenticationResult.NoCredential();
         }
 
-        // M39 (ADR-0004): MaxTokenAge is CredProx's bound, not the mapper's — this check
+        // MaxTokenAge is CredProx's bound, not the mapper's — this check
         // runs before any mapper, so a host-registered ICallerTokenMapper cannot drop it.
         // The limit comes from the CredProx-side options singleton (the scheme's
-        // AddJwtBearer copy receives only Authority/Audience) and is read at startup;
+        // AddJwtBearer copy receives only Authority/Audience) and is read at startup
         // changing it requires a restart.
         // Fail closed: AddCredProx always registers these options when the token
         // path is on, so a missing registration is a broken container — it must
-        // abort the request, not admit tokens with no age bound (M39).
+        // abort the request, not admit tokens with no age bound.
         var options = context.RequestServices.GetRequiredService<CallerTokenOptions>();
         var refusal = options.MaxTokenAge is { } maxAge && !IsFresh(tokenPrincipal, maxAge)
             ? "stale"
@@ -90,15 +90,15 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
 
         if (mapping is not null)
         {
-            // The scope set flows even when empty (ADR-0004 clause 3), the bearer header is
+            // The scope set flows even when empty, the bearer header is
             // named as the presented credential so hygiene strips it upstream, and the raw
             // token principal is handed over so the host still sees the issuer's raw claim
-            // names and role membership (M39).
+            // names and role membership.
             return CallerAuthenticationResult.Authenticated(
                 mapping.Identity, mapping.Scopes, "Authorization", tokenPrincipal);
         }
 
-        // Diagnosability (M39): name the refusal server-side; the problem+json
+        // Diagnosability: name the refusal server-side; the problem+json
         // body stays the generic 401 detail.
         context.RequestServices
             .GetService<ILogger<CallerTokenAuthenticator>>()?
@@ -112,7 +112,7 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
     private const string IssuedAtClaim = "iat";
 
     // The JWT bearer handler's own default ClockSkew: rejecting a token this check
-    // still considers fresh while the handler accepts it would be its own surprise (M39/D).
+    // still considers fresh while the handler accepts it would be its own surprise.
     private static readonly TimeSpan JwtBearerDefaultClockSkew = TimeSpan.FromMinutes(5);
 
     // Raw "iat" in whole seconds — the caller-token scheme turns inbound claim mapping
@@ -128,7 +128,7 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
         }
 
         var age = _timeProvider.GetUtcNow() - DateTimeOffset.FromUnixTimeSeconds(issuedAtSeconds);
-        // M39 (ADR-0004): a future iat is not freshness either — a negative age is inside
+        // a future iat is not freshness either — a negative age is inside
         // every upper bound, so the skew gates both directions of the clock.
         return age >= -JwtBearerDefaultClockSkew && age <= maxAge + JwtBearerDefaultClockSkew;
     }

@@ -10,7 +10,7 @@ using Xunit;
 namespace CredProx.ConformanceTests;
 
 /// <summary>
-/// §5.2 "Conformance": every built-in credential type runs through the same
+/// "Conformance": every built-in credential type runs through the same
 /// <c>CredProx.Testing</c> conformance suites plugin authors use — the suites are honest
 /// about the built-ins before they are demanded of plugins.
 /// </summary>
@@ -145,7 +145,7 @@ public sealed class StaticKeyConformance
 }
 
 /// <summary>
-/// §3.6/§5.2: the delegated <c>TokenExchange</c> type runs the same conformance suite as
+/// /: the delegated <c>TokenExchange</c> type runs the same conformance suite as
 /// every other built-in. It inherits the base suite rather than the caching one: the
 /// caching suite's assumptions (one stub call per acquire, invalidation under the plain
 /// partition) are vendor-token-shaped, while this type fetches a JWKS and keys per user —
@@ -189,7 +189,7 @@ public sealed class TokenExchangeConformance
             ["csec"] = ClientSecretValue,
         };
 
-    // The inbound token is a request secret (§3.5 rule 4): it must never surface either.
+    // The inbound token is a request secret: it must never surface either.
     protected override IReadOnlyList<string> SecretValues { get; } = [ClientIdValue, ClientSecretValue, InboundToken];
 
     protected override CredentialRequestContext CreateContext() => new()

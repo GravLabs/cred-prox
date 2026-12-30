@@ -6,10 +6,10 @@ using Microsoft.Extensions.Configuration;
 
 using SharpFuzz;
 
-// M31 Phase B harness (plan 5.4), extended by the M56 security pass: eleven targets, one
+// Phase B harness, extended by the security pass: eleven targets, one
 // per process, selected by argv:
-//   pathpatterns (default) | headerattach | scrub | sse | configkeys | parsers | media
-//   | usageopenai | usageanthropic | sseusageopenai | sseusageanthropic
+// pathpatterns (default) | headerattach | scrub | sse | configkeys | parsers | media
+// | usageopenai | usageanthropic | sseusageopenai | sseusageanthropic
 // Each target is an invariant probe over a pure-or-cheap entry point; a crash means
 // either an unexpected exception type or a broken post-condition (InvariantViolation).
 // Documented validation rejections (ArgumentException/FormatException from the BCL
@@ -18,7 +18,7 @@ using SharpFuzz;
 // `canary` flag = seeded-violation mode: pathpatterns throws on the exact admitted input
 // "/allowed/x"; the four usage targets throw when the body contains CANARY-FIRE. Its only
 // job is an execution witness — a run that dies on the marker and survives an empty stdin
-// proves the BODY arrived in this process. The 2026-11-26 vacuous-witness incident (seeds
+// proves the BODY arrived in this process. The vacuous-witness incident (seeds
 // passed as argv while SharpFuzz reads stdin) proved nothing precisely because no such
 // witness existed. Inert without the flag, so fuzz runs never see it.
 var canary = args.Contains("canary", StringComparer.Ordinal);
@@ -269,7 +269,7 @@ static void ConfigKeys(string input)
 
     // The in-memory provider's dictionary is case-insensitive: adding a fixed
     // 'Allowed' row alongside a fuzzed key that differs from it only in case throws
-    // ArgumentException at Build() — a provider-level reject the catch below swallows,
+    // ArgumentException at Build — a provider-level reject the catch below swallows,
     // leaving the seed with zero instrumented edges (afl reports that as 'No
     // instrumentation detected'). Skip the fixed row for those keys; the validator
     // still sees the fuzzed key and reports it against the accepted set.
@@ -344,10 +344,10 @@ static void Parsers(string input)
 
         // canonical-string separator injection: two header layouts that are distinct
         // documents may only canonicalize identically if signing REFUSES (the boundary-
-        // binding rule of the 2026-11-20 boundary-binding decision: strings differ OR signing
+        // binding rule of the boundary-binding decision: strings differ OR signing
         // refuses — a collision without refusal is the finding).
         // Values go on with TryAddWithoutValidation, DELIBERATELY skipping the BCL header
-        // validator: the validated shape was measured unreachable (2026-11-20) — a value
+        // validator: the validated shape was measured unreachable — a value
         // prefixed with the separator is unconstructable through Headers.Add, so every
         // input but the empty/separator-only shapes returned before any comparison and
         // this oracle could never fire. Skipping validation asks the canonical layer its
@@ -415,14 +415,14 @@ static void Parsers(string input)
     }
 }
 
-// Media-type classification runs as its own target (added 2026-11-20): inside the
+// Media-type classification runs as its own target: inside the
 // old combined shape it only ever saw fuzz-bytes that MediaTypeHeaderValue.TryParse
 // refused, making the leg unreachable; its own corpus holds parseable media types so
 // classification actually executes. Must not throw on a parsed value — an exception
 // escaping here is the finding (nothing is caught).
 // The leg used to re-call the three shipped predicates and compare the two results.
 // That oracle is unfireable by construction — same pure calls, same argument — and a
-// check that cannot fail is not kept (fuzz-target audit, 2026-11-20). The leg
+// check that cannot fail is not kept. The leg
 // now compares the shipped classification against an independent reading of the same
 // documented mapping (the XML docs of ResponseBodies), computed here over the parsed
 // value with its own string logic. A disagreement — from a change on either side — is
@@ -491,7 +491,7 @@ static bool IsOneOf(string value, params string[] candidates)
     return false;
 }
 
-// Usage metering (M56 security pass): the four readers parse UNTRUSTED vendor bodies and
+// Usage metering: the four readers parse UNTRUSTED vendor bodies and
 // streams on the hot path, and until now nothing fuzzed them (the sse target fuzzes the
 // scrubber, not the readers). Per input the reader contract is: no exception escapes the
 // reader (malformed JSON is refused INSIDE it — the JsonException catches on the parse

@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The reload-aware credential registry (§3.3 config reload): a secret-source change
+/// The reload-aware credential registry: a secret-source change
 /// rebinds the registry — a credential added by the reload becomes live without a restart —
 /// and a reload that breaks the configuration keeps the previous registry serving traffic.
 /// </summary>
@@ -77,7 +77,7 @@ public sealed class CredentialRegistryProviderTests
     [Fact]
     public void UnknownKeyReload_KeepsThePreviousRegistry()
     {
-        // M16: the unknown-key rule applies to reloads too — a typo arriving in a reload
+        // the unknown-key rule applies to reloads too — a typo arriving in a reload
         // must not silently drop the setting, and must not take down the serving registry.
         var (provider, reloadable) = Build(Entries());
         var before = provider.Current;
@@ -92,7 +92,7 @@ public sealed class CredentialRegistryProviderTests
     [Fact]
     public void BrokenReload_LogsError_NamingBothConsequences()
     {
-        // M31 mutation triage: the fallback kept traffic serving (asserted above), but
+        // mutation triage: the fallback kept traffic serving (asserted above), but
         // nothing pinned what the OPERATOR learns — the log must say the rebind failed
         // AND that the previous registry is still serving. Both halves must survive.
         var logs = new CapturingLoggerFactory();
@@ -131,7 +131,7 @@ public sealed class CredentialRegistryProviderTests
     [Fact]
     public void RemovedEntraOboMode_FailsStartupBinding()
     {
-        // M27 (docs/adr/0002): the Entra OBO mode is gone. A config still naming it must
+        // (docs/adr/0002): the Entra OBO mode is gone. A config still naming it must
         // fail loudly at startup binding - never silently bind to the surviving
         // Rfc8693 shape and call the IdP with the wrong grant.
         var entries = Entries();
@@ -148,7 +148,7 @@ public sealed class CredentialRegistryProviderTests
     [Fact]
     public void NumericUndefinedMode_FailsStartupValidation()
     {
-        // M27 review N1: the binder accepts any NUMBER for the enum - Mode: 1 (EntraObo's
+        // review N1: the binder accepts any NUMBER for the enum - Mode: 1 (EntraObo's
         // old value) binds to the undefined enum with no error. The options validator
         // refuses undefined Mode values through the same startup path, naming the value,
         // so the no-degradation rule covers the numeric spelling too.

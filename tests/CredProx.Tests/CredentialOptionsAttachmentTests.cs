@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for the attachment surface of the exchange options: the defaults
+/// mutation triage for the attachment surface of the exchange options: the defaults
 /// bind the provider to the vendor's wire shape ('expires_in', 'Bearer'), and the
 /// <see cref="IHasAttachment.Prefix"/> rule — empty TokenTypeName means attach the raw
 /// token — decides every outbound Authorization header. No mutant of either may survive.

@@ -22,7 +22,7 @@ internal sealed class TokenExchangeOptionsValidator : IValidateOptions<TokenExch
         {
             failures.Add(
                 $"Mode is not a defined TokenExchangeMode value: '{(int)options.Mode}'. " +
-                "The Entra OBO mode was removed in M27 (docs/adr/0002-remove-entra-obo.md); " +
+                "The Entra OBO mode was removed in 0.8.0; " +
                 "use Mode: Rfc8693 or omit the key.");
         }
 
@@ -42,7 +42,7 @@ internal sealed class TokenExchangeOptionsValidator : IValidateOptions<TokenExch
         // outbound token endpoints (docs/adr/0003): over plain http anyone on the network
         // path can swap the signing keys and forge an inbound token CredProx exchanges.
         // https is the default; a private-network http IdP must opt out explicitly, and
-        // the refusal names the option. A template that hides the scheme passes startup;
+        // the refusal names the option. A template that hides the scheme passes startup
         // the runtime fetch fails closed on the same rule.
         if (options.RequireHttpsMetadata)
         {
@@ -76,7 +76,7 @@ internal sealed class TokenExchangeOptionsValidator : IValidateOptions<TokenExch
         if (string.IsNullOrEmpty(options.InboundAudience))
         {
             // Without a mandatory audience any token the issuer minted for another client
-            // becomes exchangeable (token confusion) - never a silent default (§3.6).
+            // becomes exchangeable (token confusion) - never a silent default.
             failures.Add("InboundAudience is required: the inbound token must be minted for this proxy's API.");
         }
 

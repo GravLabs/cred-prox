@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M54 ADR-0009: OpenAI non-streaming usage-reader units. The fixtures are the shapes
+/// OpenAI non-streaming usage-reader units. The fixtures are the shapes
 /// measured against a Foundry Local 2.5.0 CPU server (docs/foundry-local-notes.md): the
 /// <c>usage</c> object with its <c>*_tokens_details</c> nesting, the OpenAI error
 /// envelope on 404 and 400. The walk discipline (split tokens, malformed tails, root-depth

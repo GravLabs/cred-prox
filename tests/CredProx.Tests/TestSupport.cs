@@ -55,7 +55,7 @@ internal sealed class StubHttpHandler : HttpMessageHandler
             : null);
         var response = _responder(request, index);
         // A real transport stamps every response with the request that produced it;
-        // M45 finding R-1's guard refuses a response that cannot show its effective
+        // finding 's guard refuses a response that cannot show its effective
         // address, so the stub must be as honest as the BCL here. Responders that
         // stamp deliberately (the redirect pins) keep their own stamp.
         response.RequestMessage ??= request;
@@ -73,7 +73,7 @@ internal sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpC
 
 /// <summary>
 /// A non-seekable, length-unknown view over a stream, so <see cref="StreamContent"/>
-/// reports a null <c>ContentLength</c> — the streamed/unbuffered body shape §5.2 says is
+/// reports a null <c>ContentLength</c> — the streamed/unbuffered body shape says is
 /// never retried.
 /// </summary>
 internal sealed class ForwardOnlyStream(Stream inner) : Stream
@@ -150,7 +150,7 @@ internal static class TestSecrets
 
 /// <summary>
 /// Overrides <see cref="CultureInfo.CurrentCulture"/> for the duration of a using scope and
-/// restores it on dispose (M37 fold 2: <c>expires_in</c> parsing must not depend on the host
+/// restores it on dispose (fold 2: <c>expires_in</c> parsing must not depend on the host
 /// culture; the tests asserting the pre-fix culture damage need a decimal-comma culture to
 /// prove it). Flows with the async call chain like any ExecutionContext state.
 /// </summary>

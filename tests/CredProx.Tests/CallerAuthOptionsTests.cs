@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// <c>CredProx:CallerAuth</c> binding (M14a): an unknown key here must fail closed at
+/// <c>CredProx:CallerAuth</c> binding: an unknown key here must fail closed at
 /// registration. A typo (e.g. <c>Header</c> for <c>HeaderName</c>) would otherwise leave
 /// the default header configured while the host believes it set another — header hygiene
 /// would strip the wrong header and the caller key could reach the upstream.

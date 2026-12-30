@@ -4,7 +4,7 @@ using System.Security.Claims;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// The outcome of one <see cref="ICallerAuthenticator"/> pass (ADR-0005). Create through the
+/// The outcome of one <see cref="ICallerAuthenticator"/> pass. Create through the
 /// static factories — the constructors are private so an outcome cannot carry contradictory
 /// data (an identity on a refusal, say).
 /// </summary>
@@ -43,7 +43,7 @@ public sealed record CallerAuthenticationResult
     /// The scopes the presented credential carries. <see langword="null"/> means the
     /// credential type has no scope set at all (the API-key path: the operation allow-list
     /// applies unchanged). A non-null set — <em>even an empty one</em> — narrows admission to
-    /// the named rules whose name is in the set (ADR-0004 clause 3: scope only narrows).
+    /// the named rules whose name is in the set (clause 3: scope only narrows).
     /// Implementations must pass a set no one mutates after handing it over; it flows to the
     /// admission check as given.
     /// </summary>
@@ -59,7 +59,7 @@ public sealed record CallerAuthenticationResult
     public string? PresentedCredentialHeader { get; }
 
     /// <summary>
-    /// The principal the stage publishes as <see cref="Microsoft.AspNetCore.Http.HttpContext.User"/>,
+    /// The principal the stage publishes as <see cref="Microsoft.AspNetCore.Http.HttpContext.User"/>
     /// or <see langword="null"/> to let the stage synthesize the caller-claims principal.
     /// Provide one only when the credential itself carries claims the host's middleware must
     /// keep seeing after authentication — a bearer token whose raw claim names and role

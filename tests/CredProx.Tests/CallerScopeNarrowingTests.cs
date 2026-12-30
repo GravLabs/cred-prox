@@ -15,7 +15,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 outcome C (ADR-0004 "Scope only narrows") as ruled in fold 2: operation rules
+/// outcome C ("Scope only narrows") as ruled in fold 2: operation rules
 /// carry a <c>Name</c> equal to an app-role / scope value, and on the caller-token
 /// path — the one that sets the per-request scope-set feature — only NAMED rules
 /// whose name the token carries admit the request. An unnamed rule admits no token,
@@ -28,7 +28,7 @@ public sealed class CallerScopeNarrowingTests
 {
     private sealed record Rule(string? Route = null, string[]? Methods = null, string[]? Paths = null, string? Name = null);
 
-    // ---- binder: the Name key ----
+    // - binder: the Name key ----
 
     [Fact]
     public void OperationName_BindsToTheRule()
@@ -74,7 +74,7 @@ public sealed class CallerScopeNarrowingTests
         Assert.Contains("Known keys at that level: Methods, Name, Paths, Route.", failure, StringComparison.Ordinal);
     }
 
-    // ---- allow-list stage: the intersection ----
+    // - allow-list stage: the intersection ----
 
     [Fact]
     public async Task NamedRule_ScopeHoldsItsName_Admitted()
@@ -109,7 +109,7 @@ public sealed class CallerScopeNarrowingTests
     [Fact]
     public async Task UnnamedRule_ScopePresent_Rejected()
     {
-        // M39 fold 2 (architect ruling 00:33Z): on the token path a request is
+        // fold 2: on the token path a request is
         // allowed only by a NAMED rule whose name the token carries. An unnamed
         // rule admits no token; the caller-key path is byte-for-byte unaffected
         // (NamedRule_NoScopeFeature_Unaffected pins that side).
@@ -157,7 +157,7 @@ public sealed class CallerScopeNarrowingTests
     [Fact]
     public async Task CallerWithoutOperations_ScopePresent_Rejected()
     {
-        // Ruling fold-in (00:33Z): a scoped token against a caller with no
+        // Ruling fold-in: a scoped token against a caller with no
         // Operations gets 403 — the caller declares no named rule the token could
         // match, and on the token path only a named match admits.
         var (feature, context) = Setup(
@@ -237,7 +237,7 @@ public sealed class CallerScopeNarrowingTests
         AssertRejected(context);
     }
 
-    // ---- identity: the client id rides with the caller identity ----
+    // - identity: the client id rides with the caller identity ----
 
     [Fact]
     public void CallerIdentity_WithoutClientId_IsNull()
@@ -264,7 +264,7 @@ public sealed class CallerScopeNarrowingTests
         Assert.Equal("client-sec-a", identity.ClientId);
     }
 
-    // ---- audit: caller id + client id + token id, never the token ----
+    // - audit: caller id + client id + token id, never the token ----
 
     [Fact]
     public async Task TokenRequest_AuditRecordsIds_NeverTheToken()
@@ -303,7 +303,7 @@ public sealed class CallerScopeNarrowingTests
             rawToken, string.Join("|", fields.Values.Select(v => v?.ToString())), StringComparison.Ordinal);
     }
 
-    // ---- helpers (mirroring OperationAllowListFeatureTests) ----
+    // - helpers (mirroring OperationAllowListFeatureTests) ----
 
     private sealed class CapturingSink : IAuditSink
     {

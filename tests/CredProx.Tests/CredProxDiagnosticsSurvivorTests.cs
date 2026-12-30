@@ -6,8 +6,8 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="CredProxDiagnostics"/>: every instrument's name,
-/// unit and description is an operator-facing dashboard contract (§3.3), the health gauge
+/// mutation triage of <see cref="CredProxDiagnostics"/>: every instrument's name,
+/// unit and description is an operator-facing dashboard contract, the health gauge
 /// keys by (kind, name) so distinct items stay distinct points, and the record helpers
 /// carry the pinned tag names.
 /// </summary>

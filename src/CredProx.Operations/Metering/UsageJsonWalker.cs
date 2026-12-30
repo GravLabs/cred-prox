@@ -3,17 +3,17 @@ using System.Text.Json;
 namespace CredProx;
 
 /// <summary>
-/// Single-pass engine behind the two non-streaming usage readers (M56 F-2, closing the
-/// SEC-F-2 re-walk): every response byte is scanned a bounded number of times no matter
+/// Single-pass engine behind the two non-streaming usage readers (closing the
+/// SEC- re-walk): every response byte is scanned a bounded number of times no matter
 /// where the upstream cuts the stream, so cost is linear in bytes, not in chunk count.
-/// The token semantics did NOT move: the walk below is the pre-F-2 switch, verbatim, and
+/// The token semantics did NOT move: the walk below is the pre- switch, verbatim, and
 /// <see cref="Utf8JsonReader"/> stays the single oracle for every token (its
 /// accept / decline / malformed mapping is what the security pass measured). The
-/// incremental part only decides where an OPEN token (string, number, literal) ends,
+/// incremental part only decides where an OPEN token (string, number, literal) ends
 /// carrying a pending escape across chunk boundaries so a boundary inside a token is
 /// just bytes, never a parse event.
 /// The instance layout is allocation-aware (0.16.0): one of these is constructed per
-/// response on every JSON route, so the walk's switch state lives in one flags byte,
+/// response on every JSON route, so the walk's switch state lives in one flags byte
 /// the token counters are plain longs with reported-bits, and the empty buffer is a
 /// shared static. No semantics below change.
 /// </summary>
@@ -26,7 +26,7 @@ namespace CredProx;
 /// it consumes NEW bytes only (O(1) per byte), and the completed token is handed back to
 /// the reader exactly once. It never interprets token content, so "the string says what"
 /// stays entirely the reader's business.
-/// The pre-F-2 engine walked every chunk as the FINAL block, so an incomplete tail threw,
+/// The pre- engine walked every chunk as the FINAL block, so an incomplete tail threw
 /// the catch kept every byte, and the next pass re-walked the whole prefix — the measured
 /// x32. A complete document at a chunk edge resets the attempt (fresh document next, as
 /// before); bytes sitting behind a completed document end the attempt, which is the same
@@ -37,18 +37,18 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
 {
     private static ReadOnlySpan<byte> UsageName => "usage"u8;
 
-    // Ceiling ownership moved here with the walk (M56 F-1 semantics unchanged): the
+    // Ceiling ownership moved here with the walk: the
     // shared default serves direct constructions; DI passes the live singleton.
     private static readonly CredProxMeteringOptions DefaultOptions = new();
     private readonly long _maxTokensPerField =
         options?.MaxReportedTokensPerField ?? DefaultOptions.MaxReportedTokensPerField;
 
     // The empty buffer is a shared static: an inline empty array is not Array.Empty
-    // in this language version — it allocates a fresh zero-length array at every use,
+    // in this language version — it allocates a fresh zero-length array at every use
     // and both uses (construction and every Release) run on the per-response path.
     private static readonly byte[] NoBytes = Array.Empty<byte>();
 
-    // The walk's own state (this set predates F-2 — it was the readers' switch state,
+    // The walk's own state (this set predates — it was the readers' switch state
     // carried across passes unchanged — packed into one flags byte so the per-object
     // cost, which is paid per response on every JSON route, stops being six fields.
     // UsageClosed and MalformedTail are sticky across Release exactly as the bools
@@ -68,14 +68,14 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
     // Internal work counter (no public surface): every byte this engine touched —
     // each reader construction's span plus each carry-over loop's bytes. On the
     // single-pass engine this stays body-size plus token-sized re-lookback; the
-    // pre-F-2 re-walk engine added the WHOLE held prefix to this number on every
+    // pre- re-walk engine added the WHOLE held prefix to this number on every
     // chunk, so the chunk-size cost cell can assert linearity on this deterministic
     // count instead of on wall-clock time (which flakes CI under load).
     private long _bytesScanned;
     private long _inputTokens;
     private long _outputTokens;
 
-    // F-2 carry-over: the parked reader's resume state (default until a park fills it)
+    // carry-over: the parked reader's resume state (default until a park fills it)
     // and the absolute buffer position its resume span MUST start at — the parked
     // token's own start (witnessed: resuming with the buffer from byte 0 throws on
     // the final block; the same state over the suffix from the token start consumes
@@ -163,7 +163,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
         // One construction for both paths: _state is default until a park fills it, and
         // the state ctor carries the default JsonReaderOptions (same instance the old
         // fresh-path ctor passed explicitly). isFinalBlock MUST be endOfStream here:
-        // the (span, options) overload the pre-F-2 code used treats every pass as final,
+        // the (span, options) overload the pre- code used treats every pass as final
         // which is exactly the quirk this rewrite removes.
         // The span MUST start at _resumePos — the parked token's start (witnessed:
         // handing the parked state the buffer from byte 0 throws "Expected depth to be
@@ -208,7 +208,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
                         // TryGetInt64 declines instead of throwing, so the parse window
                         // stays open and a good field later in the same body is still
                         // counted (the decline-is-not-failure stance the Anthropic readers share).
-                        // F-1: a count above CredProx:Metering:MaxReportedTokensPerField is
+                        // a count above CredProx:Metering:MaxReportedTokensPerField is
                         // refused too — counted in credprox.usage.rejected_reports, never clamped.
                         if ((_flags & AwaitingInput) != 0)
                         {
@@ -262,7 +262,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
 
                     case JsonTokenType.EndObject when reader.CurrentDepth == 0:
                     case JsonTokenType.EndArray when reader.CurrentDepth == 0:
-                    // A root scalar IS the whole document (the pre-F-2 engine treated it
+                    // A root scalar IS the whole document (the pre- engine treated it
                     // as fully-consumed too).
                     case JsonTokenType.Number when reader.CurrentDepth == 0:
                     case JsonTokenType.String when reader.CurrentDepth == 0:
@@ -291,7 +291,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
             return;
         }
 
-        // Read() returned false without throwing.
+        // Read returned false without throwing.
         if (endOfStream)
         {
             // Final block: a parked token would have thrown above, so this is a completed
@@ -304,8 +304,8 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
         {
             if (_resumePos + reader.BytesConsumed == _length)
             {
-                // The document ended exactly at the chunk edge: next pass starts fresh,
-                // exactly as the pre-F-2 reset did.
+                // The document ended exactly at the chunk edge: next pass starts fresh
+                // exactly as the pre- reset did.
                 _state = default;
                 _resumePos = 0;
                 _flags = (byte)(_flags & ~(InUsage | AwaitingInput | AwaitingOutput));
@@ -320,7 +320,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
             return;
         }
 
-        // Read() parked without throwing: BytesConsumed rewound to the open token's
+        // Read parked without throwing: BytesConsumed rewound to the open token's
         // start, relative to THIS pass's span. Convert to an absolute buffer position —
         // that position is both the arm point and the next resume point (the resume span
         // must start exactly there, see the construction above).
@@ -364,7 +364,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
     }
 
     /// <summary>
-    /// Advances the open-token carry-over from <see cref="_openPos"/> to the buffer end,
+    /// Advances the open-token carry-over from <see cref="_openPos"/> to the buffer end
     /// returning true once the token's terminator is seen. The reader remains the judge
     /// of what the token MEANS — this loop only knows where it ends: strings end at an
     /// unescaped quote (the escape flag carried across chunks), numbers end at the first

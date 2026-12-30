@@ -1,7 +1,7 @@
 namespace CredProx;
 
 /// <summary>
-/// Counts the bytes a read-view stream hands out (M50): the metering request feature wraps
+/// Counts the bytes a read-view stream hands out: the metering request feature wraps
 /// the outbound content with this so the counter observes exactly what the forwarder sends
 /// upstream. Every byte is forwarded as-is; counting is the only addition. Disposal owns
 /// the inner stream (the replaced <c>StreamContent</c> nobody else disposes).
@@ -59,7 +59,7 @@ internal sealed class CountingReadStream(Stream inner) : Stream
     public override void WriteByte(byte value) => throw new NotSupportedException();
 
     // The inner disposal is deliberately UNGUARDED here, unlike the UsagePeekStream
-    // swallows (m50-low1 finding 3, lead ruling): this counter wraps the response body in
+    // swallows: this counter wraps the response body in
     // the REQUEST direction - the forwarder owns that stream's disposal, and a throw
     // arrives while the response pipeline is still completing, where it is the
     // pipeline's real error to see. A swallow would only hide an egress bug. The
@@ -76,14 +76,14 @@ internal sealed class CountingReadStream(Stream inner) : Stream
 
     public override async ValueTask DisposeAsync()
     {
-        // Same ruling as the sync arm above: unguarded on purpose.
+        // Same as the sync arm above: unguarded on purpose.
         await _inner.DisposeAsync().ConfigureAwait(false);
         await base.DisposeAsync().ConfigureAwait(false);
     }
 }
 
 /// <summary>
-/// Counts the bytes written into it (M50): the metering response feature installs this as
+/// Counts the bytes written into it: the metering response feature installs this as
 /// <c>context.Response.Body</c>, so the counter observes exactly what reached the caller.
 /// Every byte is forwarded to the original body as-is. The original body stays
 /// server-owned: this wrapper never disposes it (the audit recorder's body wrap follows the

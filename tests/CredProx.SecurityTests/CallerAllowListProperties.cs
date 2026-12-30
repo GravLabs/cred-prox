@@ -15,7 +15,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §5.2 "Operation allow-lists" and "Caller API keys" as properties: for every generated
+/// "Operation allow-lists" and "Caller API keys" as properties: for every generated
 /// path — traversal variants, encodings, case tricks, hostile unicode — a declared caller
 /// is admitted only by an exact ordinal pattern match on a safe path, every rejection
 /// answers the same constant 403 document (nothing value-specific rides it out), and a
@@ -235,7 +235,7 @@ public sealed class CallerAllowListProperties
                 FsCheck.Fluent.ArbMap.Default.ArbFor<NonNull<string>>(),
                 static fragment => BuildableAsRequestPath("/" + fragment.Get));
 
-        // Ground truth is the very conversion Context() performs — the InvalidOperationException
+        // Ground truth is the very conversion Context performs — the InvalidOperationException
         // it throws is the one NUL (raw or %00-decoded) produces; the leading '/' keeps the
         // ArgumentException class (path-form) out of the predicate.
         private static bool BuildableAsRequestPath(string path)

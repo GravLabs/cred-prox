@@ -567,7 +567,7 @@ public sealed class CallerRegistrySingleFlightTests
         gate.Arm();
         provider.Set("CredProx:Callers:acme:Keys:0:KeyHash", Hash(KeyA + "-b"));
         // Change callbacks run INLINE on the thread that reloads or cancels: a synchronous
-        // Reload() or Signal() here would run the trigger's bind on the test thread and
+        // Reload or Signal here would run the trigger's bind on the test thread and
         // block the release that is supposed to come from this thread. Drive both events
         // off-thread; the bind runs inside the reload task.
         var reloadTask = Task.Run(provider.Reload); // attempt 2 begins and blocks inside the gated contributor

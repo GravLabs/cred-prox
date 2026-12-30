@@ -15,9 +15,9 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M28 (§8.6, vendor config snippets): every <c>json credprox-snippet</c> block in
+/// every <c>json credprox-snippet</c> block in
 /// docs/vendors/*.md is extracted and taken through the REAL fail-closed startup path —
-/// unknown-key rejection at registration (M14a/M16/M17) plus the full
+/// unknown-key rejection at registration plus the full
 /// <see cref="CredProxStartupValidator"/> pass (registry binds, secret-reference
 /// resolution, route-metadata cross-checks). A snippet with a wrong or misspelled key
 /// therefore fails CI, not the adopter's first deploy.
@@ -46,7 +46,7 @@ public sealed class VendorSnippetValidationTests
         "adp.md", "atlassian.md", "github-apps.md", "google.md", "graph.md", "openai.md", "salesforce.md", "servicenow.md", "slack.md", "stripe.md", "workday.md",
     ];
 
-    // ---- roster + extraction ----
+    // - roster + extraction ----
 
     [Fact]
     public void VendorFolder_HasExactlyTheRosteredPages_EachWithOneSnippet()
@@ -68,7 +68,7 @@ public sealed class VendorSnippetValidationTests
     [Fact]
     public void VendorRoster_IsEqualAcrossTableRootReadmeAndFolder()
     {
-        // M51 finding 1: three surfaces name the vendors - the table in
+        // finding 1: three surfaces name the vendors - the table in
         // docs/vendors/README.md, the vendor links in the root README, and the
         // folder itself - and any two can drift while the third agrees. Each set
         // is compared against the live folder (roster-pinned by the cell above),
@@ -108,7 +108,7 @@ public sealed class VendorSnippetValidationTests
         Assert.Equal(folder, rootLinks);
     }
 
-    // ---- the happy path: every snippet survives the real startup gate ----
+    // - the happy path: every snippet survives the real startup gate ----
 
     [Theory]
     [MemberData(nameof(VendorPages))]
@@ -121,21 +121,21 @@ public sealed class VendorSnippetValidationTests
         await StartValidatorAsync(provider, config);
     }
 
-    // ---- negative probe 1: a misspelled key inside a snippet must fail CI ----
+    // - negative probe 1: a misspelled key inside a snippet must fail CI ----
 
     [Theory]
     [MemberData(nameof(VendorPages))]
     public void Snippet_WithMisspelledKey_FailsRegistration(string page)
     {
         var entries = ExtractEntries(page);
-        entries["CredProx:InboundKeyHeaderr"] = "X-API-Key"; // the exact class of typo the M17 walker refuses
+        entries["CredProx:InboundKeyHeaderr"] = "X-API-Key"; // the exact class of typo the walker refuses
         var config = Build(entries);
 
         var ex = Assert.Throws<OptionsValidationException>(() => Register(config));
         Assert.Contains("'InboundKeyHeaderr'", ex.Message);
     }
 
-    // ---- negative probe 2: a dangling credential reference must fail validation ----
+    // - negative probe 2: a dangling credential reference must fail validation ----
 
     [Theory]
     [MemberData(nameof(VendorPages))]
@@ -161,7 +161,7 @@ public sealed class VendorSnippetValidationTests
         Assert.Contains("ghost-ref", ex.Message);
     }
 
-    // ---- the real startup path ----
+    // - the real startup path ----
 
     /// <summary>The registration half: this is where unknown-key refusal happens.</summary>
     private static ServiceProvider Register(IConfiguration config)
@@ -196,7 +196,7 @@ public sealed class VendorSnippetValidationTests
         await validator.StartAsync(default);
     }
 
-    // ---- extraction + placeholder substitution ----
+    // - extraction + placeholder substitution ----
 
     public static TheoryData<string> VendorPages()
     {
@@ -287,7 +287,7 @@ public sealed class VendorSnippetValidationTests
         }
     }
 
-    // ---- repo navigation ----
+    // - repo navigation ----
 
     private static string VendorsDir()
     {
@@ -301,7 +301,7 @@ public sealed class VendorSnippetValidationTests
         return Path.Combine(dir!.FullName, "docs", "vendors");
     }
 
-    // ---- syntactically valid stand-ins for key/cert secrets ----
+    // - syntactically valid stand-ins for key/cert secrets ----
 
     private static string PrivateKeyPem()
     {

@@ -282,7 +282,7 @@ public sealed class AgentTokensScriptTests : IDisposable
     public void Create_HappyPath_AppRolesPatchCarriesDescription()
     {
         // Entra requires a non-empty description on every app role (measured
-        // live 2026-11-22); the canned az refuses the shapeless role body, so
+        // live ); the canned az refuses the shapeless role body, so
         // a green create plus this log pin together prove the script sends it:
         var run = Run("create");
         Assert.True(run.Exit == 0, $"create must exit 0: exit={run.Exit} err={run.Err}");
@@ -365,7 +365,7 @@ public sealed class AgentTokensScriptTests : IDisposable
     [Fact]
     public void Create_HappyPath_AssignsBothRolesToBothClientSPs()
     {
-        // identical role sets on both client SPs (lead ruling): exactly two
+        // identical role sets on both client SPs: exactly two
         // assignment POSTs per client service principal, never a third; the
         // POST log lines name the client SP in the uri:
         var run = Run("create");
@@ -707,12 +707,12 @@ public sealed class AgentTokensBuildGraphTests
             "building LiveTests must build the Agent or the live leg dies at the fixture in a fresh worktree");
     }
 
-    // ---- Guard 1, self-witness plants (widened on the post-merge forward row; the skip
+    // - Guard 1, self-witness plants (widened on the post-merge forward row; the skip
     // arms are proven by THIS file being in its own scan set). These lines carry the REAL
     // banned byte shape inside comment text and must stay GREEN: the first two are trimmed-
     // start // lines, the block body line below starts with *. If the skip rule ever breaks,
     // the tree scan names this very file and the pin goes red on its own explanation.
-    // var bannedPlant = new AgentTokensFixture();
+    // var bannedPlant = new AgentTokensFixture;
     // var bannedPlantToo = new AgentTokensFixture { };
     /*
      * var bannedPlantAlso = new AgentTokensFixture(); <- this block-body line starts with
@@ -722,9 +722,9 @@ public sealed class AgentTokensBuildGraphTests
         new(@"new\s+([A-Za-z][A-Za-z0-9_]*Fixture)\s*[(\{]", RegexOptions.None);
 
     // Anchored to the declaration position (line start after optional modifiers),
-    // post-release item 8: the old word-boundary reading let `foreach (var record
+    // the old word-boundary reading let `foreach (var record
     // in records)` capture "in" and a string containing `class FakeFixture` mint
-    // a fake declared type — after which `new FakeFixture();` in that file was
+    // a fake declared type — after which `new FakeFixture;` in that file was
     // exempt (measured in the Guard 1 verdict's extractor-precision leg).
     private static readonly Regex Guard1DeclaredType =
         new(@"^\s*(?:(?:public|private|internal|protected|static|sealed|abstract|partial)\s+)*(?:class|record)\s+([A-Za-z][A-Za-z0-9_]*)", RegexOptions.None);
@@ -816,7 +816,7 @@ public sealed class AgentTokensBuildGraphTests
         return code.ToString();
     }
 
-    // Skip rule, exactly the lead's ruling: a comment-LINE filter, not a comment STRIPPER.
+    // Skip rule, exactly the lead's: a comment-LINE filter, not a comment STRIPPER.
     // Only lines whose trimmed-start text begins with // or * are skipped. A trailing
     // comment after code is still code, and a one-line /* */ mention starts with /* —
     // neither is skipped, so both shapes stay in the offender set by design.
@@ -840,7 +840,7 @@ public sealed class AgentTokensBuildGraphTests
     }
 
     // A construction is exempt ONLY inside the declaration of the type it constructs
-    // — CLASS-granular since post-release item 8: the file-granular exemption left the
+    // CLASS-granular since the file-granular exemption left the
     // guard's own hazard untouched (a holder class cohabiting the fixture's file could
     // bind the port twice; measured in the Guard 1 verdict's cohabit leg). Never
     // file-name convention, so a holder in some other *Fixture.cs is still an offender.
@@ -871,9 +871,9 @@ public sealed class AgentTokensBuildGraphTests
         // the port a second time only in the LIVE leg (offline never double-binds), after
         // the billable call was already paid for. The pin reads the source tree, so it
         // cannot drift with class order — it pins the rule, not the symptom.
-        // Widened arms (reviewer fold2 verdict + lead ruling): the matcher accepts the
+        // Widened arms: the matcher accepts the
         // paren AND brace forms; the exemption is the declaring type, not any file named
-        // *Fixture.cs, and — since post-release item 8 — not merely a file that declares
+        // *Fixture.cs, and — since — not merely a file that declares
         // it either (the file-granular exemption let a holder class cohabiting the
         // fixture's file bind the port twice; measured in the Guard 1 verdict's cohabit
         // leg). Only trim-start // and * lines are skipped. Every arm is a committed
@@ -901,7 +901,7 @@ public sealed class AgentTokensBuildGraphTests
                 // Scope walk: depth and the enclosing-type stack come from the
                 // structural view (comments gone, string and char content blanked),
                 // so no content brace fakes a scope and a positional record line
-                // (no body, ends with ;) never captures the scope of what follows.
+                // (no body, ends with;) never captures the scope of what follows.
                 // The offense rule itself stays the lead's: raw line plus the
                 // comment-LINE skip filter, never a comment stripper.
                 var scope = new List<(string Name, int Depth)>();
@@ -979,7 +979,7 @@ public sealed class AgentTokensBuildGraphTests
     [Fact]
     public void Guard1_CohabitHolderConstruction_IsAnOffender()
     {
-        // Post-release item 8 (class-granular exemption): the construction the
+        // (class-granular exemption): the construction the
         // declaring-type arm exempts offends when it sits in a holder class that
         // merely COHABITS the fixture's file — the old file-granular rule exempted
         // exactly that double-bind the guard exists to prevent (Guard 1 verdict
@@ -989,7 +989,7 @@ public sealed class AgentTokensBuildGraphTests
     [Fact]
     public void Guard1_DeclaredTypeExtractor_IsAnchored()
     {
-        // Post-release item 8: only a declaration at the line start (after optional
+        // only a declaration at the line start (after optional
         // modifiers) declares a type. The old word-boundary reading captured "in"
         // from `foreach (var record in records)` and minted FakeFixture from a
         // string that merely names it — either token could then exempt a real
@@ -1023,7 +1023,7 @@ public sealed class AgentTokensBuildGraphTests
     [Fact]
     public void Guard1_OneLineBlockCommentMention_IsAnOffender()
     {
-        // RED by design (lead ruling): trimmed-start is /*, neither skip prefix. The pin
+        // RED by design: trimmed-start is /*, neither skip prefix. The pin
         // refuses even quoted-in-a-one-liner mentions; widening the filter is the change
         // this cell stops.
         Assert.True(Guard1IsOffense("/* " + Guard1Sample("Fixture();") + " */", Guard1DeclaredElsewhere));
@@ -1032,7 +1032,7 @@ public sealed class AgentTokensBuildGraphTests
     [Fact]
     public void Guard1_TrailingMentionAfterCode_IsAnOffender()
     {
-        // RED by design (lead ruling): the filter is a comment-LINE filter, not a
+        // RED by design: the filter is a comment-LINE filter, not a
         // comment STRIPPER — code plus a trailing comment is still code.
         Assert.True(Guard1IsOffense(
             Guard1Sample("Fixture(); // reviewed exception does not exempt"), Guard1DeclaredElsewhere));

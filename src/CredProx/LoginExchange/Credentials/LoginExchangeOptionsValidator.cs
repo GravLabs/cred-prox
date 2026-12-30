@@ -41,6 +41,11 @@ internal sealed class LoginExchangeOptionsValidator : IValidateOptions<LoginExch
             }
         }
 
+        if (options.DefaultLifetime <= TimeSpan.Zero)
+        {
+            failures.Add("DefaultLifetime must be positive.");
+        }
+
         if (options.Method.Trim().ToUpperInvariant() is not ("GET" or "POST"))
         {
             failures.Add($"Method '{options.Method}' is not supported; use GET or POST.");

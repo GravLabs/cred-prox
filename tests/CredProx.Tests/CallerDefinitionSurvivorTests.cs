@@ -3,7 +3,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the caller model types: <see cref="CallerOperationRule"/>'s
+/// mutation triage of the caller model types: <see cref="CallerOperationRule"/>'s
 /// null-collections-as-empty contract, and <see cref="CallerDefinition"/>'s constructor
 /// guards. (The former <c>CallerKey</c> model guards left with the type: key-entry shape
 /// is now validated by the keys package's registry rules, pinned there.)

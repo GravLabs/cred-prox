@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 outcome B: the principal-to-caller mapping layer. The mapper reads the client id
+/// outcome B: the principal-to-caller mapping layer. The mapper reads the client id
 /// from the configured claim names, matches it (case-insensitively) against every
 /// caller's declared token client ids, and yields a caller identity whose key id names
 /// the token (uti, then jti) — never any token material. No client claim, no listed
@@ -79,7 +79,7 @@ public sealed class CallerTokenMapperTests
     [Fact]
     public void MappedRoleClaimType_PopulatesScopes_WhenConfigured()
     {
-        // M39 fold F3: the caller-token scheme maps nothing, so the long role claim type
+        // fold F3: the caller-token scheme maps nothing, so the long role claim type
         // appears only from an issuer that names it directly or a host that turns inbound
         // mapping back on — met by configuration, not by shipping the URIs as defaults.
         var mapper = Mapper(
@@ -98,7 +98,7 @@ public sealed class CallerTokenMapperTests
     [Fact]
     public void ListedClient_IdentityCarriesTheMatchedClientId()
     {
-        // M39 outcome C (ADR-0004 audit): the client id the token was issued to rides
+        // outcome C: the client id the token was issued to rides
         // on the identity so audit can record it — the token itself never does.
         var mapper = Mapper(Registry(("agent-1", ["client-abc"])));
         var mapping = mapper.MapToken(Principal(("appid", "Client-ABC"), ("uti", "tid-1")));
@@ -177,6 +177,45 @@ public sealed class CallerTokenMapperTests
         var mapper = Mapper(Registry(("agent-1", ["c1"])));
         var mapping = mapper.MapToken(Principal(("azp", "c1"), ("scp", "api://x/access_as_user")));
         Assert.True(mapping!.Scopes.SetEquals(["api://x/access_as_user"]));
+    }
+
+    [Fact]
+    public void ScpSpaceSeparatedList_PopulatesEachScope()
+    {
+        var mapper = Mapper(Registry(("agent-1", ["c1"])));
+        var mapping = mapper.MapToken(Principal(("azp", "c1"), ("scp", "reports.read reports.write")));
+        Assert.True(mapping!.Scopes.SetEquals(["reports.read", "reports.write"]));
+    }
+
+    [Theory]
+    [InlineData("scope")]
+    [InlineData("http://schemas.microsoft.com/identity/claims/scope")]
+    public void OtherScopeClaimTypes_SplitOnSpaces(string claimType)
+    {
+        var mapper = Mapper(
+            Registry(("agent-1", ["c1"])),
+            new CallerTokenOptions { ScopeClaimNames = [claimType] });
+        var mapping = mapper.MapToken(Principal(("azp", "c1"), (claimType, "a b")));
+        Assert.True(mapping!.Scopes.SetEquals(["a", "b"]));
+    }
+
+    [Fact]
+    public void RoleWithSpace_IsOneScope_AndDoesNotGrantItsWords()
+    {
+        var mapper = Mapper(Registry(("agent-1", ["c1"])));
+        var mapping = mapper.MapToken(Principal(("azp", "c1"), ("roles", "Billing Admin")));
+        Assert.True(mapping!.Scopes.SetEquals(["Billing Admin"]));
+        Assert.DoesNotContain("Admin", mapping.Scopes);
+    }
+
+    [Fact]
+    public void CustomScopeClaim_ValueWithSpace_IsOneScope()
+    {
+        var mapper = Mapper(
+            Registry(("agent-1", ["c1"])),
+            new CallerTokenOptions { ScopeClaimNames = ["permissions"] });
+        var mapping = mapper.MapToken(Principal(("azp", "c1"), ("permissions", "Billing Admin")));
+        Assert.True(mapping!.Scopes.SetEquals(["Billing Admin"]));
     }
 
     [Fact]

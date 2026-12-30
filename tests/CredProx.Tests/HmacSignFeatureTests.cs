@@ -14,7 +14,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "HMAC signing" row: three canonical-string layouts verified by an INDEPENDENT
+/// "HMAC signing" row: three canonical-string layouts verified by an INDEPENDENT
 /// reference verifier (implemented here straight from the documented layout, sharing no
 /// code with <c>HmacSigner</c>); body hash correct for empty, small and max-size bodies;
 /// body over the cap → 413 <c>credprox.body_too_large_to_sign</c>; signing runs after
@@ -59,7 +59,7 @@ public sealed class HmacSignFeatureTests
         .. extra,
     ];
 
-    // ---- independent reference verifiers (documented layouts, no product code) ----
+    // - independent reference verifiers (documented layouts, no product code) ----
 
     private static string ReferenceHmac(string canonical, string key) =>
         Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(canonical)))
@@ -364,7 +364,7 @@ public sealed class HmacSignFeatureTests
         // The Secret reference is configured but names nothing the source can answer:
         // the provider's obtain throws inside the feature's try, the catch answers the
         // uniform credential problem (code + caller-safe title) and warns with the
-        // per-request reason. §5.2 "unobtainable credential" row, signing stage.
+        // per-request reason. "unobtainable credential" row, signing stage.
         var configuration = TestConfig.Root(HmacConfig(("Credentials:signer:Components:0", "method"))
             .Select(e => (Key: "CredProx:" + e.Key, Value: e.Value))
             .Where(e => e.Key != "CredProx:Secrets:hmac-key") // the reference names nothing
@@ -404,8 +404,7 @@ public sealed class HmacSignFeatureTests
         Assert.Contains("could not be obtained", entry.Message, StringComparison.Ordinal);
     }
 
-    // ---- defensive feature guards, unreachable through a validated config -------------
-    //
+    // - defensive feature guards, unreachable through a validated config -------------
     // The options validator rejects these combinations at startup, so the feature's own
     // fail-closed branches cannot be driven by configuration. The live registry of a
     // correctly built provider is swapped to the state each guard protects, and the
@@ -426,9 +425,12 @@ public sealed class HmacSignFeatureTests
     private static void SwapInRegistry(ServiceProvider services, CredentialRegistry registry)
     {
         var provider = services.GetRequiredService<CredentialRegistryProvider>();
-        typeof(CredentialRegistryProvider)
+        var reloading = typeof(CredentialRegistryProvider)
+            .GetField("_registry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(provider)!;
+        reloading.GetType()
             .GetField("_current", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .SetValue(provider, registry);
+            .SetValue(reloading, registry);
     }
 
     private static HmacSignFeature BuildFeature(ServiceProvider services, CapturingLogger logger) =>

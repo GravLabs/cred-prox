@@ -6,7 +6,7 @@ namespace CredProx.LiveTests;
 
 // The acacheck mode of tools/aca-live-harness, run against the SHIPPED
 // samples/AzureContainerApps host and its shipped StubApi on loopback — the
-// offline twin of the in-cluster verify job (M46 unit 3). Same ports the sample
+// offline twin of the in-cluster verify job. Same ports the sample
 // ships (5097/8098, pinned by its appsettings; this class is the only LiveTests
 // owner of them). The keys are the sample's own shipped demo constants; nothing
 // here is a real credential, and no Azure resource is touched: the job-in-

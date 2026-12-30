@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Witness for docs/production.md §10 (the host recipe) (4b unit 3): a malformed
+/// Witness for docs/production.md (the host recipe) (4b unit 3): a malformed
 /// save logs exactly one line naming the file and the error type and leaves the running
 /// registry untouched — the exception propagates and the change token never fires — while the
 /// next good save rebinds normally. The negative cell proves why the recipe forbids
@@ -144,7 +144,7 @@ public sealed class ConfigLoadFailureRecipeTests : IDisposable
             .ToList();
         Assert.Single(failures);
         Assert.Equal(LogLevel.Warning, failures[0].Level);
-        // The line names the file — source.Path as .NET normalizes an absolute AddJsonFile,
+        // The line names the file — source.Path as.NET normalizes an absolute AddJsonFile,
         // i.e. the file name (the base path is the app's, so the name is the operator's cue).
         Assert.Contains("appsettings.json", failures[0].Message, StringComparison.Ordinal);
         // The provider rethrows parse failures wrapped as InvalidDataException — the type

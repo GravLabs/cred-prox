@@ -34,11 +34,11 @@ internal sealed class ThrottleHandler(
         CancellationToken cancellationToken)
     {
         // 1. Vendor pause: wait it out while the total wait stays inside the queue-wait
-        //    bound; reject only when the pause (or an extension of it) outlasts that bound.
+        // bound; reject only when the pause (or an extension of it) outlasts that bound.
         var remaining = state.PauseRemaining(time);
         if (remaining > TimeSpan.Zero)
         {
-            // the pause waiters are bounded by their own named limit;
+            // the pause waiters are bounded by their own named limit
             // QueueLimit never counted them because they wait before the limiter.
             if (!state.TryEnterPauseWaiters(_effective.MaxPauseWaiters))
             {
@@ -97,7 +97,7 @@ internal sealed class ThrottleHandler(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         // 2. Permit: the limiters' own queues are count-bounded; the wait is time-bounded
-        //    here so "queue full or wait exceeded" both answer 429 (§3.4).
+        // here so "queue full or wait exceeded" both answer 429.
         RateLimitLease? lease = null;
         if (state.Limiter is { } limiter)
         {
@@ -153,18 +153,11 @@ internal sealed class ThrottleHandler(
     {
         OperationsDiagnostics.ThrottleRejections.Add(1, _clusterTag);
 
-        var seconds = (long)Math.Ceiling(retryAfter.TotalSeconds);
-        if (seconds < 1)
-        {
-            seconds = 1;
-        }
-
-        var response = CredProxProblemResponses.CreateResponse(
+        return CredProxProblemResponses.CreateResponse(
             429,
             "credprox.throttled",
-            "The outbound call to this destination is throttled. Try again later.");
-        response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
-        return response;
+            "The outbound call to this destination is throttled. Try again later.",
+            retryAfter);
     }
 
     private static TimeSpan? ParseRetryAfter(RetryConditionHeaderValue? value, TimeProvider time)

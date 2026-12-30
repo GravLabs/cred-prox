@@ -57,44 +57,14 @@ public sealed class CredProxConfigValidator : IConfigValidator
         ArgumentNullException.ThrowIfNull(route);
 
         var errors = new List<Exception>();
-        var metadata = route.Metadata;
-        if (metadata is not null)
-        {
-            if (metadata.TryGetValue(CredProxMetadata.Credential, out var credentialName)
-                && !string.IsNullOrEmpty(credentialName))
-            {
-                var binding = _credentials.Current.TryGet(credentialName, out var found) ? found : null;
-                var declaredInConfig = _configuration
-                    .GetSection("CredProx:Credentials").GetSection(credentialName).GetChildren().Any();
-
-                if (binding is null && !declaredInConfig)
-                {
-                    errors.Add(new InvalidOperationException(
-                        $"Route '{route.RouteId}' references unknown credential '{credentialName}' in {CredProxMetadata.Credential}."));
-                }
-                else
-                {
-                    // The Connection reference comes from the bound credential when it is
-                    // live, else straight from the configuration the load is built on.
-                    var connectionName = binding?.ConnectionName
-                        ?? _configuration[$"CredProx:Credentials:{credentialName}:Connection"];
-                    if (!string.IsNullOrEmpty(connectionName) && !ConnectionExists(connectionName))
-                    {
-                        errors.Add(new InvalidOperationException(
-                            $"The credential '{credentialName}' references unknown connection '{connectionName}' in its Connection option."));
-                    }
-                }
-            }
-
-            if (metadata.TryGetValue(CredProxMetadata.Destination, out var destinationName)
-                && !string.IsNullOrEmpty(destinationName)
-                && !_destinations.Current.TryGet(destinationName, out _)
-                && !_configuration.GetSection("CredProx:Destinations").GetSection(destinationName).GetChildren().Any())
-            {
-                errors.Add(new InvalidOperationException(
-                    $"Route '{route.RouteId}' references unknown destination '{destinationName}' in {CredProxMetadata.Destination}."));
-            }
-        }
+        ProxyMetadataRules.CheckRoute(
+            route,
+            CredentialReference,
+            destinationName =>
+                _destinations.Current.TryGet(destinationName, out _)
+                || _configuration.GetSection("CredProx:Destinations").GetSection(destinationName).GetChildren().Any(),
+            ConnectionExists,
+            message => errors.Add(new InvalidOperationException(message)));
 
         return new ValueTask<IList<Exception>>(errors);
     }
@@ -105,16 +75,27 @@ public sealed class CredProxConfigValidator : IConfigValidator
         ArgumentNullException.ThrowIfNull(cluster);
 
         var errors = new List<Exception>();
-        if (cluster.Metadata is { } metadata
-            && metadata.TryGetValue(CredProxMetadata.Connection, out var connectionName)
-            && !string.IsNullOrEmpty(connectionName)
-            && !ConnectionExists(connectionName))
-        {
-            errors.Add(new InvalidOperationException(
-                $"Cluster '{cluster.ClusterId}' references unknown connection '{connectionName}' in {CredProxMetadata.Connection}."));
-        }
+        ProxyMetadataRules.CheckCluster(
+            cluster, ConnectionExists, message => errors.Add(new InvalidOperationException(message)));
 
         return new ValueTask<IList<Exception>>(errors);
+    }
+
+    private (bool Known, string? ConnectionName) CredentialReference(string credentialName)
+    {
+        var binding = _credentials.Current.TryGet(credentialName, out var found) ? found : null;
+        var declaredInConfig = _configuration
+            .GetSection("CredProx:Credentials").GetSection(credentialName).GetChildren().Any();
+        if (binding is null && !declaredInConfig)
+        {
+            return (false, null);
+        }
+
+        // The Connection reference comes from the bound credential when it is live, else
+        // straight from the configuration the load is built on.
+        var connectionName = binding?.ConnectionName
+            ?? _configuration[$"CredProx:Credentials:{credentialName}:Connection"];
+        return (true, string.IsNullOrEmpty(connectionName) ? null : connectionName);
     }
 
     private bool ConnectionExists(string connectionName) =>

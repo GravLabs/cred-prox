@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- M31 coverage-guided fuzzing harnesses (plan 5.4). Deliberately NOT in CredProx.slnx:
+  <!-- Coverage-guided fuzzing harnesses. Deliberately NOT in CredProx.slnx:
        excluded from the CI build, the five suites, the coverage gate and the pack. Built
        host-side for smoke runs and inside the pinned AFL++ container for real runs. -->
   <PropertyGroup>
@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CredProx\CredProx.csproj" />
-    <!-- M56 security pass: the usage metering readers parse untrusted vendor bodies and
+    <!-- The usage metering readers parse untrusted vendor bodies and
          streams on the hot path; their targets live here, so the metering package is
          referenced (Operations grants CredProx.Fuzz InternalsVisibleTo; nothing about
          the published surface changes, and this project stays out of the solution). -->

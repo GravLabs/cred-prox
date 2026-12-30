@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The reload-aware connection registry (the config-reload story, M5, note N2): a reload
+/// The reload-aware connection registry: a reload
 /// that adds or removes a connection takes effect without a restart; an unchanged
 /// connection keeps its object so its <see cref="ClientCertificateConnection.Version"/>
 /// stays monotonic for the client factory's reuse stamp; a bad reload keeps the previous

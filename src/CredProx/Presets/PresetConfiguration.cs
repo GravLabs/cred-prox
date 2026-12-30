@@ -7,10 +7,10 @@ namespace CredProx;
 
 /// <summary>
 /// Layers the presets a credential references beneath the host's own configuration
-/// : each
+/// each
 /// <c>CredProx:Credentials:&lt;name&gt;</c> section carrying a <c>Preset</c> key gets the
 /// named fragment flattened into configuration keys under its section, added as a
-/// <em>lower-priority</em> source — so every field the host writes wins over the preset,
+/// <em>lower-priority</em> source — so every field the host writes wins over the preset
 /// and a credential whose whole section is <c>{"Preset": "acme-oauth"}</c> binds completely.
 /// </summary>
 /// <remarks>
@@ -121,7 +121,7 @@ internal static class PresetConfiguration
     }
 
     /// <summary>
-    /// Flattens a preset fragment into configuration keys (objects join with <c>:</c>,
+    /// Flattens a preset fragment into configuration keys (objects join with <c>:</c>
     /// arrays index from <c>0</c>) exactly as the JSON configuration provider would.
     /// Null members carry nothing — the host value or the options default stands.
     /// </summary>

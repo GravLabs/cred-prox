@@ -5,9 +5,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Direct unit coverage of the template engine (§3.2 forms, §3.5 rule 4): the argument
+/// Direct unit coverage of the template engine: the argument
 /// guards and the injection invariant that resolved secret values are never re-scanned
-/// for further expansion. M31 mutation triage found the engine was only covered through
+/// for further expansion. mutation triage found the engine was only covered through
 /// binder and accessor suites, which never passed null arguments or a hostile value.
 /// </summary>
 public sealed class TemplateExpanderTests
@@ -61,7 +61,7 @@ public sealed class TemplateExpanderTests
         Assert.Equal("t-value", value);
     }
 
-    // --- M31 mutation triage: the braced reference form ({secret:name}) had zero
+    // mutation triage: the braced reference form ({secret:name}) had zero
     // coverage — the whole depth-matched scan cluster was NoCoverage in the sweep —
     // and the bare form's null-resolve throw was never reached, because the
     // production accessor throws internally; an accessor that returns null per

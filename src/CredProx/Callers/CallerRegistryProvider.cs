@@ -11,7 +11,7 @@ namespace CredProx;
 /// <summary>
 /// Holds the live <see cref="CallerRegistryGeneration"/> — the registry and every
 /// contributor's committed data as one unit — and rebinds it when a change fires:
-/// adding a caller, rotating a key (add the new key,
+/// adding a caller, rotating a key (add the new key
 /// then remove the old one) or revoking a key all take effect without a restart. Both the
 /// secret source's change token and (when it would add a signal) the configuration's
 /// reload token trigger a rebind, so a configuration edit rebinds the registry even when
@@ -25,7 +25,7 @@ namespace CredProx;
 /// reason: a bad reload must not turn a running proxy into one that authenticates nobody.
 /// The config-backed secret source refreshes its snapshot only from a completely-loaded
 /// configuration (see <see cref="IConfigurationBackedSecretSource.CaptureConfigurationValues"/>)
-/// — on a failed load, the previous registry AND its secrets are kept.
+/// on a failed load, the previous registry AND its secrets are kept.
 /// </summary>
 [Experimental("CREDPROX001")]
 public sealed class CallerRegistryProvider
@@ -124,9 +124,9 @@ public sealed class CallerRegistryProvider
         // host's own build order, not this class. The two-watch accepted-reload cell builds
         // the shape where the source's root is that first registration: the source callback
         // binds with the fresh token, the root callback that follows sees an unchanged token
-        // over an unchanged stamp and drops, and the cell pins binds == 1 with one drop line,
+        // over an unchanged stamp and drops, and the cell pins binds == 1 with one drop line
         // so a host-shape flip fails a test rather than only this comment. Were the root
-        // callback ever first, it would capture a source token the same reload then cancels,
+        // callback ever first, it would capture a source token the same reload then cancels
         // and the source trigger following it would legitimately re-attempt through
         // HasChanged — the second attempt the note on SourceAlreadyWatchesConfiguration
         // documents: two binds for one reload.
@@ -151,7 +151,7 @@ public sealed class CallerRegistryProvider
     {
         lock (_rebindGate)
         {
-            // Completeness hold (lead ruling 2026-11-27 18:03Z): while a watched config file
+            // Completeness hold: while a watched config file
             // failed to load, bind against the partial configuration would drop the callers it
             // defines. Skipped BEFORE the stamp and token bookkeeping: the recovery reload's
             // next trigger still sees its own fresh signal and rebinds normally.

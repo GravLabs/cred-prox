@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M45 security finding F-5: the catch-alls at the credential provider boundaries report
+/// security finding: the catch-alls at the credential provider boundaries report
 /// the exception's <em>type</em>, never the provider's own message text. A provider at
 /// these seams may be a third party, and its message is its own — it can carry a secret
 /// value the operator must never see. The exception object is no safer channel: every
@@ -29,7 +29,7 @@ public sealed class ProviderErrorLogDisciplineTests
 
     private static string Joined(List<string?> logs) => string.Join(" // ", logs);
 
-    // ---- the attach feature's obtain catch-all ----------------------------------------
+    // - the attach feature's obtain catch-all ----------------------------------------
 
     public sealed class ThrowingAttachOptions
     {
@@ -82,7 +82,7 @@ public sealed class ProviderErrorLogDisciplineTests
         factory.Dispose();
     }
 
-    // ---- the HMAC sign feature's obtain catch-all --------------------------------------
+    // - the HMAC sign feature's obtain catch-all --------------------------------------
 
     [Fact]
     public async Task HmacObtainFailure_LogsExceptionType_NeverProviderText()
@@ -107,9 +107,12 @@ public sealed class ProviderErrorLogDisciplineTests
         // Swap in the third-party shape: the same binding, obtaining through a provider
         // whose message carries a value (same in-instrument swap the HMAC feature's
         // own guard tests use).
-        typeof(CredentialRegistryProvider)
+        var reloading = typeof(CredentialRegistryProvider)
+            .GetField("_registry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(registryProvider)!;
+        reloading.GetType()
             .GetField("_current", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .SetValue(registryProvider, new CredentialRegistry(new Dictionary<string, CredentialBinding>(StringComparer.OrdinalIgnoreCase)
+            .SetValue(reloading, new CredentialRegistry(new Dictionary<string, CredentialBinding>(StringComparer.OrdinalIgnoreCase)
             {
                 ["signer"] = new CredentialBinding
                 {
@@ -136,7 +139,7 @@ public sealed class ProviderErrorLogDisciplineTests
         factory.Dispose();
     }
 
-    // ---- the health probe's failure description -----------------------------------------
+    // - the health probe's failure description -----------------------------------------
 
     public sealed class ThrowingProbeOptions
     {
@@ -184,7 +187,7 @@ public sealed class ProviderErrorLogDisciplineTests
         factory.Dispose();
     }
 
-    // ---- the credential registry's rebind catch-all -------------------------------------
+    // - the credential registry's rebind catch-all -------------------------------------
 
     [Fact]
     public void RebindFailure_LogsOneLineNamingTheExceptionType_NoProviderText()

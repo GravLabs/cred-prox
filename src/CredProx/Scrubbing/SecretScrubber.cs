@@ -139,20 +139,30 @@ internal static class SecretScrubber
     }
 
     /// <summary>
-    /// Whether the window holds a <c>\uXXXX</c> escape (four hex digits, either case)
-    /// worth building an unescaped view for. Without one the view would be
-    /// byte-identical to the window, and the plain matcher already finds every match.
+    /// Whether the window holds a JSON escape worth building an unescaped view for: a
+    /// <c>\uXXXX</c> escape (four hex digits, either case) or a short escape such as
+    /// <c>\n</c> or <c>\"</c>. Without one the view would be byte-identical to the
+    /// window, and the plain matcher already finds every match.
     /// </summary>
     internal static bool ContainsJsonEscape(ReadOnlySpan<byte> window)
     {
-        for (var i = 0; i + 5 < window.Length; i++)
+        for (var i = 0; i + 1 < window.Length; i++)
         {
-            if (window[i] != (byte)'\\' || window[i + 1] != (byte)'u')
+            if (window[i] != (byte)'\\')
             {
                 continue;
             }
 
-            if (IsHex(window[i + 2]) && IsHex(window[i + 3]) && IsHex(window[i + 4]) && IsHex(window[i + 5]))
+            var next = window[i + 1];
+            if (next == (byte)'u' && i + 5 < window.Length
+                && IsHex(window[i + 2]) && IsHex(window[i + 3]) && IsHex(window[i + 4]) && IsHex(window[i + 5]))
+            {
+                return true;
+            }
+
+            // The short JSON escapes decode too, so they engage the view matcher as well.
+            if (next is (byte)'/' or (byte)'"' or (byte)'\\' or (byte)'b' or (byte)'f'
+                or (byte)'n' or (byte)'r' or (byte)'t')
             {
                 return true;
             }
@@ -169,7 +179,10 @@ internal static class SecretScrubber
     /// source units, so an escape is never half-replaced and the body stays exactly as
     /// parseable as it arrived. Malformed escapes (<c>\u</c> without four hex digits, a
     /// lone surrogate, <c>\x</c>) are ordinary text: they decode to nothing and never
-    /// throw. Same batch, boundary and pool contract as <see cref="ScrubBatch"/>.
+    /// throw. The short escapes (<c>\n</c>, <c>\"</c> and the rest) decode the same way.
+    /// Every raw match <see cref="ScrubBatch"/> would find is found here too: the raw
+    /// window is matched at every byte, and the view adds the decoded matches on top.
+    /// Same batch, boundary and pool contract as <see cref="ScrubBatch"/>.
     /// </summary>
     internal static (byte[] Batch, int BatchLength, int ConsumedThrough) ScrubBatchEscaped(
         ReadOnlySpan<byte> pending, int emitLength, byte[][] patterns, byte[] replacement, ArrayPool<byte> pool)
@@ -182,9 +195,9 @@ internal static class SecretScrubber
         {
             var viewLength = BuildView(pending, view, map);
 
-            // Per-batch cap (M45 security finding R-3): the caller's floor cannot see WHICH
+            // Per-batch cap: the caller's floor cannot see WHICH
             // tail bytes are undecided. Raw bytes inside a trailing partial escape (or a
-            // trailing high surrogate awaiting its pair) decode differently retroactively;
+            // trailing high surrogate awaiting its pair) decode differently retroactively
             // a view suffix ending at the boundary that is a strict prefix of a registered
             // value can still complete. Withhold from the earliest source position either
             // reaches — the real trailing source span. When the whole window is emitted
@@ -192,7 +205,7 @@ internal static class SecretScrubber
             var emitLimit = emitLength;
             if (emitLength < pending.Length && emitLimit > 0)
             {
-                // -1 (no undecided tail) means EVERY view byte is decided: the cut is
+                // 1 (no undecided tail) means EVERY view byte is decided: the cut is
                 // the whole window. The scan below and the cap seed must use the same
                 // clamped cut — an unclamped -1 degenerates the view-end scan to zero
                 // and the prefix check never fires.
@@ -233,21 +246,45 @@ internal static class SecretScrubber
             var consumedThrough = emitLimit;
             try
             {
-                // pos walks the view; a replacement starts only when the match's FIRST
-                // source byte lies before the emit boundary.
-                for (var pos = 0; pos < viewLength && map[pos] < emitLimit;)
+                // sourceStart walks every source byte, as ScrubBatch does, so a literal
+                // secret is found even where it starts inside what the view decodes as an
+                // escape (a literal backslash right before a secret starting with `n`).
+                // pos tracks the first view byte at or after sourceStart; where a decoded
+                // unit starts at sourceStart the view match is tried too, and the match
+                // removing the most source bytes wins, the longest-first rule of the plain
+                // path. A replacement starts only before the emit boundary.
+                var pos = 0;
+                for (var sourceStart = 0; sourceStart < emitLimit;)
                 {
-                    var pattern = FindMatchAt(view.AsSpan(0, viewLength), pos, patterns);
-                    if (pattern is null)
+                    while (pos < viewLength && map[pos] < sourceStart)
                     {
                         pos++;
-                        continue;
                     }
 
-                    var sourceStart = map[pos];
-                    var sourceEnd = pos + pattern.Length < viewLength
-                        ? map[pos + pattern.Length]
-                        : pending.Length;
+                    var pattern = FindMatchAt(pending, sourceStart, patterns);
+                    var sourceEnd = pattern is null ? -1 : sourceStart + pattern.Length;
+                    for (var v = pos; v < viewLength && map[v] == sourceStart; v++)
+                    {
+                        var viewPattern = FindMatchAt(view.AsSpan(0, viewLength), v, patterns);
+                        if (viewPattern is null)
+                        {
+                            continue;
+                        }
+
+                        var viewEnd = v + viewPattern.Length < viewLength
+                            ? map[v + viewPattern.Length]
+                            : pending.Length;
+                        if (viewEnd > sourceEnd)
+                        {
+                            sourceEnd = viewEnd;
+                        }
+                    }
+
+                    if (sourceEnd < 0)
+                    {
+                        sourceStart++;
+                        continue;
+                    }
 
                     var literalLength = sourceStart - lastEmitted;
                     var needed = batchLength + literalLength + replacement.Length;
@@ -264,7 +301,7 @@ internal static class SecretScrubber
                     batchLength = needed;
 
                     lastEmitted = sourceEnd;
-                    pos += pattern.Length;
+                    sourceStart = sourceEnd;
                     if (sourceEnd > consumedThrough)
                     {
                         consumedThrough = sourceEnd;
@@ -408,6 +445,30 @@ internal static class SecretScrubber
 
                 // A lone-surrogate escape is not valid JSON and decodes to no
                 // character: its bytes fall through as literal text below.
+            }
+
+            if (b == (byte)'\\' && i + 1 < pending.Length)
+            {
+                var decoded = pending[i + 1] switch
+                {
+                    (byte)'/' => (byte)'/',
+                    (byte)'"' => (byte)'"',
+                    (byte)'\\' => (byte)'\\',
+                    (byte)'b' => (byte)'\b',
+                    (byte)'f' => (byte)'\f',
+                    (byte)'n' => (byte)'\n',
+                    (byte)'r' => (byte)'\r',
+                    (byte)'t' => (byte)'\t',
+                    _ => (byte)0,
+                };
+                if (decoded != 0)
+                {
+                    view[viewLength] = decoded;
+                    map[viewLength] = i;
+                    viewLength++;
+                    i += 2;
+                    continue;
+                }
             }
 
             view[viewLength] = b;

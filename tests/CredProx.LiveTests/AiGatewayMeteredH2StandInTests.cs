@@ -11,7 +11,7 @@ using Xunit;
 using Xunit.Abstractions;
 namespace CredProx.LiveTests;
 
-// The offline repro for the live metered failure (row 2026-11-23, merge held): the real
+// The offline repro for the live metered failure: the real
 // Anthropic run proxied POST /ai/v1/messages 200 with usage in the body, yet produced no
 // audit line and no metric points, and even the audited GET never reached the console
 // exporter. The offline stand-in never drove this shape: StubApi speaks HTTP/1.1 with

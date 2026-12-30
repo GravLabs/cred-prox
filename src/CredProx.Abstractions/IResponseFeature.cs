@@ -26,7 +26,7 @@ namespace CredProx.Abstractions;
 public interface IResponseFeature
 {
     /// <summary>
-    /// The stage this feature runs in. The core orders response features by this value,
+    /// The stage this feature runs in. The core orders response features by this value
     /// independently of the order they were registered in; <see cref="Stage.ShapeResponse"/>
     /// suits anything that shapes the caller-visible response.
     /// </summary>

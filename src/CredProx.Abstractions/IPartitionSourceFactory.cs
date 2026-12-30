@@ -3,11 +3,11 @@ using System.Diagnostics.CodeAnalysis;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// Creates <see cref="IPartitionSource"/> instances for one partition-spec scheme,
+/// Creates <see cref="IPartitionSource"/> instances for one partition-spec scheme
 /// for example <c>"Partition": "header:X-API-Env"</c>.
 /// The core binds a destination's or credential's <c>Partition</c> value by splitting it
 /// at the first <c>:</c> into a scheme and an argument, then asks the factory registered
-/// for that scheme to create the source. Built-ins: <c>header:</c>,
+/// for that scheme to create the source. Built-ins: <c>header:</c>
 /// <c>claim:</c>, <c>caller:</c> and <c>route:</c> (the last three with caller identity).
 /// </summary>
 /// <remarks>

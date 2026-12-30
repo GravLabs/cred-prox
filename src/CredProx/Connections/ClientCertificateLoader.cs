@@ -122,7 +122,7 @@ internal static class ClientCertificateLoader
         }
 
         // The key algorithm is not in the label; try RSA, then EC. A wrong password
-        // surfaces as a CryptographicException from the second attempt, which Load()
+        // surfaces as a CryptographicException from the second attempt, which Load
         // reports as a load failure naming the reference.
         try
         {

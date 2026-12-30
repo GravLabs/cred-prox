@@ -3,7 +3,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="ThrottleOptionsValidator"/>: the zero-means-disabled
+/// mutation triage for <see cref="ThrottleOptionsValidator"/>: the zero-means-disabled
 /// postures (0 permits, 0 concurrency) and the strictly-positive windows are the throttle
 /// startup contract. Every bound pinned in both directions, top level and per cluster,
 /// with the exact operator message.
@@ -89,7 +89,7 @@ public sealed class ThrottleOptionsValidatorTests
             new ThrottleOptions { MaxPause = TimeSpan.Parse(value) },
             "CredProx:Throttling:MaxPause must be positive.");
 
-    // --- per-cluster overrides -----------------------------------------------------------
+    // per-cluster overrides -----------------------------------------------------------
 
     [Fact]
     public void Cluster_AllNulls_Inherits_AndIsAccepted() =>

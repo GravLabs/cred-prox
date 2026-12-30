@@ -19,7 +19,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Follow-up (d) (M8 review): the buffered-body retry on the REAL pipeline. The
+/// Follow-up (d): the buffered-body retry on the REAL pipeline. The
 /// handler-level tests replay re-readable <c>StringContent</c>, which cannot catch a
 /// regression where the clone path loses the body on a non-re-readable content type —
 /// exactly what the live path hands the resilience handler (a forward-only Kestrel

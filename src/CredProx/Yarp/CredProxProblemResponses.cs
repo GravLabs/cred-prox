@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,7 +20,7 @@ namespace CredProx;
 public static class CredProxProblemResponses
 {
     /// <summary>
-    /// RFC 7807 <c>type</c> of every problem the proxy itself produced (§8.5). A URN,
+    /// RFC 7807 <c>type</c> of every problem the proxy itself produced. A URN
     /// not a URL: the identifier must not depend on any host being reachable.
     /// </summary>
     internal const string ProxyErrorType = "urn:credprox:errors:proxy";
@@ -64,9 +65,8 @@ public static class CredProxProblemResponses
 
         if (retryAfter is { } after)
         {
-            // After Clear() (it wipes headers) and before the body write (it flushes them).
-            var seconds = (long)Math.Ceiling(after.TotalSeconds);
-            response.Headers.RetryAfter = seconds < 1 ? "1" : seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // After Clear (it wipes headers) and before the body write (it flushes them).
+            response.Headers.RetryAfter = RetryAfterSeconds(after).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         var problem = new ProblemDetails
@@ -79,7 +79,7 @@ public static class CredProxProblemResponses
 
         if (extensions is not null)
         {
-            // Structured members for machine readers (M19: the consent problem's
+            // Structured members for machine readers (: the consent problem's
             // authorize_url). Values are static per call site — never request data.
             foreach (var (key, value) in extensions)
             {
@@ -120,6 +120,23 @@ public static class CredProxProblemResponses
     }
 
     /// <summary>
+    /// Builds the same problem body as <see cref="CreateResponse(int, string, string)"/>
+    /// with a <c>Retry-After</c> header of <paramref name="retryAfter"/>, rounded up to whole
+    /// seconds and at least one second.
+    /// </summary>
+    public static HttpResponseMessage CreateResponse(int statusCode, string code, string title, TimeSpan retryAfter)
+    {
+        var response = CreateResponse(statusCode, code, title);
+        response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(RetryAfterSeconds(retryAfter)));
+        return response;
+    }
+
+    // Retry-After carries whole seconds: round up so a client never retries early, and
+    // never advertise zero, which would invite an immediate retry.
+    private static long RetryAfterSeconds(TimeSpan retryAfter) =>
+        Math.Max(1, (long)Math.Ceiling(retryAfter.TotalSeconds));
+
+    /// <summary>
     /// Serializes one problem document to UTF-8 bytes — the shape the error normaliser
     /// puts in place of a vendor error body. Extension values are static per call
     /// site or the vendor's own (already-scrubbed) payload.
@@ -155,10 +172,6 @@ public static class CredProxProblemResponses
         public string? Title { get; set; }
 
         public int? Status { get; set; }
-
-        public string? Detail { get; set; }
-
-        public string? Instance { get; set; }
 
         public Dictionary<string, object?> Extensions { get; set; } = [];
     }

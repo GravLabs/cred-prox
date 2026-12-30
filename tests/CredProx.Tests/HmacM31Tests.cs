@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="HmacProvider"/>: identity, argument guards,
+/// mutation triage for <see cref="HmacProvider"/>: identity, argument guards,
 /// and both unresolved-key diagnoses asserted by message.
 /// </summary>
 public sealed class HmacProviderM31Tests
@@ -75,7 +75,7 @@ public sealed class HmacProviderM31Tests
 }
 
 /// <summary>
-/// M31 mutation triage for <see cref="HmacSigner"/>: the empty-string fallbacks of the
+/// mutation triage for <see cref="HmacSigner"/>: the empty-string fallbacks of the
 /// canonical builder (no-URI path/query, unknown kind, missing header), the multi-value
 /// header join separator, the header: argument rules, and every unsupported-enum-value
 /// diagnosis in the signer, hasher, timestamp and encoder.
@@ -110,7 +110,7 @@ public sealed class HmacSignerM31Tests
     [InlineData("header:   ")]
     public void TryParseComponent_HeaderWithoutName_IsNotValid(string token)
     {
-        // :43 boundary (argument.Length > 0): a header component that names no header
+        // 43 boundary (argument.Length > 0): a header component that names no header
         // must be refused at parse time, not sign an empty header lookup.
         Assert.False(HmacSigner.TryParseComponent(token, out _, out _));
     }

@@ -19,9 +19,9 @@ namespace CredProx;
 /// the key value never enters a log, a claim or an exception.
 /// The challenge writes the <c>401 credprox.caller_unauthenticated</c> problem
 /// document, so middleware-based enforcement answers the same body as the built-in
-/// pipeline enforcement. Where a caller configures <c>QueryParameterName</c> (M61), the
+/// pipeline enforcement. Where a caller configures <c>QueryParameterName</c>, the
 /// same key may be presented in that one query parameter: the configured header wins
-/// whenever it is present, a duplicated parameter name is refused rather than guessed,
+/// whenever it is present, a duplicated parameter name is refused rather than guessed
 /// and a parameter counts only for the caller that configured exactly that name — the
 /// handler never logs the value either way.
 /// </summary>
@@ -52,7 +52,7 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
         string? parameterName = null;
         if (string.IsNullOrEmpty(keyValue))
         {
-            // M61: the query-parameter presentation is consulted only when the header is
+            // the query-parameter presentation is consulted only when the header is
             // empty — the header wins wherever both are present.
             (keyValue, parameterName) = TryReadQueryParameterKey();
             if (string.IsNullOrEmpty(keyValue))
@@ -90,7 +90,7 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
-    // The query-parameter candidate (M61): every enabled name comes from the live
+    // The query-parameter candidate: every enabled name comes from the live
     // registry, ordinal-sorted so config order cannot pick a different candidate on a
     // rebind; the first present name with exactly one non-empty value is it. A duplicate
     // presentation is ambiguous and skipped — never guessed — and an empty value presents

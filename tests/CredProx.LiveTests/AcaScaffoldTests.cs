@@ -298,7 +298,7 @@ public sealed class AcaScriptTests : IDisposable
         Assert.Contains("credprox-m46-app--g1", run.Out, StringComparison.Ordinal);
 
         // identity ATTACH precedes the spec that selects it (live finding:
-        // --yaml does not carry userAssignedIdentities reliably)
+        // yaml does not carry userAssignedIdentities reliably)
         var assign = run.Log.IndexOf("containerapp identity assign", StringComparison.Ordinal);
         var update = run.Log.IndexOf("containerapp update", StringComparison.Ordinal);
         Assert.True(assign >= 0 && update > assign, "identity assign must precede the spec update");
@@ -310,7 +310,7 @@ public sealed class AcaScriptTests : IDisposable
     [Fact]
     public void Deploy_CreateRefused_ExitsOne_BeforeAnyIdentityAssign()
     {
-        // live finding 2026-11-22: the CLI refused the app spec, the script
+        // live finding: the CLI refused the app spec, the script
         // printed "created" and walked on into identity assign on an app that
         // did not exist. A refused create must stop deploy there.
         var run = Run("deploy", new() { ["STUB_CREATE_REFUSED"] = "1" });
@@ -323,8 +323,8 @@ public sealed class AcaScriptTests : IDisposable
     [Fact]
     public void AcacheckReadsTheCallerKeySecretTheMaterialStepWrites()
     {
-        // live finding 2026-11-22: material wrote CredProxTest--aca-caller-key,
-        // acacheck fetched the M29 name CredProx--Secrets--caller-key, and the job
+        // live finding: material wrote CredProxTest--aca-caller-key,
+        // acacheck fetched the name CredProx--Secrets--caller-key, and the job
         // failed in-cluster. The loopback cell hands the key through env, so only
         // this cross-file pin connects the two names.
         var root = Path.GetDirectoryName(Path.GetDirectoryName(ScriptPath)!)!;
@@ -337,8 +337,8 @@ public sealed class AcaScriptTests : IDisposable
 
         // the harness README is what whoever debugs the next verify failure
         // reads: the acacheck row must carry the written name, never the
-        // retired M29 one (that stale cell cost run four its diagnosis). The
-        // battery row legitimately keeps the M29 name - only this row is pinned.
+        // retired one (that stale cell cost run four its diagnosis). The
+        // battery row legitimately keeps the name - only this row is pinned.
         var readme = File.ReadAllText(Path.Combine(root, "tools", "aca-live-harness", "README.md"));
         var acacheckRow = System.Text.RegularExpressions.Regex.Match(readme, @"(?m)^\| `--mode acacheck .*`.*$");
         Assert.True(acacheckRow.Success, "the README keeps the acacheck row on one line");
@@ -421,7 +421,7 @@ public sealed class AcaScriptTests : IDisposable
     [Fact]
     public void AppTemplate_ProbesAreAList_OfTypedProbes()
     {
-        // live finding 2026-11-22: probes written as a map keyed
+        // live finding: probes written as a map keyed
         // liveness/readiness is valid YAML but the Container Apps schema wants a
         // list, and the CLI refused it with "Invalid YAML provided".
         var template = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(ScriptPath)!)!,
@@ -450,7 +450,7 @@ public sealed class AcaScriptTests : IDisposable
         Assert.True(run.Exit == 0, $"verify must exit 0: exit={run.Exit} err={run.Err}");
         Assert.Contains("OBSERVED 3/3 acacheck checks passed, job Succeeded", run.Out, StringComparison.Ordinal);
         // the routing prefix is stripped or every line-anchored count silently
-        // misses (live finding 2026-11-06):
+        // misses:
         Assert.Contains("\nC1 PASS health unauthenticated", "\n" + run.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("stdout F C1", run.Out, StringComparison.Ordinal);
         Assert.Contains("acacheck UTC ", run.Out, StringComparison.Ordinal);
@@ -462,7 +462,7 @@ public sealed class AcaScriptTests : IDisposable
         var run = Run("verify", new() { ["STUB_LOGS"] = "fail" });
         Assert.Equal(1, run.Exit);
         Assert.Contains("aca verify: FAIL (status=Succeeded pass=2 fail=1)", run.Out, StringComparison.Ordinal); // the script echoes refusals to stdout
-        // live finding 2026-11-22: a failed verify must say WHY before destroy
+        // live finding: a failed verify must say WHY before destroy
         // erases the app - revision health and the proxy's own lines
         Assert.Contains("credprox-m46-app--g1\tUnhealthy\tFailed\t0", run.Out, StringComparison.Ordinal);
         Assert.Contains("stub proxy console: startup failed", run.Out, StringComparison.Ordinal);
@@ -488,7 +488,7 @@ public sealed class AcaScriptTests : IDisposable
     [Fact]
     public void AppTemplate_NamesTheVaultIdentityForDefaultAzureCredential()
     {
-        // live finding 2026-11-22: the shipped sample builds new DefaultAzureCredential(),
+        // live finding: the shipped sample builds new DefaultAzureCredential,
         // which reads AZURE_CLIENT_ID; the app carries two user-assigned identities, so
         // without it the vault provider cannot pick one and the proxy never starts.
         var template = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(ScriptPath)!)!,
@@ -582,7 +582,7 @@ public sealed class AcaScriptTests : IDisposable
     [Fact]
     public void Destroy_AcrSlowToDelete_ButGroupGone_ExitsZero()
     {
-        // Live finding (2026-11-22): registry deletion outlasts its poll, but the
+        // Live finding: registry deletion outlasts its poll, but the
         // resource-group delete removes it. A slow in-group resource is not a
         // leftover; the group-gone read-back is the verdict.
         var run = Run("destroy", new() { ["STUB_ACR_LEFT"] = "1" });
@@ -680,7 +680,7 @@ public sealed class AcaScriptTests : IDisposable
         psi.Environment["STUB_AZ_LOG"] = logPath;
         // the offline poll knobs: every waiting loop in the script is bounded
         // and shape-tested at seconds instead of the live minutes (the SHAPES
-        // - poll-to-gone, RG poll, bounded verify wait - are identical)
+        // poll-to-gone, RG poll, bounded verify wait - are identical)
         psi.Environment["CREDPROX_M46_ACA_POLL_S"] = "1";
         psi.Environment["CREDPROX_M46_ACA_POLL_N"] = "2";
         psi.Environment["CREDPROX_M46_ACA_POLL_RG_N"] = "2";

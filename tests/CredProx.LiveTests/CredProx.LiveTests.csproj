@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- On-demand live runs against real vendors (plan M46). DELIBERATELY outside
+    <!-- On-demand live runs against real vendors DELIBERATELY outside
          CredProx.slnx, like the vendor stub projects and the fuzz harness: a plain
          solution build or test never compiles or discovers this assembly, and CI has
          no path to it. The entry point is scripts/live-run.sh; cells without their

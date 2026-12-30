@@ -22,7 +22,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M45 security finding F-1: a credential-acquisition call must never follow a redirect.
+/// security finding: a credential-acquisition call must never follow a redirect.
 /// A 3xx from JWKS, discovery, a token endpoint or a login endpoint is a refusal — the
 /// response of some other host must never be believed as if it were the configured one.
 /// These pins run the real client stack against real loopback sockets (the way the
@@ -177,7 +177,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
 
     private static ISecretAccessor NoSecrets() => TestSecrets.AccessorFor([]);
 
-    // ---- pin 1: direct JWKS behind a 302 ----------------------------------------------
+    // - pin 1: direct JWKS behind a 302 ----------------------------------------------
     [Fact]
     public async Task JwksRedirect_IsRefused_AndTheAttackerKeyIsNeverTrusted()
     {
@@ -211,7 +211,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 2: the discovery document behind a 302 ------------------------------------
+    // - pin 2: the discovery document behind a 302 ------------------------------------
     [Fact]
     public async Task DiscoveryRedirect_IsRefused_AndTheAttackerKeyIsNeverTrusted()
     {
@@ -241,7 +241,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 3: the token-exchange endpoint behind a 302 --------------------------------
+    // - pin 3: the token-exchange endpoint behind a 302 --------------------------------
     [Fact]
     public async Task TokenExchangeEndpointRedirect_IsRefused_AndNoTokenIsMinted()
     {
@@ -270,7 +270,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 4: the client-credentials token endpoint behind a 302 -----------------------
+    // - pin 4: the client-credentials token endpoint behind a 302 -----------------------
     [Fact]
     public async Task ClientCredentialsTokenEndpointRedirect_IsRefused()
     {
@@ -290,7 +290,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 5: the login endpoint behind a 302 ------------------------------------------
+    // - pin 5: the login endpoint behind a 302 ------------------------------------------
     [Fact]
     public async Task LoginEndpointRedirect_IsRefused()
     {
@@ -309,7 +309,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 6: the per-connection (certificate-carrying) client refuses too --------------
+    // - pin 6: the per-connection (certificate-carrying) client refuses too --------------
     [Fact]
     public async Task PerConnectionClient_TokenEndpointRedirect_IsRefused()
     {
@@ -354,7 +354,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 7: the JWT-assertion exchange rides the same clients -------------------------
+    // - pin 7: the JWT-assertion exchange rides the same clients -------------------------
     [Fact]
     public async Task JwtAssertionEndpointRedirect_IsRefused()
     {
@@ -378,7 +378,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 8: legitimate (no redirect) acquisition still succeeds — non-regression -----
+    // - pin 8: legitimate (no redirect) acquisition still succeeds — non-regression -----
     [Fact]
     public async Task LegitimateTokenExchange_StillSucceeds()
     {
@@ -406,7 +406,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 9: legitimate authority discovery still succeeds — non-regression -----------
+    // - pin 9: legitimate authority discovery still succeeds — non-regression -----------
     [Fact]
     public async Task LegitimateAuthorityDiscovery_StillSucceeds()
     {
@@ -433,10 +433,10 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.Empty(_evilHits);
     }
 
-    // ---- pin 10: a host's own redirecting primary handler cannot re-enable following -----
+    // - pin 10: a host's own redirecting primary handler cannot re-enable following -----
     // The host replaced the primary handler (the BCL default follows); the guard refuses
     // the followed response before any of it is believed. The evil host may be contacted
-    // — the host asked for following — what must not happen is the token being minted.
+    // the host asked for following — what must not happen is the token being minted.
     [Fact]
     public async Task HostSuppliedFollowingPrimaryHandler_CannotReEnableFollowing()
     {
@@ -463,7 +463,7 @@ public sealed class CredentialRedirectRefusalTests : IAsyncLifetime
         Assert.DoesNotContain("EVIL", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- pin 11: discovery keys cannot be forged through a following host handler --------
+    // - pin 11: discovery keys cannot be forged through a following host handler --------
     [Fact]
     public async Task HostSuppliedFollowingPrimaryHandler_CannotForgeDiscoveryKeys()
     {

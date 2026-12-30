@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="CredProxInjectedSecrets">: the per-request
+/// mutation triage for <see cref="CredProxInjectedSecrets">: the per-request
 /// record must actually live in the feature collection — the attach path and the
 /// scrub path meet here through two separate <see cref="CredProxInjectedSecrets.GetOrCreate"/>
 /// calls, and a record that is created but never published silently un-scrubs

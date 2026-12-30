@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the scrubbing streams' dispose wiring and the emit-window
+/// mutation triage of the scrubbing streams' dispose wiring and the emit-window
 /// boundary: <c>DisposeAsync</c> must hand the async dispose to the inner stream (the
 /// pipeline disposes the view asynchronously, and the vendor response stream behind it is
 /// async-only), and a first read that lands exactly on the hold-back boundary must keep

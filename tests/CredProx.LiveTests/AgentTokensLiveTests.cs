@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 
 namespace CredProx.LiveTests;
 
-// The M46 unit-3 proof against real Entra: the shipped AgentTokens sample, with
+// The unit-3 proof against real Entra: the shipped AgentTokens sample, with
 // only the overrides its README names (Authority, Audience, the configured
 // TokenClientIds entry — plus the disclosed stand-in repoint for the placeholder
 // docs.example.com destination), accepts a REAL Entra-issued app token for the

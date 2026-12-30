@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// Preset composition (plan §3 "Vendor presets"): <see cref="PresetConfiguration.Compose"/>
+/// Preset composition: <see cref="PresetConfiguration.Compose"/>
 /// runs on every registry bind and rebind, so its cost is the cost of a configuration
 /// reload with a realistic fleet — 20 credentials, 3 of them preset-backed. The
 /// no-preset case is the baseline: it must stay near free (same instance returned).

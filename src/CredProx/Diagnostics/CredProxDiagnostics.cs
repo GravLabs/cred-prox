@@ -37,7 +37,7 @@ internal static class CredProxDiagnostics
         description: "Wall-clock duration of token fetches by credential.");
 
     /// <summary>
-    /// Caller budget rejections; tags: <c>credprox.caller</c>,
+    /// Caller budget rejections; tags: <c>credprox.caller</c>
     /// <c>credprox.cluster</c>.
     /// </summary>
     public static readonly Counter<long> CallerBudgetRejections = Meter.CreateCounter<long>(

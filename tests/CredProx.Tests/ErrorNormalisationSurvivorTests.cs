@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="ErrorNormalisationFeature"/>: the lenient-parse
+/// mutation triage of <see cref="ErrorNormalisationFeature"/>: the lenient-parse
 /// settings behind the structured embed, the unknown-ContentLength sentinel, the
 /// decompressed-form cap boundary, the too-large guidance text, the empty-body member
 /// rule, the replacement content type, and the JSON-sniffing degrade paths.
@@ -209,7 +209,7 @@ public sealed class ErrorNormalisationSurvivorTests
     public void PrefixThenRest_CapabilityFlags_AndUnsupportedMembers()
     {
         // The replay stream is read-only: a host probing CanWrite must not be told it
-        // may write into what is a request body being resent (M31 triage).
+        // may write into what is a request body being resent.
         using var stream = new PrefixThenRestStream("P"u8.ToArray(), new MemoryStream("R"u8.ToArray()));
 
         Assert.True(stream.CanRead);
@@ -229,7 +229,7 @@ public sealed class ErrorNormalisationSurvivorTests
     {
         // The forwarder's copy loop opens with a zero-length probe: it must take 0 bytes
         // on BOTH paths without latching the prefix as drained — the whole body must
-        // still follow byte-for-byte (M31 triage: the async probe path was unrun).
+        // still follow byte-for-byte.
         using var stream = new PrefixThenRestStream(
             "PREFIX"u8.ToArray(),
             new MemoryStream("REST"u8.ToArray()));
@@ -247,7 +247,7 @@ public sealed class ErrorNormalisationSurvivorTests
     public void PrefixThenRest_Dispose_ReleasesBothHalves()
     {
         // The wrapper owns the inner body: disposing it must dispose the inner and the
-        // buffered prefix, and make further reads refuse (M31 triage: the dispose wiring
+        // buffered prefix, and make further reads refuse (triage: the dispose wiring
         // had no witness).
         var rest = new MemoryStream("REST"u8.ToArray());
         var stream = new PrefixThenRestStream("PREFIX"u8.ToArray(), rest);
@@ -263,7 +263,7 @@ public sealed class ErrorNormalisationSurvivorTests
     {
         // The replay stream serves the buffered prefix first on the SYNC path too — a
         // caller (or a forwarder that fell back to sync reads) must see the byte-identical
-        // body, prefix included. Only the async path had coverage (M31 triage).
+        // body, prefix included. Only the async path had coverage.
         using var stream = new PrefixThenRestStream(
             "PREFIX"u8.ToArray(),
             new MemoryStream("REST"u8.ToArray()));

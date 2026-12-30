@@ -18,7 +18,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// F1 (M9 review) on the real user path: query-location credential placement against a
+/// F1 on the real user path: query-location credential placement against a
 /// live Kestrel host. On the wire <c>ProxyRequest.RequestUri</c> is null while features
 /// run, which made query placement throw into the catch-all (500, upstream never
 /// reached). These tests pin the fixed behavior: the credential reaches the upstream
@@ -35,9 +35,9 @@ public sealed class QueryPlacementHostTests : IAsyncLifetime
     public QueryPlacementHostTests()
     {
         // The upstream echoes the full URI it received — the vendor's view is the claim.
-        // The /qe echo route opts into a text content type so the M20 scrubber's
+        // The /qe echo route opts into a text content type so the scrubber's
         // eligibility gate engages (the TestServer transport loses the type WriteAsync
-        // infers — it lands after the headers are captured). The M9 routes deliberately
+        // infers — it lands after the headers are captured). The routes deliberately
         // stay without one: their claim is the upstream's URI, which scrubbing would
         // hide from the caller by design.
         _upstream = new HostBuilder()
@@ -206,8 +206,23 @@ public sealed class QueryPlacementHostTests : IAsyncLifetime
             querySeen);
     }
 
+    [Fact]
+    public async Task QueryPlacement_LiveHost_EncodedPathTravelsEncoded()
+    {
+        using var client = new HttpClient();
+        var response = await client.GetAsync(
+            $"http://127.0.0.1:{_port}/q/a%3Fb?x=1&api_key=caller-value");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var seen = await response.Content.ReadAsStringAsync();
+
+        // The %3F must stay encoded on the wire: a decoded path would turn it into a
+        // query separator and the vendor would see path /a with query b?x=1.
+        Assert.Equal("http://cluster.example/a%3Fb?x=1&api_key=query-cred-value", seen);
+    }
+
     /// <summary>
-    /// M20 review F2: the query placement's third integration surface — an upstream that
+    /// review F2: the query placement's third integration surface — an upstream that
     /// echoes the URL back in a text body. The credential travels percent-encoded, so
     /// this is the live end-to-end proof of the registry's encoded form: the caller sees
     /// the marker, never the raw or the encoded secret.

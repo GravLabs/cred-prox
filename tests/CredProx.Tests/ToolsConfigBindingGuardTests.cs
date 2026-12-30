@@ -14,7 +14,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M48 guard for the class of break a public-API rename leaves in <c>tools/</c>: the
+/// guard for the class of break a public-API rename leaves in <c>tools/</c>: the
 /// SoakHost and aca-live-harness credential configs are taken through the real
 /// fail-closed startup path — the same registration set each host runs and the same
 /// <see cref="CredProxStartupValidator"/> pass <see cref="VendorSnippetValidationTests"/>
@@ -85,7 +85,7 @@ public sealed class ToolsConfigBindingGuardTests
         Assert.Contains("'Lifetime'", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- the real startup path, per host ----
+    // - the real startup path, per host ----
 
     private static ServiceProvider Register(IConfiguration config, bool useLoginExchange)
     {
@@ -105,7 +105,7 @@ public sealed class ToolsConfigBindingGuardTests
             services.AddCredProxResilience(config);
             // Slice 4: the soak config now carries CredProx:Metering — the validator
             // refuses that section without its Operations leg, mirroring the host's
-            // AddOperations() arming.
+            // AddOperations arming.
             services.AddCredProxMetering(config);
             services.AddReverseProxy()
                 .LoadFromConfig(config.GetSection("ReverseProxy"))
@@ -144,7 +144,7 @@ public sealed class ToolsConfigBindingGuardTests
         validator.StartAsync(default).GetAwaiter().GetResult();
     }
 
-    // ---- config loading with the vendor-gate secret stand-ins ----
+    // - config loading with the vendor-gate secret stand-ins ----
 
     private static IConfiguration Load(string relativePath) =>
         OverlaySecrets(new ConfigurationBuilder()
@@ -178,7 +178,7 @@ public sealed class ToolsConfigBindingGuardTests
     }
 
     /// <summary>
-    /// Soak config ships placeholder KeyHashes (KEYHASH_A, ...); the harness supplies real
+    /// Soak config ships placeholder KeyHashes (KEYHASH_A,...); the harness supplies real
     /// ones from Key Vault at runtime. Stand in a deterministic, shape-valid hash so the
     /// caller-side startup checks see material, not the placeholder.
     /// </summary>

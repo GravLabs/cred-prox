@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M50 fold LOW-3: the metering features' guard branches at unit level — the response
+/// fold LOW-3: the metering features' guard branches at unit level — the response
 /// feature's early return (no state, short-circuited response, re-run) and the request
 /// feature's three body shapes (bodyless, forwarder-owned content whose read stream is
 /// refused by design, leg-owned content wrapped through the content with headers copied).
@@ -110,6 +110,7 @@ public sealed class CredProxMeteringFeatureTests
                 NullLogger<CredProxMeteringReloadGuard>.Instance))
             .AddSingleton(options)
             .AddTransient<IUsageReader, AnthropicSseUsageReader>()
+            .AddTransient<IUsageReader, AnthropicJsonUsageReader>()
             .BuildServiceProvider();
 
     private static CredProxMeteringResponseFeature ResponseFeature() =>
@@ -189,6 +190,40 @@ public sealed class CredProxMeteringFeatureTests
         await ResponseFeature().ApplyAsync(context, default);
 
         Assert.Same(bodyBefore, context.Response.Body);
+    }
+
+    [Fact]
+    public async Task ResponseFeature_RetryAttempt_ReinstallsPeekOnWinningResponse()
+    {
+        var context = M4Contexts.Create(
+            out _,
+            new() { ["CredProx.Metering.Usage"] = "anthropic" });
+        var state = context.Features.Get<CredProxRequestState>()!;
+        var metering = new MeteringRequestState();
+        context.Features.Set(metering);
+        var feature = ResponseFeature();
+
+        // Attempt one: the discarded 503 carries no usage.
+        state.ProxyResponse = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("down"),
+        };
+        await feature.ApplyAsync(context, default);
+        Assert.NotNull(metering.ResponseBytes);
+
+        // Attempt two: the winning response carries the usage; the peek must be
+        // re-installed on it instead of the feature skipping the re-run.
+        state.ProxyResponse = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"type":"message","usage":{"input_tokens":11,"output_tokens":7}}""",
+                Encoding.UTF8,
+                "application/json"),
+        };
+        await feature.ApplyAsync(context, default);
+
+        Assert.NotNull(metering.Usage);
+        Assert.NotNull(metering.UsagePeek);
     }
 
     [Fact]
@@ -288,7 +323,7 @@ public sealed class CredProxMeteringFeatureTests
     [Fact]
     public async Task RefusedReport_LogsOneWarningPerRoutePerProcess()
     {
-        // M56 F-1: a report above MaxReportedTokensPerField is refused (never metered,
+        // a report above MaxReportedTokensPerField is refused (never metered,
         // never clamped), and the operator sees ONE warning line per route per process —
         // per-response noise would let a hostile upstream spam the log. The feature
         // instance is the process-lifetime singleton, so reusing it across serves is the
@@ -344,7 +379,7 @@ public sealed class CredProxMeteringFeatureTests
     [Fact]
     public async Task PeekInstallFault_KeepsTheResponseAndMetersBytes()
     {
-        // M50 fold INFO-1: a throw inside the peek-install path costs token counts only —
+        // fold INFO-1: a throw inside the peek-install path costs token counts only —
         // the response content stays the upstream one, byte metering still installs, and
         // ApplyAsync does not throw. Pre-wrap this escaped into the pipeline.
         var context = OptedInContext();

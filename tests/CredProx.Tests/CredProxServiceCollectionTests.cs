@@ -7,8 +7,8 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M2 service registrations resolve and are idempotent (TryAdd), with explicit
-/// registration only (§3.5 rule 6).
+/// The service registrations resolve and are idempotent (TryAdd), with explicit
+/// registration only.
 /// </summary>
 public sealed class CredProxServiceCollectionTests
 {
@@ -32,7 +32,9 @@ public sealed class CredProxServiceCollectionTests
     {
         var services = new ServiceCollection();
 
-        services.AddCredProxTokenCache(options => options.NegativeCacheTtl = TimeSpan.FromSeconds(42));
+        services.AddCredProxTokenCache();
+
+        services.Configure<TokenCacheOptions>(options => options.NegativeCacheTtl = TimeSpan.FromSeconds(42));
 
         var provider = services.BuildServiceProvider();
 

@@ -8,9 +8,9 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx;
 
 /// <summary>
-/// The metering response-side leg (M50, ADR-0008): at <see cref="Stage.ShapeResponse"/>
-/// — before a single response byte reaches the caller — it optionally wraps the upstream
-/// content with a byte-preserving usage peek (per-route opt-in by usage format,
+/// The metering response-side leg: at <see cref="Stage.ShapeResponse"/>
+/// before a single response byte reaches the caller — it optionally wraps the upstream
+/// content with a byte-preserving usage peek (per-route opt-in by usage format
 /// <see cref="CredProxMetering.UsageRouteMetadata"/>), installs the counting body as
 /// <c>context.Response.Body</c>, and schedules the record for response completion
 /// (<c>Response.OnCompleted</c>), which covers short-circuit and forwarded paths alike.
@@ -18,8 +18,8 @@ namespace CredProx;
 /// already-scrubbed bytes.
 /// </summary>
 /// <remarks>
-/// Tags resolve from public lookups only — the caller-identity feature, route metadata,
-/// the YARP route id, and the final status class (§5.2 attribution integrity, cardinality).
+/// Tags resolve from public lookups only — the caller-identity feature, route metadata
+/// the YARP route id, and the final status class.
 /// Recording failure logs and changes nothing on the wire: the response completed before
 /// it ran. A metering or reader fault before dispatch degrades to unmetered, never to a
 /// refusal of the caller's response.
@@ -30,7 +30,7 @@ internal sealed class CredProxMeteringResponseFeature(
     ILogger<CredProxMeteringResponseFeature> logger) : IResponseFeature
 {
     /// <summary>
-    /// The metering reload walk (M50 fold LOW-4): resolved here so arming the guard rides
+    /// The metering reload walk: resolved here so arming the guard rides
     /// this singleton's construction — the startup validator enumerates response features
     /// at host start, and that is what puts the walk live before the app serves.
     /// </summary>
@@ -53,14 +53,14 @@ internal sealed class CredProxMeteringResponseFeature(
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> unmatchedFormats = new(StringComparer.Ordinal);
     /// <summary>
-    /// Routes already warned about refused token reports (M56 F-1). Same lifetime and
-    /// reasoning as <see cref="unmatchedFormats"/>: this feature is a per-host singleton,
+    /// Routes already warned about refused token reports. Same lifetime and
+    /// reasoning as <see cref="unmatchedFormats"/>: this feature is a per-host singleton
     /// so the dictionary is the process the operator reads the warning in, and the bound
     /// is on LINES per route, not on per-response work.
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> rejectedRoutes = new(StringComparer.Ordinal);
 
-    // M56 F-3: same once-per-route-per-process discipline as rejectedRoutes, for routes on
+    // same once-per-route-per-process discipline as rejectedRoutes, for routes on
     // which a usage reader threw and metering degraded a response to unmetered.
     private readonly ConcurrentDictionary<string, byte> readFailedRoutes = new(StringComparer.Ordinal);
 
@@ -70,10 +70,15 @@ internal sealed class CredProxMeteringResponseFeature(
         var state = context.Features.Get<CredProxRequestState>();
         var response = state?.ProxyResponse;
         var metering = context.Features.Get<MeteringRequestState>();
-        if (response is null || metering is null || metering.ResponseBytes is not null)
+        if (response is null || metering is null)
         {
-            return; // no settled upstream response (short circuit) or a re-run of this feature
+            return; // no settled upstream response (short circuit)
         }
+
+        // The feature re-runs once per attempt (it sits inside resilience), so the peek
+        // is re-installed on every attempt and the winning response carries its usage;
+        // the counting stream and its completion hook settle only on the first attempt.
+        var firstSettle = metering.ResponseBytes is null;
 
         if (UsageFormat(context) is { } format && response.Content is { } content)
         {
@@ -95,11 +100,7 @@ internal sealed class CredProxMeteringResponseFeature(
                 {
                     var original = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
                     var peeked = new UsagePeekStream(original, reader, options.MaxUsageParseBytes);
-                    var replacement = new StreamContent(peeked);
-                    foreach (var (name, values) in content.Headers)
-                    {
-                        replacement.Headers.TryAddWithoutValidation(name, values);
-                    }
+                    var replacement = MeteringContent.Wrap(peeked, content.Headers);
 
                     // The peek forwards every byte, so unlike the scrubber's replacement the
                     // framing stays true: Content-Length (when the vendor sent one) describes
@@ -110,15 +111,20 @@ internal sealed class CredProxMeteringResponseFeature(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    // M50 fold INFO-1: the fail-closed promise in full — a metering failure
+                    // fold INFO-1: the fail-closed promise in full — a metering failure
                     // can only lose token counts, never change the response. Same degrade
-                    // shape as SelectReader above; the response content was not yet replaced,
+                    // shape as SelectReader above; the response content was not yet replaced
                     // so the caller keeps the upstream's bytes untouched (the forwarder still
                     // owns them). A cancellation is the caller's own abort, not a metering
                     // failure: it propagates.
                     logger.LogWarning(ex, "CredProx usage peek could not be installed; the response is metered without token usage.");
                 }
             }
+        }
+
+        if (!firstSettle)
+        {
+            return;
         }
 
         var counting = new CountingWriteStream(context.Response.Body);
@@ -132,7 +138,7 @@ internal sealed class CredProxMeteringResponseFeature(
             }
             catch (Exception ex)
             {
-                // The response is already complete; a metering failure reaches the log,
+                // The response is already complete; a metering failure reaches the log
                 // never the caller's bytes.
                 logger.LogWarning(ex, "CredProx metering could not record this request.");
             }
@@ -198,7 +204,7 @@ internal sealed class CredProxMeteringResponseFeature(
                 MeteringDiagnostics.OutputTokens.Add(output, usageTags);
             }
         }
-        // M56 F-1: refused reports are invisible in the token counters by design (a
+        // refused reports are invisible in the token counters by design (a
         // refusal looks exactly like "not reported"), so the operator learns about them
         // from the counter and, once per route, from this line. The response itself was
         // already delivered untouched; this only names what metering refused to believe.
@@ -209,7 +215,7 @@ internal sealed class CredProxMeteringResponseFeature(
                 route);
         }
 
-        // M56 F-3: a swallowed reader exception is, on the wire, indistinguishable from a
+        // a swallowed reader exception is, on the wire, indistinguishable from a
         // provider that reported nothing — which is the right fail-open. The operator learns
         // the difference from the counter and, once per route, from this line.
         if (metering.UsagePeek is { ReadFailed: true } && readFailedRoutes.TryAdd(route, 0))
@@ -220,7 +226,7 @@ internal sealed class CredProxMeteringResponseFeature(
         }
     }
 
-    // The route's usage format name (M54, ADR-0009): presence of a value opts the route
+    // The route's usage format name: presence of a value opts the route
     // in; the value names the reader family. A value that names no registered format is
     // refused at config load by CredProxUsageFormatConfigValidator — here, the per-request
     // path, an unservable value simply selects no reader and the response stays metered
@@ -260,7 +266,7 @@ internal sealed class CredProxMeteringResponseFeature(
     }
 
     /// <summary>
-    /// The no-reader diagnostic (M54, ADR-0009): the per-request degrade to "metered without token usage"
+    /// The no-reader diagnostic: the per-request degrade to "metered without token usage"
     /// is silent by design, but a route that can never find a reader (the format names a
     /// family whose readers all decline this media type) is a configuration fact an
     /// operator should be able to see. At most ONE Debug line per (route, format, media

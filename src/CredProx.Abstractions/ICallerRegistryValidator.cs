@@ -14,14 +14,14 @@ namespace CredProx.Abstractions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Register through <c>WithCallerRegistryValidator&lt;TValidator&gt;()</c> (or the
+/// Register through <c>WithCallerRegistryValidator&lt;TValidator&gt;</c> (or the
 /// plain singleton registration). A validator is a pure function of the current
 /// configuration: no side effects, nothing cached, no assumption about which other
 /// validators ran. Cross-caller rules — one client id claimed by two callers — are why
 /// every entry arrives in a single call.
 /// </para>
 /// <para>
-/// A validator that throws instead of returning errors is treated as a refused registry,
+/// A validator that throws instead of returning errors is treated as a refused registry
 /// with the same consequences on either path.
 /// </para>
 /// </remarks>

@@ -7,7 +7,7 @@ namespace CredProx;
 /// The built-in certificate-expiry probe: reads each connection's loaded client certificate and reports
 /// <c>Degraded</c> while one expires within <see cref="CredProxHealthOptions.CertWarningDays"/>
 /// days and <c>Unhealthy</c> once one has expired (or a connection has no usable
-/// certificate). The days-to-expiry gauge is recorded every round whatever the status,
+/// certificate). The days-to-expiry gauge is recorded every round whatever the status
 /// so the warning window is visible in dashboards before health changes.
 /// </summary>
 [Experimental("CREDPROX001")]

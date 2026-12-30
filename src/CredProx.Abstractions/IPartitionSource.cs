@@ -5,7 +5,7 @@ namespace CredProx.Abstractions;
 
 /// <summary>
 /// Resolves the partition of a request — the vendor environment or caller account a
-/// credential or destination is partitioned by. Built-ins read it from a request header,
+/// credential or destination is partitioned by. Built-ins read it from a request header
 /// a caller claim, the authenticated caller, or route metadata.
 /// </summary>
 [Experimental("CREDPROX001")]

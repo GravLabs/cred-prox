@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M56 slice 1d cluster U (both SSE readers + both JSON readers): the cells the 1b mutation run
+/// cluster U (both SSE readers + both JSON readers): the cells the 1b mutation run
 /// proved missing in the exact-name / zero-count / drain-window / event-line-parse families.
 /// Zero and negative counts are not reports on any reader; an EMPTY event between two real events
 /// (two terminators back to back) must be consumed, not mistaken for "no boundary" — a reader that

@@ -25,7 +25,7 @@ public static class CredProxMetadata
 
     /// <summary>
     /// Route metadata controlling caller authentication for the route. Once caller
-    /// authentication is registered every proxied route requires an authenticated caller;
+    /// authentication is registered every proxied route requires an authenticated caller
     /// a route opts out with the value <c>"anonymous"</c>
     /// (see <see cref="CallerAuthenticationFeature.AnonymousValue"/>).
     /// </summary>

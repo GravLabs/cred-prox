@@ -31,7 +31,7 @@ public sealed class SecretReferencesTests
     [InlineData("secret:acme-{partition}-user", new[] { "acme-{partition}-user" })]
     public void FindInValue_FindsDynamicNamesFromTheLoginExchangeExample(string value, string[] expected)
     {
-        // §3.2: reference names may themselves contain {partition}; the templated form is
+        // reference names may themselves contain {partition}; the templated form is
         // matched by brace depth, not a flat pattern.
         Assert.Equal(expected, SecretReferences.FindInValue(value));
     }
@@ -55,7 +55,7 @@ public sealed class SecretReferencesTests
     [Fact]
     public void FindInSection_CollectsDynamicNamesFromTheLoginExchangeCredential()
     {
-        // The §3.2 login-exchange credential shape: one templated reference whose name contains
+        // The login-exchange credential shape: one templated reference whose name contains
         // {partition}, plus two bare dynamic references.
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {

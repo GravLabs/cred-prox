@@ -14,7 +14,7 @@ namespace CredProx;
 /// <remarks>
 /// Core caller budgets construct this directly; it is also the public seam the
 /// CredProx.Operations throttle consumes for its per-cluster limiters — the limiter stays
-/// core because caller budgets are core policy (ADR-0005), and the throttle feature rides
+/// core because caller budgets are core policy, and the throttle feature rides
 /// the same window semantics.
 /// </remarks>
 [Experimental("CREDPROX001")]
@@ -220,11 +220,17 @@ public sealed class FixedWindowRateLimiter : RateLimiter
 
     private void RollWindowLocked(DateTimeOffset now)
     {
-        while (now >= _windowStart + _interval)
+        // One jump, not one interval at a time: a short interval followed by a long
+        // idle spell would otherwise spin millions of times inside the lock.
+        var elapsed = now - _windowStart;
+        if (elapsed.Ticks < _interval.Ticks)
         {
-            _windowStart += _interval;
-            _remaining = _permitsPerInterval;
+            return;
         }
+
+        var jumps = elapsed.Ticks / _interval.Ticks;
+        _windowStart += TimeSpan.FromTicks(_interval.Ticks * jumps);
+        _remaining = _permitsPerInterval;
     }
 
     private void EnsureTimerLocked()

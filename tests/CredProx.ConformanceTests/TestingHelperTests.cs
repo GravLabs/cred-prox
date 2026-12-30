@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.ConformanceTests;
 
 /// <summary>
-/// §5.2 "the Testing package is tested": the helper pieces plugin authors build their
+/// "the Testing package is tested": the helper pieces plugin authors build their
 /// suites on — the fake servers' scripting/recording and the log sink's capture and
 /// secret assertion. A broken helper silently weakens every suite that uses it, so the
 /// helpers get their own direct checks, not just incidental coverage from the built-ins.

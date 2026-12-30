@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.AttachCredential"/> feature (§3.2/§3.4): the credential value is
+/// The <see cref="Stage.AttachCredential"/> feature: the credential value is
 /// placed on the outbound request (replacing, never merging, a caller-supplied
 /// <c>Authorization</c>), the refresh targets are stashed for the cluster handler, an
 /// unobtainable credential answers <c>502 credprox.credential_unavailable</c> without a
@@ -279,12 +279,12 @@ public sealed class CredentialAttachFeatureTests
         var state = context.Features.Get<CredProxRequestState>()!;
         Assert.False(state.IsAborted);
 
-        // The caller's own cookies never ride along to the vendor (§8.1, cookie hygiene).
+        // The caller's own cookies never ride along to the vendor.
         Assert.Equal(
             "CRMSESSION=contoso-session-value",
             Assert.Single(proxyRequest.Headers.GetValues("Cookie")));
 
-        // And the value that went on the wire is registered for response scrubbing (M20).
+        // And the value that went on the wire is registered for response scrubbing.
         var injected = CredProxInjectedSecrets.GetOrCreate(context);
         Assert.Contains("contoso-session-value", injected.Values);
     }
@@ -386,7 +386,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.Equal(("contoso", (string?)"prod"), Assert.Single(_cache.Invalidations));
     }
 
-    // ---- F1 (M9 review): query placement on the live pipeline, where RequestUri
+    // - F1: query placement on the live pipeline, where RequestUri
     // is null while features run and the state carries the final path/query ----
 
     private static readonly (string Key, string? Value)[] QueryKeyConfig =
@@ -475,7 +475,7 @@ public sealed class CredentialAttachFeatureTests
     public async Task QueryPlacement_MalformedDestinationPrefix_Aborts502NotBare500()
     {
         // A prefix that somehow survives startup validation must not surface as a
-        // UriFormatException in the catch-all 500 (M9 review nit): URI building sits
+        // UriFormatException in the catch-all 500: URI building sits
         // inside the placement guard now.
         var (_, feature, _) = Build(QueryKeyConfig);
 
@@ -509,7 +509,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.Empty(recording.Contexts);
     }
 
-    // ---- delegated credentials (§3.6): inbound token plumbing and the two 401s ----
+    // - delegated credentials: inbound token plumbing and the two 401s ----
 
     public sealed class DelegatedRecordingOptions : IHasAttachment, IRequiresInboundToken
     {
@@ -636,7 +636,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.DoesNotContain("secret-inbound-token-value", body, StringComparison.Ordinal);
     }
 
-    // ---- M19 consent signalling (§8.3) ----
+    // - consent signalling ----
 
     private const string AuthorizeUrl = "https://id.example/authorize?client_id=demo&state=xyz";
 
@@ -665,7 +665,7 @@ public sealed class CredentialAttachFeatureTests
         // gets no targets for it either.
         Assert.False(proxyRequest.Options.TryGetValue(CredProxRequestOptions.TokenRefresh, out _));
 
-        // The developer-facing message never enters the body (§3.4).
+        // The developer-facing message never enters the body.
         Assert.DoesNotContain("contoso developer message", body, StringComparison.Ordinal);
     }
 
@@ -689,7 +689,7 @@ public sealed class CredentialAttachFeatureTests
     }
 
     /// <summary>
-    /// M64 lead 2: the URL is validated as a parsed Uri but emitted as the provider's
+    /// lead 2: the URL is validated as a parsed Uri but emitted as the provider's
     /// raw string, so a spelling the parser normalizes (tab, LF, CR, surrounding
     /// whitespace, backslash separators, mixed-case scheme) reaches the browser in a
     /// form the validator never saw. The emitted member must be the validated,
@@ -736,7 +736,7 @@ public sealed class CredentialAttachFeatureTests
     [InlineData("   ")]                                   // whitespace
     public async Task ConsentProblem_OmitsUnsafeAuthorizeUrl(string unsafeUrl)
     {
-        // §8.3 URL hygiene: a provider must not be able to smuggle credentials or script
+        // URL hygiene: a provider must not be able to smuggle credentials or script
         // URLs into a response body. The consent problem still lands — only the member
         // is dropped.
         var (_, feature, recording) = Build(("Credentials:contoso:Type", "Recording"));
@@ -754,9 +754,9 @@ public sealed class CredentialAttachFeatureTests
         Assert.DoesNotContain("user:pass", M4Contexts.ResponseBody(context), StringComparison.Ordinal);
     }
 
-    // Audit witness: the browser-safety check evaluates the .NET-parsed Uri, but the
+    // Audit witness: the browser-safety check evaluates the.NET-parsed Uri, but the
     // member is emitted as the provider's raw string (the sanitizer returns the
-    // original on pass). The promise (§8.3 / ConsentRequiredException) is that a
+    // original on pass). The promise is that a
     // provider cannot smuggle credentials or script URLs into the response body.
     // Each row is a documented browser-vs-.NET parsing difference (WHATWG strips
     // tab/LF/CR before parsing and treats '\' as a path separator in http(s), among
@@ -791,7 +791,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         if (!extensions.TryGetProperty("authorize_url", out var member))
         {
-            // Dropped: admissible only because the sanitizer's own .NET parse of the
+            // Dropped: admissible only because the sanitizer's own.NET parse of the
             // raw bytes refused them. A url whose raw parse is a credential-free
             // http(s) URL sits on the emit-verbatim path — seeing it dropped here
             // would mean the row passes without exercising the browser-view check.
@@ -811,8 +811,8 @@ public sealed class CredentialAttachFeatureTests
 
         // The browser's view for every row above: tab/LF/CR are stripped before
         // parsing and leading/trailing whitespace is removed; '\' acts as a separator
-        // only in special schemes, where .NET agrees. Re-parsing the stripped form
-        // with .NET therefore reproduces the browser's scheme/userinfo view for
+        // only in special schemes, where.NET agrees. Re-parsing the stripped form
+        // with.NET therefore reproduces the browser's scheme/userinfo view for
         // these probe classes.
         var navigated = emitted
             .Replace("\t", string.Empty)
@@ -839,7 +839,7 @@ public sealed class CredentialAttachFeatureTests
         }
     }
 
-    // ---- M47 finding F-9: the query rides, a query that carries a secret does not ----
+    // - finding: the query rides, a query that carries a secret does not ----
 
     [Theory]
     [InlineData("https://id.example/authorize?client_id=demo&client_secret=TOPSECRET&state=xyz", "client_secret", "TOPSECRET")]
@@ -850,7 +850,7 @@ public sealed class CredentialAttachFeatureTests
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenQueryCarriesKnownSecretParameter(
         string url, string parameterName, string secretValue)
     {
-        // F-9: a provider-supplied authorize URL whose query carries one of the wire
+        // a provider-supplied authorize URL whose query carries one of the wire
         // secret names the credential providers send is not relayed, whatever its
         // value — the name itself marks a leak.
         Assert.Contains(parameterName, url, StringComparison.Ordinal);
@@ -873,7 +873,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenQueryValueMatchesAnInjectedSecret()
     {
-        // F-9: reuse the scrubber's registered values — a query parameter carrying a
+        // reuse the scrubber's registered values — a query parameter carrying a
         // secret this pipeline injected (whatever the parameter is called) is a leak.
         const string Injected = "injected-wire-secret-1";
         var (_, feature, recording) = Build(("Credentials:contoso:Type", "Recording"));
@@ -916,7 +916,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_RidesThePlausibleAuthorizationCodeQuery_Intact()
     {
-        // F-9 must not break the consent flow: client_id, redirect_uri and state are
+        // must not break the consent flow: client_id, redirect_uri and state are
         // exactly what the entry point needs, and a registered secret that appears
         // nowhere in the values changes nothing.
         const string Plausible = "https://id.example/authorize?client_id=demo&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=xyz";
@@ -937,7 +937,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_LogsDroppedAuthorizeUrl_ByParameterNamesOnly()
     {
-        // F-9: the operator hears which parameters carried a secret — names only,
+        // the operator hears which parameters carried a secret — names only,
         // never values.
         var logs = new Capturing();
         var configuration = TestConfig.Root(("CredProx:Credentials:contoso:Type", "Recording"));
@@ -969,7 +969,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_LogsTheParameterName_WhenOnlyTheDecodedValueCarriesTheSecret()
     {
-        // F-4: the per-parameter decode exists so the log can NAME the parameter. A
+        // the per-parameter decode exists so the log can NAME the parameter. A
         // space-encoded secret under an ordinary 'state' name is invisible to the raw
         // arm; the decoded arm still drops the URL (the whole-URL fallback would drop
         // it anyway) but attributes it to 'state', not 'path-or-fragment'. The secret
@@ -1013,7 +1013,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.DoesNotContain("cfg wire s3cret", warning.Message, StringComparison.Ordinal);
     }
 
-    // ---- M47 F-9 widened: the guard scans the whole URL, knows the credential's own
+    // - widened: the guard scans the whole URL, knows the credential's own
     // configured secrets, and over-refuses nothing the flow needs ----
 
     [Theory]
@@ -1049,7 +1049,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenPathSegmentCarriesAConfiguredSecret()
     {
-        // Low-2: the guard read the query only; a secret in the PATH or FRAGMENT relays.
+        // the guard read the query only; a secret in the PATH or FRAGMENT relays.
         // The value scan covers the whole URL, and on a first consent it must know the
         // credential's OWN configured secret — the injected registry is still empty.
         const string Configured = "cfg-wire-secret-99";
@@ -1073,7 +1073,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenFirstAttemptEchoesConfiguredSecret()
     {
-        // Low-1: first attempt, no credential ever obtained, so CredProxInjectedSecrets
+        // first attempt, no credential ever obtained, so CredProxInjectedSecrets
         // is empty — an arbitrary-name echo of the credential's configured secret under
         // 'state' must still refuse, from the configured value alone.
         const string Configured = "cfg-wire-secret-77";
@@ -1103,7 +1103,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenFirstAttemptEchoesNestedLoginPassword()
     {
-        // Round-2 F-3: the by-name walk reaches ONE nesting level, and the login options
+        // Round-2: the by-name walk reaches ONE nesting level, and the login options
         // are exactly that shape — LoginExchangeOptions nests its password under Basic —
         // so a login credential's own nested password is visible to the guard on a first
         // attempt with an empty injected registry. Made inert, the inner level has no
@@ -1111,7 +1111,7 @@ public sealed class CredentialAttachFeatureTests
         const string Nested = "pw-nested-login-42";
         var (_, feature, login) = BuildLoginConsent(
             ("Credentials:contoso:Type", "LoginConsent"),
-            // The stub reuses LoginExchangeOptions for its nesting shape, and since M49
+            // The stub reuses LoginExchangeOptions for its nesting shape, and
             // the built-in batch brings that options type's validator — the endpoint is
             // the one field it requires; the stub never calls it.
             ("Credentials:contoso:LoginEndpoint", "https://id.example/login"),
@@ -1137,7 +1137,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_OmitsAuthorizeUrl_WhenPluginShapedOptionsUseAListedMemberName()
     {
-        // F-2 pin (caught): a plugin-contract provider whose options follow the naming
+        // pin (caught): a plugin-contract provider whose options follow the naming
         // convention — the guard sees the configured value by name on a first attempt.
         const string Listed = "plg-listed-77";
         var (_, feature, plugin) = BuildPlugin(
@@ -1160,7 +1160,7 @@ public sealed class CredentialAttachFeatureTests
     [Fact]
     public async Task ConsentProblem_Relays_WhenPluginShapedOptionsUseAnUnlistedMemberName()
     {
-        // F-2 pin (documented limit): a plugin that names its member ApiKey instead of a
+        // pin (documented limit): a plugin that names its member ApiKey instead of a
         // listed name is NOT caught by the configured-value arm — plugin option shapes
         // are arbitrary and the by-name match is best-effort. The general guard is the
         // parameter-NAME rule (name this parameter client_secret/assertion/password and

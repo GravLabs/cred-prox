@@ -3,7 +3,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="ResilienceOptionsValidator"/>: the sweep found the
+/// mutation triage for <see cref="ResilienceOptionsValidator"/>: the sweep found the
 /// whole validator untested except through host wiring that only ever passed defaults.
 /// Every boundary is pinned here in both directions — the accepted edge (kills
 /// inclusive/exclusive mutants, which is what decides whether 10ms timeouts, zero retries
@@ -40,7 +40,7 @@ public sealed class ResilienceOptionsValidatorTests
         Assert.Equal("options", ex.ParamName);
     }
 
-    // --- top-level boundaries, both directions ------------------------------------------
+    // top-level boundaries, both directions ------------------------------------------
 
     [Fact]
     public void AttemptTimeout_AtMinimum_IsAccepted() =>
@@ -149,7 +149,7 @@ public sealed class ResilienceOptionsValidatorTests
             new ResilienceOptions { BreakDuration = MaxWindow + TimeSpan.FromMilliseconds(1) },
             "CredProx:Resilience:BreakDuration must be at most 1.00:00:00.");
 
-    // --- per-cluster overrides: null inherits, boundaries re-checked, path names cluster --
+    // per-cluster overrides: null inherits, boundaries re-checked, path names cluster --
 
     [Fact]
     public void Cluster_AllNulls_Inherits_AndIsAccepted() =>

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Registration extensions of the CredProx.CallerKeys add-on (ADR-0005).
+/// Registration extensions of the CredProx.CallerKeys add-on.
 /// </summary>
 [Experimental("CREDPROX001")]
 internal static class CredProxCallerKeyServiceCollectionExtensions
@@ -48,16 +48,15 @@ internal static class CredProxCallerKeyServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        // M49: the core entry registers this machinery itself when a caller declares a
-        // key hash (ADR-0007). Whichever call runs first wins — a host that still calls
+        // the core entry registers this machinery itself when a caller declares a
+        // key hash. Whichever call runs first wins — a host that still calls
         // this explicitly after the entry already ran (or before it, marking the way for
         // the entry) gets exactly one scheme, one policy and one table contributor.
-        if (services.Any(d => d.ServiceType == typeof(CallerKeyMachineryRegistered)))
+        if (!services.TryAddMarker<CallerKeyMachineryRegistered>())
         {
             return services;
         }
 
-        services.AddSingleton<CallerKeyMachineryRegistered>();
         services.AddLogging();
         services.AddOptions();
         services.TryAddSingleton(TimeProvider.System);
@@ -68,7 +67,7 @@ internal static class CredProxCallerKeyServiceCollectionExtensions
         var callerAuthSection = configuration.GetSection("CredProx:CallerAuth");
         callerAuthSection.Bind(callerKeyOptions);
 
-        // Fail closed on a typo (M14a): an unknown key here (e.g. "Header" for "HeaderName")
+        // Fail closed on a typo: an unknown key here (e.g. "Header" for "HeaderName")
         // would leave the default header configured while the host believes it set another —
         // header hygiene would then strip the wrong header and the caller key could leak.
         foreach (var child in callerAuthSection.GetChildren())
@@ -116,7 +115,7 @@ internal static class CredProxCallerKeyServiceCollectionExtensions
         // resolved therefore refuses startup, and refuses the rebind (keeping the
         // previous generation serving) instead of failing silently on the request path.
         // The contributor registers through the package's own public contributor
-        // extension, exactly the way a third party registers (ADR-0005); the TryAdd
+        // extension, exactly the way a third party registers; the TryAdd
         // keeps the host's own IConfiguration when the host registered one, and hosts
         // are not required to register IConfiguration itself in the container.
         services.TryAddSingleton(configuration);
@@ -131,7 +130,7 @@ internal static class CredProxCallerKeyServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>()));
 
         // The caller stage and the core's caller policy arrive through the public
-        // authenticator path (ADR-0005): the built-in key authenticator registers exactly
+        // authenticator path: the built-in key authenticator registers exactly
         // like a third-party one, no internal shortcut.
         services.AddCredProxCallerAuthenticator<CallerKeyAuthenticator>(configuration);
 

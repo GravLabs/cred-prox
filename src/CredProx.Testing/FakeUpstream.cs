@@ -86,7 +86,7 @@ public sealed class FakeUpstream : HttpMessageHandler
         }
 
         var response = answer(request);
-        // Stamped like a real transport, as in FakeTokenServer (M45 finding R-1).
+        // Stamped like a real transport, as in FakeTokenServer.
         response.RequestMessage ??= request;
         return Task.FromResult(response);
     }

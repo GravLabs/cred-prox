@@ -12,7 +12,7 @@ namespace CredProx.LiveTests;
 // each assert their own delta, so cell order cannot matter. Lives in the
 // AgentTokens collection so the live-run leg executes it strictly in turn with
 // the live cells (the stand-in port is fixed; two holders at once cannot coexist
-// — which is exactly why the fixture is INJECTED, the collection's shared
+// which is exactly why the fixture is INJECTED, the collection's shared
 // instance, never constructed here: the live leg holds that instance's stand-in
 // from the billable cell to the end of the collection, and a local construction
 // would die on the already-bound port right after the billable call was paid
@@ -120,7 +120,7 @@ public sealed class AgentTokensCounterInstrumentsTests
         // The order-independence witness: one fixture, two back-to-back "cells".
         // Each takes its delta before its own call and sees +1; the absolute count
         // is 2 by the end — which is exactly the value that false-REDed the old
-        // Assert.Equal(1, ...) shape when the billable cell ran first.
+        // Assert.Equal(1,...) shape when the billable cell ran first.
         _fixture.StartStandIn();
         using var client = new HttpClient { BaseAddress = new Uri(AgentTokensFixture.StandInUrl) };
 

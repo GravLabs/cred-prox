@@ -1,6 +1,6 @@
 namespace CredProx.LiveTests;
 
-// The ACA vendor's machine-local contract (plan M46 unit 3): one variable,
+// The ACA vendor's machine-local contract: one variable,
 // TENANT_ID, in the central ~/.config/credprox-live/live.env at mode exactly 600
 // (the value is shared with graph and agenttokens). The whole
 // Azure resource set is NOT in this file — scripts/live-m46-aca.sh applies it,

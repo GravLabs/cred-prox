@@ -26,7 +26,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 (M50 row): the metering legs on a REAL host (Kestrel on an ephemeral loopback
+/// the metering legs on a REAL host (Kestrel on an ephemeral loopback
 /// port — the record rides <c>Response.OnCompleted</c>, which never fires on a fake
 /// context), upstream stubbed through the TestServer transport. Byte identity through the
 /// wrapping (chunked both directions, and an aborted stream), tag integrity (nothing
@@ -42,7 +42,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     private const string UpstreamOk = "upstream-ok";
     private const string UsageJson = "{\"type\":\"message\",\"usage\":{\"input_tokens\":11,\"output_tokens\":7}}";
 
-    // M54 measured shapes (Foundry Local 2.5.0 CPU server, docs/foundry-local-notes.md):
+    // measured shapes (Foundry Local 2.5.0 CPU server, docs/foundry-local-notes.md):
     private const string OpenAiUsageJson =
         "{\"id\":\"chatcmpl-abc\",\"object\":\"chat.completion\",\"model\":\"local-qwen:3\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"OK\",\"reasoning_content\":\"think\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":32,\"completion_tokens_details\":{\"reasoning_tokens\":31},\"prompt_tokens\":13,\"prompt_tokens_details\":{\"cached_tokens\":0},\"total_tokens\":45}}";
 
@@ -534,7 +534,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
         Assert.Equal(30, output.Value); // 5 then 30: the last cumulative value stands
     }
 
-    // ── M54 ADR-0009: OpenAI-format readers through the real pipeline ──────────
+    // ── ADR-0009: OpenAI-format readers through the real pipeline ──────────
     // Bodies are the Foundry Local 2.5.0 shapes measured in docs/foundry-local-notes.md.
 
     [Fact]
@@ -688,7 +688,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     [Fact]
     public async Task UnauthenticatedMeteredRequest_TagsAnonymousCallerAndUnknownNames()
     {
-        // M50 fold INFO-e: the documented contract says a request forwarded WITHOUT
+        // fold INFO-e: the documented contract says a request forwarded WITHOUT
         // caller authentication is tagged `anonymous`, and a route that names no
         // credential or destination tags `unknown`. The record's fallbacks ran in the
         // union coverage but no committed cell asserted the VALUES — the short-circuit
@@ -744,7 +744,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
 
     /// <summary>
     /// A host reader with its OWN format name: on an "acme" route it is selected outright
-    /// even on application/json (M54 RED witness — the old first-CanRead selection gave
+    /// even on application/json (RED witness — the old first-CanRead selection gave
     /// that media type to the built-in Anthropic JSON reader registered ahead of it), and
     /// on a built-in-format route its different Format keeps it off the path.
     /// </summary>
@@ -765,7 +765,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     [Fact]
     public async Task HostReaderFaultInSelection_MetersWithoutUsage_BytesUntouched()
     {
-        // M50 fold LOW-3 (SelectReader catch arm): a host reader that throws during
+        // fold LOW-3 (SelectReader catch arm): a host reader that throws during
         // selection costs token usage only — the response and the byte counters stand.
         await using var cell = StartCell(usageFormat: "probe", extraServices: s =>
             s.AddTransient<IUsageReader>(_ => new SelectionFaultReader()));
@@ -782,7 +782,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     [Fact]
     public async Task HostReaderFaultAtRecord_CallerGetsExactBytes_RequestStillCounted()
     {
-        // M50 fold LOW-3 (OnCompleted record catch arm): a reader whose usage access
+        // fold LOW-3 (OnCompleted record catch arm): a reader whose usage access
         // throws during recording changes nothing the caller can see — exact bytes, the
         // already-committed request record, and the next request unaffected.
         await using var cell = StartCell(usageFormat: "probe", extraServices: s =>
@@ -798,7 +798,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
     }
 
-    // ── M54 ADR-0009: format-first selection and the fail-closed gate ──────────
+    // ── ADR-0009: format-first selection and the fail-closed gate ──────────
 
     [Fact]
     public async Task HostReaderWithOwnFormat_WinsOnItsRoute_BuiltInJsonReaderNeverSelected()
@@ -837,7 +837,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     [Fact]
     public void LegacyBooleanTrueRoute_RefusedAtStartup_HostRefusesToStart()
     {
-        // M50's "true" is gone. LoadFromMemory runs the same route validators as the
+        // 's "true" is gone. LoadFromMemory runs the same route validators as the
         // config-provider path, and YARP fails fast on an invalid initial load: the host
         // does not come up at all, and the thrown tree names the route id and the value.
         // (The reload half of the promise — refuse the change, keep the old config
@@ -847,7 +847,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
         Assert.Contains("names unknown usage format 'true'", error.ToString(), StringComparison.Ordinal);
     }
 
-    // ── Export seam (M50 live failure) ─────────────────────────────────────────
+    // ── Export seam ─────────────────────────────────────────
     // Every other cell here reads the static CredProx meter through a raw
     // MeterListener. That is why the offline gate stayed green while the live
     // failure hid in the CONFIGURED OpenTelemetry pipeline — the one the shipped
@@ -931,7 +931,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
     /// <summary>A metric point fully materialised INSIDE Export, as plain data. The SDK
     /// reuses the Metric object (and the storage backing its MetricPoints) the moment the
     /// export callback returns, so neither a Metric nor a MetricPoint may be stored past
-    /// Export — reading one afterwards is the silent-blind-spot class that hid the M50
+    /// Export — reading one afterwards is the silent-blind-spot class that hid the
     /// live bug behind the console probe. Name, type, sum and tags are captured while
     /// they are still valid.</summary>
     private sealed record CollectedPoint(

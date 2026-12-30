@@ -35,20 +35,10 @@ internal sealed class CredProxResilienceHandler(
         byte[]? body = null;
         if (retryable && request.Content is { } content)
         {
-            if (content.Headers.ContentLength is { } length && length <= effective.MaxRetriedBodyBytes)
-            {
-                body = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-                if (body.LongLength > effective.MaxRetriedBodyBytes)
-                {
-                    // The declared length lied: too big to retry, and it is not resent.
-                    retryable = false;
-                    body = null;
-                }
-            }
-            else
-            {
-                retryable = false; // streamed or over-cap: never buffer, never retry
-            }
+            body = await ProxyRequestCloner
+                .TryBufferForReplayAsync(content, effective.MaxRetriedBodyBytes, cancellationToken)
+                .ConfigureAwait(false);
+            retryable = body is not null; // streamed or over-cap: never retried
         }
 
         var pipeline = retryable ? state.RetryPipeline : state.PlainPipeline;

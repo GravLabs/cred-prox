@@ -44,14 +44,14 @@ public sealed class CredProxRequestState
 
     /// <summary>
     /// The measured-body hand-off seam for features that need the whole outbound body
-    /// (a signing stage computing <c>bodyHash</c>, for example): counts the bytes out,
+    /// (a signing stage computing <c>bodyHash</c>, for example): counts the bytes out
     /// up to <paramref name="maxBytes"/>, and installs the measured copy as the body
     /// that flows onward. On the forwarder the outgoing content is a one-shot view of
     /// the request body — reading it would burn the single serialization the forwarder
     /// pumps at send time — so the counted read takes the request body itself and the
     /// copy is installed back on the request the forwarder pumps, with the measured
     /// content length. Other hosts read <see cref="ProxyRequest"/>.<c>Content</c>, and
-    /// it becomes a byte copy carrying the original headers except the framing ones,
+    /// it becomes a byte copy carrying the original headers except the framing ones
     /// which would contradict the measured length.
     /// <para>
     /// The contract of <see langword="null"/> is narrow on purpose: it is returned only
@@ -129,14 +129,7 @@ public sealed class CredProxRequestState
         }
 
         var buffered = new ByteArrayContent(copied);
-        foreach (var header in content.Headers)
-        {
-            if (!string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(header.Key, "Transfer-Encoding", StringComparison.OrdinalIgnoreCase))
-            {
-                buffered.Headers.TryAddWithoutValidation(header.Key, header.Value);
-            }
-        }
+        buffered.Headers.CopyHeadersExceptFramingFrom(content.Headers);
 
         ProxyRequest.Content = buffered;
         return copied;
@@ -256,7 +249,7 @@ public sealed class CredProxRequestState
     /// <summary>
     /// Copies the content through <see cref="HttpContent.CopyToAsync(Stream, CancellationToken)"/> —
     /// the one read path every <see cref="HttpContent"/> supports, including the
-    /// forwarder's own content type, whose stream shortcut throws — counting every byte;
+    /// forwarder's own content type, whose stream shortcut throws — counting every byte
     /// a counted size past <paramref name="maxBytes"/> yields <see langword="null"/> and
     /// any other failure propagates with its own cause.
     /// </summary>

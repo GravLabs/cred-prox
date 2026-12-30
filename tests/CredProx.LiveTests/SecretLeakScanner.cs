@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace CredProx.LiveTests;
 
-// The no-leak discipline for live runs (plan M46): nothing secret may surface in a
+// The no-leak discipline for live runs: nothing secret may surface in a
 // host log or in test output. Every value the scaffold loads (the private key PEM and
 // its base64 form, or a provider API key) is matched verbatim, plus the vendor
 // token, API-key and JWT shapes, so a

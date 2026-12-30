@@ -6,13 +6,13 @@ namespace CredProx;
 /// One operation-allow-list entry of a caller: which route (any when
 /// omitted), which methods (any when empty) and which path patterns (any when empty) the
 /// caller may use, optionally gated by a scope <see cref="CallerOperationRule.Name"/>
-/// (ADR-0004). Patterns are matched against the decoded request path; <c>*</c> matches
+/// Patterns are matched against the decoded request path; <c>*</c> matches
 /// exactly one path segment, a trailing <c>**</c> matches the remaining segments (zero or
 /// more). Matching is ordinal and case-sensitive — the strictest reading, so case tricks
 /// and homoglyphs simply do not match. Routing above this list is case-insensitive, so a
 /// case-flipped path still reaches its route — and matches no rule here, so it is refused
 /// (the asymmetry fails closed; spell patterns exactly as the route serves them). Matrix
-/// parameters (<c>;p=1</c>) ride their segment: the list matches the server's normalised,
+/// parameters (<c>;p=1</c>) ride their segment: the list matches the server's normalised
 /// decoded path while the vendor receives the path as it arrived — a vendor that interprets
 /// or strips parameters sees a different resource than the one authorized; dot-segment
 /// escapes are normalised away before matching, so the difference is presentation, not
@@ -26,7 +26,7 @@ public sealed class CallerOperationRule
     /// <param name="methods">The admitted HTTP methods; empty for any.</param>
     /// <param name="pathPatterns">The admitted path patterns; empty for any path.</param>
     /// <param name="name">
-    /// The scope name of this entry (ADR-0004): on a request carrying a scope set
+    /// The scope name of this entry: on a request carrying a scope set
     /// (a caller token's <c>roles</c>/<c>scp</c>) only named entries run, and only when
     /// their name is among the request's scopes. <see langword="null"/> means the entry
     /// admits keys but never a token — name your rules to give an agent caller scopes.
@@ -53,7 +53,7 @@ public sealed class CallerOperationRule
     public IReadOnlyList<string> PathPatterns { get; }
 
     /// <summary>
-    /// The scope name of this entry (ADR-0004), compared ordinal to the request's
+    /// The scope name of this entry, compared ordinal to the request's
     /// scope set; <see langword="null"/> for an unnamed entry, which no token request
     /// can match (the caller-key path ignores it). <see cref="Matches"/> ignores it —
     /// the allow-list stage applies it.
@@ -113,7 +113,7 @@ public sealed class CallerDefinition
     /// <param name="operations">The operation allow-list entries; empty means unrestricted.</param>
     /// <param name="limits">The request budget; <see langword="null"/> for unlimited.</param>
     /// <param name="queryParameterName">
-    /// The one query parameter this caller may present its API key in (M61);
+    /// The one query parameter this caller may present its API key in
     /// <see langword="null"/> means the header path only.
     /// </param>
     public CallerDefinition(
@@ -142,7 +142,7 @@ public sealed class CallerDefinition
 
     /// <summary>
     /// The exact name of the one query parameter this caller may present its caller API
-    /// key in (<c>QueryParameterName</c>, M61); <see langword="null"/> when the caller
+    /// key in (<c>QueryParameterName</c>); <see langword="null"/> when the caller
     /// takes the key from the configured header only. A URL-borne key is weaker than the
     /// header — URLs reach proxy and server logs — so it is an opt-in per caller, meant
     /// for clients that cannot send headers. Where set, the parameter is removed from

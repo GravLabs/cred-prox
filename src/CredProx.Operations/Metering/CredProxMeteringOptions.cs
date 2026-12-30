@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace CredProx;
 
 /// <summary>
-/// Usage-metering options, bound from <c>CredProx:Metering</c> at startup (M50, ADR-0008).
-/// The metering leg arms through <c>.AddOperations()</c> when this section is present —
+/// Usage-metering options, bound from <c>CredProx:Metering</c> at startup.
+/// The metering leg arms through <c>.AddOperations</c> when this section is present —
 /// the section's presence is the switch, as for the other Operations legs. LLM token
 /// counting is a further per-route opt-in through
 /// <see cref="CredProxMetering.UsageRouteMetadata"/>.
@@ -21,10 +21,10 @@ public sealed class CredProxMeteringOptions
     public long MaxUsageParseBytes { get; set; } = 1024 * 1024;
 
     /// <summary>
-    /// Ceiling for ONE reported token field on opted-in routes (M56 security pass, F-1).
+    /// Ceiling for ONE reported token field on opted-in routes.
     /// A report above it is refused: the field stays exactly as if that report had never
     /// arrived — never clamped, because a clamped number would still bill a fake one —
-    /// and the refusal is counted in <c>credprox.usage.rejected_reports</c>. The default,
+    /// and the refusal is counted in <c>credprox.usage.rejected_reports</c>. The default
     /// 100000000, sits far above any token count a real provider reports for a single
     /// field; raise it only against a vendor that legitimately bills larger single
     /// counts. Must be positive.

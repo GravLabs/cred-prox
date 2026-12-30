@@ -14,7 +14,7 @@ public sealed class CredProxHealthOptions
     /// <summary>
     /// Whether credential health monitoring is registered at all. With
     /// <see langword="false"/> neither the background probe loop nor the <c>credprox</c>
-    /// health check is registered (ADR-0006); the options, built-in probes and snapshot
+    /// health check is registered; the options, built-in probes and snapshot
     /// remain resolvable. Default <see langword="true"/>.
     /// </summary>
     public bool Enabled { get; set; } = true;

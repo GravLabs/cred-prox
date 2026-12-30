@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Validation" and "Explicit registration" rows: every
+/// "Validation" and "Explicit registration" rows: every
 /// <c>CredProx:Credentials</c> section binds at startup; a missing or unknown <c>Type</c>
 /// and failing validators throw before traffic; the registry serves bound credentials with
 /// their scoped accessors and attach steps.
@@ -54,7 +54,7 @@ public sealed class CredentialBinderTests
     [Fact]
     public void BuiltInRegistration_BindsHmacWithoutAnyPackageCall()
     {
-        // M49 (ADR-0007): the Hmac type rides the core — no outside library, so the
+        // the Hmac type rides the core — no outside library, so the
         // built-in registration brings it and a credential binds with no add-on call.
         var configuration = Config(
             ("Credentials:hmac:Type", "Hmac"),
@@ -120,7 +120,7 @@ public sealed class CredentialBinderTests
     [InlineData("JwtAssertion")]
     public void UnregisteredIdentityTypes_FailStartupNamingPackageAndCall(string type)
     {
-        // R2 (ADR-0007, M49): a credential type whose package is not set up refuses
+        // a credential type whose package is not set up refuses
         // startup naming the package AND the one call — the identity family rides
         // CredProx.Identity from 0.15. The built-in batch must not bring any of the
         // three types — that is what makes the refusal reachable.
@@ -146,7 +146,7 @@ public sealed class CredentialBinderTests
     [Fact]
     public void TokenCredentialWithoutAzure_FailsStartupNamingPackageAndCall()
     {
-        // The Azure arm of the same R2 shape: the TokenCredential type names the package
+        // The Azure arm of the same shape: the TokenCredential type names the package
         // and its one call.
         var configuration = Config(
             ("Credentials:az:Type", "TokenCredential"),
@@ -232,7 +232,7 @@ public sealed class CredentialBinderTests
     [Fact]
     public async Task DynamicSecretName_ResolvesThroughTheSectionsShape()
     {
-        // §3.2 acme through the binder: the section declares the shape, the request's
+        // acme through the binder: the section declares the shape, the request's
         // partition expands it, and the scoped accessor resolves the expanded name.
         var configuration = Config(
             ("Credentials:acme:Type", "LoginExchange"),
@@ -369,8 +369,8 @@ public sealed class CredentialBinderTests
         Assert.Contains("cannot be constructed", error.Message);
     }
 
-    // M16 (§3.3): keys the options type does not declare are silently ignored by section.Bind,
-    // so they must fail startup naming the credential and the key — the M14a rule extended
+    // keys the options type does not declare are silently ignored by section.Bind,
+    // so they must fail startup naming the credential and the key — the rule extended
     // from Callers to Credentials, with the allowed set derived from the options type.
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class CredentialBinderTests
     [Fact]
     public void MisspelledOptionalField_FailsStartupPointingAtTheRealKey()
     {
-        // The M16 motivating case: "Scopee" binds to nothing, so without rejection the
+        // The motivating case: "Scopee" binds to nothing, so without rejection the
         // credential would run without the scope its author meant to set.
         var configuration = Config(
             ("Credentials:oauth:Type", "OAuthClientCredentials"),

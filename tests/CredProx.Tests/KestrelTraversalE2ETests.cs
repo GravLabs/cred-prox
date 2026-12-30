@@ -21,7 +21,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The real-user-path traversal check (carried from the M6 review): the allow-list's raw
+/// The real-user-path traversal check: the allow-list's raw
 /// path scan is verified against a live Kestrel wire, not just TestServer. Kestrel
 /// percent-decodes and dot-segment-normalizes the path but deliberately keeps <c>%2F</c>
 /// encoded, so the shapes that matter on the wire are: a clean path (admitted), a

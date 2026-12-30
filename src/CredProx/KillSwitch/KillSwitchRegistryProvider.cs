@@ -1,7 +1,6 @@
 using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Primitives;
 
 namespace CredProx;
 
@@ -21,10 +20,7 @@ namespace CredProx;
 /// </summary>
 internal sealed class KillSwitchRegistryProvider
 {
-    private readonly KillSwitchBinder _binder;
-    private readonly ISecretSource _secretSource;
-    private readonly ILogger<KillSwitchRegistryProvider> _logger;
-    private volatile KillSwitchRegistry _current;
+    private readonly ReloadingRegistry<KillSwitchRegistry> _registry;
 
     /// <summary>Creates the provider and performs the initial bind.</summary>
     /// <param name="binder">The kill-switch binder.</param>
@@ -49,69 +45,29 @@ internal sealed class KillSwitchRegistryProvider
         ArgumentNullException.ThrowIfNull(secretSource);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _binder = binder;
-        _secretSource = secretSource;
-        _logger = logger;
-        _current = binder.Bind();
-
-        // ChangeToken.OnChange re-arms, so this keeps firing across reloads; the
-        // registration lives as long as this singleton.
-        // The completeness hold skips the rebind while a watched config file failed to load;
-        // binding against that partial configuration would drop its switches (18:03Z).
-        ChangeToken.OnChange(secretSource.GetChangeToken, RebindUnlessHeld);
-
         // Flipping a switch is editing configuration. When the secret source is not backed
-        // by this configuration — a host that replaced it — its change token fires only when
-        // the host raises it, so the reload token is the only channel a switch edit can take;
-        // follow it the way the caller registry does. When the source IS backed by this same
-        // configuration (reference check), its own token already covers every reload of that
-        // root and the second watch never registers: a config-backed host rebinds exactly
-        // once per reload, exactly as before. A duplicate rebind is only possible for a
-        // replaced source that watches the same root by other means; it costs one extra
-        // Information line with identical counts, and the registry swap is atomic and
-        // idempotent — which is why this provider needs no attempt-stamp (the caller provider
-        // does: its binder resolves secrets, so a duplicate attempt double-logs and
-        // double-resolves).
-        if (configuration is not null && !SourceAlreadyWatchesConfiguration(secretSource, configuration))
-        {
-            ChangeToken.OnChange(configuration.GetReloadToken, RebindUnlessHeld);
-        }
+        // by this configuration (a host that replaced it), its change token fires only when
+        // the host raises it, so the reload token is the only channel a switch edit can take:
+        // follow it the way the caller registry does. A config-backed host still rebinds
+        // exactly once per reload. A duplicate rebind is only possible for a replaced source
+        // that watches the same root by other means; it costs one extra Information line with
+        // identical counts, and the registry swap is atomic and idempotent, which is why this
+        // provider needs no attempt-stamp (the caller provider does: its binder resolves
+        // secrets, so a duplicate attempt double-logs and double-resolves).
+        _registry = new ReloadingRegistry<KillSwitchRegistry>(
+            binder.Bind(),
+            _ => binder.Bind(),
+            secretSource,
+            configuration,
+            current => logger.LogInformation(
+                "CredProx kill switch rebound: {Clusters} cluster(s) and {Callers} caller(s) out of service.",
+                current.DisabledClusterCount,
+                current.DisabledCallerCount),
+            ex => logger.LogError(
+                ex,
+                "CredProx kill switch failed to rebind after a configuration change; keeping the previous switch state."));
     }
 
     /// <summary>The switch state to serve requests from; swapped atomically on rebind.</summary>
-    public KillSwitchRegistry Current => _current;
-
-    private static bool SourceAlreadyWatchesConfiguration(
-        ISecretSource secretSource,
-        IConfiguration configuration) =>
-        secretSource is IConfigurationBackedSecretSource bound &&
-        ReferenceEquals(bound.Configuration, configuration);
-
-    private void RebindUnlessHeld()
-    {
-        if (_secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
-        {
-            return;
-        }
-
-        Rebind();
-    }
-
-    private void Rebind()
-    {
-        try
-        {
-            _current = _binder.Bind();
-            _logger.LogInformation(
-                "CredProx kill switch rebound: {Clusters} cluster(s) and {Callers} caller(s) out of service.",
-                _current.DisabledClusterCount,
-                _current.DisabledCallerCount);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(
-                ex,
-                "CredProx kill switch failed to rebind after a configuration change; keeping the previous switch state.");
-        }
-    }
+    public KillSwitchRegistry Current => _registry.Current;
 }

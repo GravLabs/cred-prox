@@ -5,7 +5,7 @@ namespace CredProx;
 
 /// <summary>
 /// Runs the stage-ordered response features on the upstream response at
-/// the end of the outbound pipeline: after refresh-on-401 has settled on one response,
+/// the end of the outbound pipeline: after refresh-on-401 has settled on one response
 /// and before YARP has received — let alone copied — anything. That position is what the
 /// contract promises: a response feature reshapes the response <em>before the caller
 /// sees any of it</em>. (A YARP response transform cannot make that promise: by the time
@@ -63,7 +63,7 @@ internal sealed class ResponseDispatchHandler : DelegatingHandler
             response.Dispose();
             // Fail-closed: throwing here means YARP never starts the copy; the caller
             // gets the proxy error, never the raw upstream bytes. The detail goes to
-            // the log (messages are value-free by construction, §3.5).
+            // the log (messages are value-free by construction).
             _logger.LogError(ex, "The CredProx response pipeline failed for this request.");
             throw;
         }

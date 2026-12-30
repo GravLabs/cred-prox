@@ -15,7 +15,7 @@ namespace CredProx.SampleSmokes;
 // Mirrors tests/CredProx.LiveTests/LiveFixtureBuildProofTests.cs (roster-free
 // variant) for its sibling consumer; that file's own comment records how a
 // hand-kept roster went stale, so this one has NO hand roster at all:
-// RULE (builder ruling for this guard, agreed with the checker 2026-11-25): every
+// RULE: every
 // samples/**/*.csproj must be a ProjectReference of this csproj. At fc4c529 the
 // set of sample projects equals the set this project launches (37 = 37,
 // the review's comm -23 empty in both directions), so the superset rule is

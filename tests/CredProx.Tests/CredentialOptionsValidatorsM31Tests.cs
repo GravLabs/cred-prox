@@ -5,15 +5,15 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for the built-in options validators that had no direct tests:
+/// mutation triage for the built-in options validators that had no direct tests:
 /// OAuthClientCredentials, StaticKey, JwtAssertion and Hmac. For each rule the operator
 /// must get the exact fix-it message (string survivors / NoCoverage rows), the success
-/// path must be asserted (the always-Fail gate mutants :30/:112 survived), and the
+/// path must be asserted (the always-Fail gate mutants:30/:112 survived), and the
 /// boundary comparators need both sides pinned.
 /// </summary>
 public sealed class CredentialOptionsValidatorsM31Tests
 {
-    // --- OAuthClientCredentialsOptionsValidator ---
+    // OAuthClientCredentialsOptionsValidator ---
 
     private static OAuthClientCredentialsOptions OAuthValid() => new()
     {
@@ -54,6 +54,19 @@ public sealed class CredentialOptionsValidatorsM31Tests
         Assert.Contains("TokenEndpoint must be an absolute http(s) URL", result.FailureMessage!, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("secret:idp-token")]
+    [InlineData("{secret:idp-token}/token")]
+    public void OAuth_AcceptsSecretAndTemplateTokenEndpoints(string endpoint)
+    {
+        var options = OAuthValid();
+        options.TokenEndpoint = endpoint;
+
+        var result = new OAuthClientCredentialsOptionsValidator().Validate("c", options);
+
+        Assert.True(result.Succeeded);
+    }
+
     [Fact]
     public void OAuth_RejectsMissingClientId_MessageNamesTheKey()
     {
@@ -66,7 +79,7 @@ public sealed class CredentialOptionsValidatorsM31Tests
         Assert.Contains("ClientId is required", result.FailureMessage!, StringComparison.Ordinal);
     }
 
-    // --- StaticKeyOptionsValidator ---
+    // StaticKeyOptionsValidator ---
 
     [Fact]
     public void StaticKey_AcceptsValidConfig()
@@ -95,7 +108,7 @@ public sealed class CredentialOptionsValidatorsM31Tests
         Assert.Contains("Name is required", result.FailureMessage!, StringComparison.Ordinal);
     }
 
-    // --- JwtAssertionOptionsValidator ---
+    // JwtAssertionOptionsValidator ---
 
     private static JwtAssertionOptions JwtValid() => new()
     {
@@ -171,6 +184,18 @@ public sealed class CredentialOptionsValidatorsM31Tests
     }
 
     [Fact]
+    public void OAuth_RejectsZeroDefaultLifetime_NamingTheRule()
+    {
+        var options = OAuthValid();
+        options.DefaultLifetime = TimeSpan.Zero;
+
+        var result = new OAuthClientCredentialsOptionsValidator().Validate("c", options);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("DefaultLifetime must be positive", result.FailureMessage!, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void JwtAssertion_RejectsEmptyTokenField_MessageNamesTheKey()
     {
         var options = JwtValid();
@@ -202,7 +227,7 @@ public sealed class CredentialOptionsValidatorsM31Tests
         empty.Scope = string.Empty;
         Assert.False(validator.Validate("c", empty).Succeeded);
 
-        // Whitespace is not a scope: a blank string would mint scope:"   " verbatim.
+        // Whitespace is not a scope: a blank string would mint scope:" " verbatim.
         var blank = JwtValid();
         blank.ScopeInAssertion = true;
         blank.Scope = "   ";
@@ -222,7 +247,7 @@ public sealed class CredentialOptionsValidatorsM31Tests
         Assert.True(new JwtAssertionOptionsValidator().Validate("c", options).Succeeded);
     }
 
-    // --- HmacOptionsValidator ---
+    // HmacOptionsValidator ---
 
     private static HmacOptions HmacValid() => new()
     {
@@ -267,7 +292,7 @@ public sealed class CredentialOptionsValidatorsM31Tests
     [Fact]
     public void Hmac_DuplicateBodyHash_WithoutBuffer_StillFailsOnce()
     {
-        // :307 survivor: needsBody was accumulated with '|='; the '^=' mutant cancels
+        // 307 survivor: needsBody was accumulated with '|='; the '^=' mutant cancels
         // out on a repeated bodyHash component and signs a body that was never
         // buffered. Two bodyHash entries must fail exactly like one.
         var options = HmacValid();

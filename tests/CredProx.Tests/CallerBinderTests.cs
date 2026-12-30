@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Startup binding of <c>CredProx:Callers</c> (§4 Phase B): every validation error names
+/// Startup binding of <c>CredProx:Callers</c>: every validation error names
 /// the caller and key id but never a key value or hash; the CredProx.CallerKeys rules
 /// reach the binder through the registry-validator channel the helper registers; reloads
 /// may empty the registry (kill switch) while startup may not.
@@ -161,13 +161,13 @@ public sealed class CallerBinderTests
         Assert.Contains(ex.Failures, f => f.Contains("not a date-time", StringComparison.Ordinal));
     }
 
-    // M14a: an unknown key under a caller is a typo, and a typo in an allow-list entry
+    // an unknown key under a caller is a typo, and a typo in an allow-list entry
     // must fail closed — silently ignoring it admits the caller to everything.
 
     [Fact]
     public void PathPatternsTypo_Fails_NamingCallerAndKey()
     {
-        // The exact M13 finding: "PathPatterns" for "Paths" used to be ignored, which
+        // The exact finding: "PathPatterns" for "Paths" used to be ignored, which
         // admitted the caller to every route. It must now refuse startup.
         var ex = Assert.Throws<OptionsValidationException>(() => Binder(new Dictionary<string, string?>
         {
@@ -310,8 +310,8 @@ public sealed class CallerBinderTests
     [Fact]
     public void UnknownKeyUnderLimits_Fails_NotSilentlyUnlimited()
     {
-        // The M14a fail-open class, budget edition: "Permits" instead of
-        // "PermitsPerInterval" must fail closed, never run the caller unlimited (§3.7).
+        // The fail-open class, budget edition: "Permits" instead of
+        // "PermitsPerInterval" must fail closed, never run the caller unlimited.
         var ex = Assert.Throws<OptionsValidationException>(() => Binder(new Dictionary<string, string?>
         {
             ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",

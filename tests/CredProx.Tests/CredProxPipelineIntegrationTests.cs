@@ -21,8 +21,8 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M4 request path end to end: a real YARP pipeline (transforms, forwarder, client
-/// factory) with the transport swapped for the in-process upstream. Asserts the §3.4
+/// The request path end to end: a real YARP pipeline (transforms, forwarder, client
+/// factory) with the transport swapped for the in-process upstream. Asserts the
 /// failure semantics against the real forwarder — a short-circuited request is never
 /// forwarded and never calls the token endpoint — plus the happy path, header hygiene,
 /// credential failure and refresh-on-401.
@@ -35,8 +35,8 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
     private readonly List<Dictionary<string, string?>> _upstreamHeaders = [];
     private Queue<HttpStatusCode> _upstreamStatuses = new([HttpStatusCode.OK]);
 
-    // M20: tests that need a reflecting upstream (error pages echoing the request,
-    // §8.2) install a responder; the default one answers "upstream-ok".
+    // tests that need a reflecting upstream (error pages echoing the request,
+    // install a responder; the default one answers "upstream-ok".
     private Func<HttpContext, Task>? _upstreamResponder;
 
     public CredProxPipelineIntegrationTests()
@@ -142,7 +142,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
                     .ConfigurePrimaryHttpMessageHandler(() => tokenHandler);
 
                 // The forwarder's transport is the in-process upstream; the CredProx
-                // pipeline still composes over it (the plan's subclass extension point).
+                // pipeline still composes over it.
                 services.AddSingleton<IForwarderHttpClientFactory>(
                     sp => new StubTransportFactory(sp, transport));
             })
@@ -260,7 +260,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
         Assert.Contains("credprox.vendor_disabled", await response.Content.ReadAsStringAsync());
         Assert.Empty(_upstreamPaths);         // the forwarder never ran
-        Assert.Empty(_tokenHandler.Requests); // and no token endpoint was called (§3.4)
+        Assert.Empty(_tokenHandler.Requests); // and no token endpoint was called
     }
 
     [Fact]
@@ -301,6 +301,21 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TokenEndpointTimeout_Is502_NotAnEscapedCancellation()
+    {
+        using var timeout = new StubHttpHandler((_, _) => throw new TaskCanceledException());
+        using var host = StartProxyHost([AcmeRoute], [AcmeCluster], tokenTransport: timeout);
+
+        var request = new HttpRequestMessage(HttpMethod.Get, "http://proxy/api/thing");
+        request.Headers.Add("X-Env", "prod");
+        var response = await host.GetTestClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("credprox.credential_unavailable", body);
+    }
+
+    [Fact]
     public async Task Upstream401_RefreshesInvalidatesAndRetriesOnce()
     {
         ResetUpstream(HttpStatusCode.Unauthorized, HttpStatusCode.OK);
@@ -317,7 +332,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         Assert.Equal(2, _tokenHandler.Requests.Count); // cache entry was dropped, then refetched
     }
 
-    // ---- M19 consent signalling (§8.3) ----
+    // - consent signalling ----
 
     // An E10-style plugin type: no token endpoint involved — the provider itself knows
     // the user has not consented yet and says so with the typed signal.
@@ -392,7 +407,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
     {
         // The built-in OAuth credential reports consent on the refresh fetch only: the
         // second token call says consent is required. The caller keeps the upstream's
-        // own 401 (§8.3) — never a 500, never a retried request.
+        // own 401 — never a 500, never a retried request.
         ResetUpstream(HttpStatusCode.Unauthorized);
         using var consentOnRefresh = new StubHttpHandler((_, index) => index == 0
             ? new HttpResponseMessage(HttpStatusCode.OK)
@@ -439,14 +454,14 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var headers = Assert.Single(_upstreamHeaders);
-        // The caller key never reaches any upstream, whatever the route (§3.2) — but no
+        // The caller key never reaches any upstream, whatever the route — but no
         // credential is attached and the cluster's static address is used untouched.
         Assert.True(string.IsNullOrEmpty(headers["X-API-Key"]));
         Assert.True(string.IsNullOrEmpty(headers["Authorization"]));
         Assert.Equal("/plain/thing", Assert.Single(_upstreamPaths));
     }
 
-    // ---- M20: response secret scrubbing (§8.2), end to end over the real pipeline ----
+    // -: response secret scrubbing, end to end over the real pipeline ----
 
     /// <summary>
     /// An upstream that reflects the injected Authorization header into its body.
@@ -489,7 +504,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// M22: an SSE response survives the live pipeline with its event framing intact
+    /// an SSE response survives the live pipeline with its event framing intact
     /// and the echoed token removed event-by-event. (E13's smoke proves the timing
     /// guarantee; this proves the scrubbing on the real dispatch path.)
     /// </summary>
@@ -607,7 +622,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
 
         var response = await host.GetTestClient().SendAsync(AcmeRequest());
 
-        // Documented residue (§8.2): byte-level scrubbing stops at binary content —
+        // Documented residue: byte-level scrubbing stops at binary content —
         // the body must still flow through untouched, length included.
         var body = await response.Content.ReadAsByteArrayAsync();
         Assert.Equal("file says: Bearer token-1 end"u8.ToArray(), body);
@@ -638,14 +653,14 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
 
         var pipeline = host.Services.GetRequiredService<CredProxPipeline>();
 
-        // M24's ordering guarantee, structural: the same-stage features keep
+        // 's ordering guarantee, structural: the same-stage features keep
         // registration order, so vendor_detail can only ever embed scrubbed bytes.
         Assert.Equal(
             [typeof(ResponseScrubFeature), typeof(ErrorNormalisationFeature)],
             pipeline.ResponseFeatures.Select(feature => feature.GetType()).ToArray());
     }
 
-    // ---- M24: vendor error normalisation (§8.5), end to end over the real pipeline ----
+    // -: vendor error normalisation, end to end over the real pipeline ----
 
     [Fact]
     public async Task VendorError_CallerSeesProblemWithScrubbedVendorDetail()
@@ -741,7 +756,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task NonUtf8CharsetVendorError_FlowsByteIdentical()
     {
-        // F1 (M24 review) on the live path: a declared latin-1 body is never read as
+        // F1 on the live path: a declared latin-1 body is never read as
         // UTF-8 — the caller receives the vendor's exact bytes, 0xFC included, where a
         // UTF-8 read would have written U+FFFD into the "lossless" embed.
         ResetUpstream(HttpStatusCode.BadRequest);

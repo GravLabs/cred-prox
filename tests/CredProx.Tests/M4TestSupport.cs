@@ -14,7 +14,7 @@ using Yarp.ReverseProxy.Transforms;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Builds a real <see cref="HttpContext"/> carrying the two features the M4 request
+/// Builds a real <see cref="HttpContext"/> carrying the two features the request
 /// features read: the <see cref="CredProxRequestState"/> the core transform publishes and
 /// a stub <see cref="IReverseProxyFeature"/> whose route/cluster configs carry the
 /// <c>CredProx.*</c> metadata — so features run against the same shapes YARP gives them.

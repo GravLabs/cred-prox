@@ -27,8 +27,8 @@ public sealed class AzureOpenAILiveTests : IAsyncLifetime
     private const string ChatAppKey = "azureopenai-demo-chat-key-1";
 
     // The chat's one named request version. The body sends max_completion_tokens,
-    // which the API version lifecycle guide shows arrived in 2024-09-01-preview -
-    // a release older than that cannot carry the body this cell ships. 2024-10-21
+    // which the API version lifecycle guide shows arrived in -preview -
+    // a release older than that cannot carry the body this cell ships.
     // is the GA release of the data-plane inference specification that the
     // reference page names. The cap is documented on the current chat view (learn
     // renders that page for the dated view value), so what proves THIS release

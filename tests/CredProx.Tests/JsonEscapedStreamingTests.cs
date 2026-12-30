@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Streaming semantics of the JSON escaped-echo mode (M45 security finding R-3): the
+/// Streaming semantics of the JSON escaped-echo mode: the
 /// escaped-mode holdback must stay per-batch honest. A caller streaming a small JSON body
 /// gets its first byte while the body is still open — no byte is withheld that cannot
 /// still complete a match. And a fully <c>\uXXXX</c>-escaped secret, fed with the delivery

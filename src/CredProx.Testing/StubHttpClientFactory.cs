@@ -13,7 +13,7 @@ public sealed class StubHttpClientFactory : IHttpClientFactory
     private readonly HttpMessageHandler _handler;
 
     /// <summary>
-    /// Creates the factory over the given handler. The factory does not own the handler;
+    /// Creates the factory over the given handler. The factory does not own the handler
     /// clients are created without a dispose handler.
     /// </summary>
     /// <param name="handler">The handler every created client uses.</param>

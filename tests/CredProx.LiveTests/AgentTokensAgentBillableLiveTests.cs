@@ -3,21 +3,20 @@ using Xunit.Abstractions;
 
 namespace CredProx.LiveTests;
 
-// M53's live proof, and the only cell in the suite that reaches a real vendor: the shipped
+// 's live proof, and the only cell in the suite that reaches a real vendor: the shipped
 // AgentTokens sample, its Anthropic model route real (api.anthropic.com with the run's key),
 // the shipped Agent.dll run as its own process authenticating with a REAL Entra token it
 // mints itself. Proves end to end: the mapped agent's model call answers and its docs tool
 // passes; the disallowed tool is refused 403 by CredProx — the agent sees it as a tool
 // error and carries on; an unmapped app's agent is refused 401 and its run moves no meter
-// (nothing reached the vendor, so it costs nothing). The M50 console counters carry the
+// (nothing reached the vendor, so it costs nothing). The console counters carry the
 // vendor's own usage numbers attributed to the caller. The bearer-never-reaches-the-vendor
 // arm is journal-proven offline at these same bytes (the real vendor's inbound headers are
 // not observable from here) — disclosed deviation.
-//
 // Gated by AgentTokensBillableLiveFactAttribute: skipped with a named reason unless
 // CREDPROX_M53_BILLABLE=1 — the owner's separate go-ahead. Billable calls: a few cents
 // (cheapest model, small max_tokens, fixed short prompt). Disclosed deviation, as in the
-// M46 cell: the docs placeholder is repointed at the loopback stand-in; the meta route is
+// cell: the docs placeholder is repointed at the loopback stand-in; the meta route is
 // never connected because CredProx refuses it before connecting.
 [Collection("AgentTokens")]
 [Trait("Layer", "Live")]
@@ -79,14 +78,14 @@ public sealed class AgentTokensAgentBillableLiveTests
             $"the allowed docs tool never reached the stand-in (count went {docsBefore} -> {_fixture.DocsRequestCount})");
         Assert.False(_fixture.SawBearerToken, "the agent's Entra bearer reached the docs stand-in");
 
-        // 2) The vendor's own usage numbers landed on the meter (M50 parse, console
+        // 2) The vendor's own usage numbers landed on the meter (parse, console
         // exporter) AND the meter has gone quiet. The baseline is NOT the first
         // non-zero batch: batches printed after the mapped agent still carry its
         // own remaining turns (live run 4 at e4e7ff2: baseline 484 was overtaken
         // by the agent's late 1283 batch and step 3 then blamed the unmapped run).
         // Settle first — a pair held unchanged across a full export window,
         // both non-zero (a -1 no-batch never settles; the fold rule refuses
-        // -1) — and only then take the baseline. Failure text builds at
+        // 1) — and only then take the baseline. Failure text builds at
         // failure time.
         var (inputs, outputs) = await LiveHosts.WaitTokenCountersSettled(
             () => (LiveHosts.CounterValue(host.Stdout, "credprox.usage.input_tokens"),
@@ -109,7 +108,7 @@ public sealed class AgentTokensAgentBillableLiveTests
         // counter comparison refuses -1. Because the baseline only formed after two
         // identical consecutive batches, the mapped agent's own late batch can no
         // longer masquerade as movement caused by the unmapped run (live finding
-        // 2026-11-23).
+        //
         var unmovedInputs = LiveHosts.CounterValue(host.Stdout, "credprox.usage.input_tokens");
         var unmovedOutputs = LiveHosts.CounterValue(host.Stdout, "credprox.usage.output_tokens");
         Assert.True(

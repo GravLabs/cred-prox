@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M50 fold LOW-4: the metering reload walk follows the M45 F-5 house pattern — a bad
+/// fold LOW-4: the metering reload walk follows the house pattern — a bad
 /// reload never throws on the reload thread, logs the failure kind only, and the
 /// last-known-good options (bound once, never rebound) stay in force. The walk is armed
 /// by the guard the metering response feature resolves, and the startup validator's
@@ -81,7 +81,7 @@ public sealed class CredProxMeteringReloadGuardTests
     [Fact]
     public void ResponseFeatureEnumeration_ArmsTheReloadWalk()
     {
-        // The R2 startup gate enumerates IResponseFeature before the app serves; that
+        // The startup gate enumerates IResponseFeature before the app serves; that
         // construction resolves the guard and arms the walk. After it, a bad reload is
         // logged and kept — never thrown.
         var configuration = BuildReloadable(MeteringData(), out var provider);

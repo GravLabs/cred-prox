@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.ConformanceTests;
 
 /// <summary>
-/// The built-in token cache runs the plugin authors' cache conformance suite (§5.2
+/// The built-in token cache runs the plugin authors' cache conformance suite (
 /// "Conformance": the same suites, no privileged path).
 /// </summary>
 public sealed class InMemoryTokenCacheConformance : TokenCacheConformanceTests<InMemoryTokenCache>

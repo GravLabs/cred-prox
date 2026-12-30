@@ -4,14 +4,14 @@ using System.Security.Claims;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// The authenticated caller of a proxied request: who presented a valid inbound API key,
+/// The authenticated caller of a proxied request: who presented a valid inbound API key
 /// and which of that caller's keys did
 /// it (callers keep multiple active keys for rotation). Carries no key material.
 /// </summary>
 /// <param name="CallerId">The configured caller identifier.</param>
 /// <param name="KeyId">The identifier of the key that authenticated.</param>
-/// <param name="ClientId">For a caller token (ADR-0004), the application (client)
-/// id the token was issued to — the <c>azp</c>/<c>appid</c> the mapper matched;
+/// <param name="ClientId">For a caller token, the application (client)
+/// id the token was issued to — the <c>azp</c>/<c>appid</c> the mapper matched
 /// <see langword="null"/> on the caller-key path. Part of record equality.</param>
 [Experimental("CREDPROX001")]
 public sealed record CallerIdentity(string CallerId, string KeyId, string? ClientId = null)
@@ -23,7 +23,7 @@ public sealed record CallerIdentity(string CallerId, string KeyId, string? Clien
     public const string KeyIdClaimType = "credprox.keyid";
 
     /// <summary>
-    /// The claim carrying the application (client) id of an authenticating caller token;
+    /// The claim carrying the application (client) id of an authenticating caller token
     /// absent on the caller-key path.
     /// </summary>
     public const string ClientIdClaimType = "credprox.clientid";

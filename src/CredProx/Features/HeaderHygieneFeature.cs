@@ -31,7 +31,7 @@ public sealed class CredProxCoreOptions
 /// The built-in <see cref="Stage.ShapeHeaders"/> feature implementing
 /// header hygiene: the inbound key header never reaches the upstream, the
 /// caller's own <c>Authorization</c> and <c>Cookie</c> are removed on every route
-/// (M45 F-4; a route opts out with metadata <c>CredProx.CallerHeaderStrip = "off"</c>,
+/// (; a route opts out with metadata <c>CredProx.CallerHeaderStrip = "off"</c>
 /// the presented credential is always removed regardless), and the partition header is
 /// removed when the resolved destination declares
 /// <c>StripHeader: true</c>. Runs after destination resolution (which reads the partition
@@ -52,7 +52,7 @@ public sealed class HeaderHygieneFeature : IRequestFeature
     /// <param name="options">The core options carrying the inbound key header name.</param>
     /// <param name="configuration">
     /// The application configuration root. <c>CredProx:CallerAuth:HeaderName</c> (default
-    /// <c>X-CredProx-Key</c>) names the header the caller-auth add-on authenticates with;
+    /// <c>X-CredProx-Key</c>) names the header the caller-auth add-on authenticates with
     /// it is stripped from the outbound request too, whether or
     /// not any add-on is registered — a key presented to a host without caller auth must
     /// not ride upstream either. The core reads the configured name, never a key type.
@@ -88,7 +88,7 @@ public sealed class HeaderHygieneFeature : IRequestFeature
             state.ProxyRequest.Headers.Remove(_callerAuthHeader);
         }
 
-        // M39 (ADR-0004), seam view (ADR-0005): when the winning credential arrived in a
+        // seam view: when the winning credential arrived in a
         // request header, that header IS the credential — the upstream must never see it.
         // Credential attachment runs after this stage and puts the vendor's own value in
         // its place. Paths whose credential is not a header value set no marker, so their
@@ -98,12 +98,12 @@ public sealed class HeaderHygieneFeature : IRequestFeature
             state.ProxyRequest.Headers.Remove(presented.HeaderName);
         }
 
-        // M47 finding F-4: the caller's own Authorization and Cookie are removed on
+        // finding: the caller's own Authorization and Cookie are removed on
         // every route. Credential attachment runs at a later stage, so the credential
         // CredProx attaches — including one placed in the Authorization header — puts
         // the vendor's own value in the stripped slot and survives; the presented
         // credential was already removed above, switch or no switch. A route opts out
-        // with CredProx.CallerHeaderStrip = "off" (ADR-0006: off means off); any other
+        // with CredProx.CallerHeaderStrip = "off" ; any other
         // value strips like every other route.
         if (!IsCallerHeaderStripOff(context))
         {

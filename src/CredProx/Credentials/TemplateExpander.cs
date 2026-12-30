@@ -21,7 +21,7 @@ public static class TemplateExpander
     private const string SecretPrefix = "{secret:";
 
     /// <summary>
-    /// Expands one template value for one credential request: <c>{partition}</c> first,
+    /// Expands one template value for one credential request: <c>{partition}</c> first
     /// then secret references through the credential's own scoped accessor.
     /// </summary>
     /// <param name="template">The configured template value.</param>

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 namespace CredProx;
 
 /// <summary>
-/// Options for caller-token authentication (ADR-0004), bound from <c>CredProx:CallerToken</c>.
+/// Options for caller-token authentication, bound from <c>CredProx:CallerToken</c>.
 /// Validation itself is the stock JWT bearer handler — these are the CredProx-side knobs:
 /// what to validate against, how old a token may be, and which claims carry the client id
 /// and the scopes.
@@ -14,14 +14,14 @@ public sealed class CallerTokenOptions : AuthenticationSchemeOptions
 {
     /// <summary>
     /// The ASP.NET Core authentication scheme of the caller-token validation — the stock
-    /// JWT bearer handler the <c>.AddIdentity()</c> chain call configures from
-    /// <c>CredProx:CallerToken</c> (ADR-0004). The core caller policy accepts this scheme alongside the caller
+    /// JWT bearer handler the <c>.AddIdentity</c> chain call configures from
+    /// <c>CredProx:CallerToken</c>. The core caller policy accepts this scheme alongside the caller
     /// API-key scheme.
     /// </summary>
     public const string Scheme = "CredProxCallerToken";
 
     /// <summary>
-    /// The OIDC authority that issues caller tokens — for Entra,
+    /// The OIDC authority that issues caller tokens — for Entra
     /// <c>https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0</c>. Required: its
     /// published metadata and JWKS are what validate signatures and issuer.
     /// </summary>
@@ -35,12 +35,12 @@ public sealed class CallerTokenOptions : AuthenticationSchemeOptions
 
     /// <summary>
     /// Whether the authority's OIDC metadata must be fetched over https — <c>true</c> by
-    /// default, the real-world setting: Entra and every production issuer publish over https,
+    /// default, the real-world setting: Entra and every production issuer publish over https
     /// and a caller token path that accepts http metadata accepts a forged key set. Set it to
     /// <c>false</c> only in an offline environment whose local issuer stub serves plain-http
-    /// metadata (see a sample's <c>appsettings.Development.json</c>) — and that is enforced,
+    /// metadata (see a sample's <c>appsettings.Development.json</c>) — and that is enforced
     /// not advised: <c>false</c> with any Authority that is not http on a loopback host
-    /// (localhost, 127.0.0.1, ::1) refuses startup naming both keys, so a copied dev setting
+    /// (localhost, 127.0.0.1,::1) refuses startup naming both keys, so a copied dev setting
     /// cannot quietly disable https metadata in production. It reaches the stock handler
     /// only: with the <c>registerScheme</c> swap the host's handler owns transport
     /// trust the same way it owns Authority and Audience.
@@ -72,11 +72,11 @@ public sealed class CallerTokenOptions : AuthenticationSchemeOptions
     public string[] ClientClaimNames { get; set; } = ["azp", "appid"];
 
     /// <summary>
-    /// Claim names carrying the token's scopes, checked in order: <c>roles</c> (app roles,
+    /// Claim names carrying the token's scopes, checked in order: <c>roles</c> (app roles
     /// the client-credentials shape) and <c>scp</c> (delegated user tokens). The raw names
     /// arrive because the caller-token scheme turns the stock JWT bearer handler's inbound
     /// claim mapping off (<c>MapInboundClaims = false</c>) — nothing renames them to the
-    /// long claim types, and another issuer's claim naming is met by configuration here,
+    /// long claim types, and another issuer's claim naming is met by configuration here
     /// not by code. Caller tokens require named rules: a token gets exactly the operations
     /// its roles name; a caller without named rules admits no token.
     /// </summary>

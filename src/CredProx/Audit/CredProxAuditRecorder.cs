@@ -18,7 +18,7 @@ namespace CredProx;
 /// </summary>
 /// <remarks>
 /// Redaction runs before any sink sees the record. Each sink write is bounded by
-/// <see cref="CredProxAuditOptions.SinkTimeout"/> and every failure — exception,
+/// <see cref="CredProxAuditOptions.SinkTimeout"/> and every failure — exception
 /// cancellation or a sink that ignores the token — is logged value-free and abandoned:
 /// audit never fails or delays the caller's request beyond that bound.
 /// </remarks>
@@ -58,7 +58,7 @@ public sealed class CredProxAuditRecorder
         _logger = logger;
 
         // The caller-auth header name is sensitive whatever the configuration says about
-        // redaction — the record must never carry a key value (§5.2:367). The core reads
+        // redaction — the record must never carry a key value. The core reads
         // the configured name (default X-CredProx-Key) from raw configuration; it knows
         // no key type.
         var callerAuthHeader = configuration?["CredProx:CallerAuth:HeaderName"];
@@ -143,7 +143,7 @@ public sealed class CredProxAuditRecorder
             {
                 ["caller"] = identity?.CallerId,
                 ["keyId"] = identity?.KeyId,
-                // Caller tokens only (M39, ADR-0004): the application id the token was
+                // Caller tokens only: the application id the token was
                 // issued to. The token itself is never recorded, anywhere on this path.
                 ["client"] = identity?.ClientId,
                 ["route"] = route?.RouteId,
@@ -172,7 +172,7 @@ public sealed class CredProxAuditRecorder
         }
         catch (Exception ex)
         {
-            // The last net: an audit failure never surfaces to the caller (§5.2).
+            // The last net: an audit failure never surfaces to the caller.
             _logger.LogWarning(ex, "The CredProx audit record for this request could not be written.");
         }
     }

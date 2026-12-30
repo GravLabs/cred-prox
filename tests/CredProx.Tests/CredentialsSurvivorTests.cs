@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the credential providers and placement types: the argument
+/// mutation triage of the credential providers and placement types: the argument
 /// guards of the four exchange providers (which no test called with nulls), the plain-http
 /// allowance on authority metadata, the discovery-failure message source label, the
 /// placement-name defaults behind the attachment interface, the single documented reject
@@ -21,7 +21,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class CredentialsSurvivorTests
 {
-    // ---- provider argument guards -----------------------------------------------------
+    // - provider argument guards -----------------------------------------------------
 
     private static InMemoryTokenCache NewCache() =>
         new(Options.Create(new TokenCacheOptions()), new FakeTimeProvider());
@@ -91,7 +91,7 @@ public sealed class CredentialsSurvivorTests
         Assert.Equal("secrets", error.ParamName);
     }
 
-    // ---- authority discovery: http allowance + failure label ---------------------------
+    // - authority discovery: http allowance + failure label ---------------------------
 
     private const string Audience = "credprox-api";
     private const string WellKnown = "/.well-known/openid-configuration";
@@ -147,7 +147,7 @@ public sealed class CredentialsSurvivorTests
     {
         // The opt-out path (docs/adr/0003): a private-network http IdP is supported once
         // RequireHttpsMetadata is explicitly false, and the metadata still rides the
-        // connection-scoped retriever (M31 triage first exposed both as unobserved).
+        // connection-scoped retriever.
         var (provider, _) = CreateIdp((req, _) => req.RequestUri!.AbsolutePath switch
         {
             WellKnown => Json(HttpDiscoveryDoc),
@@ -256,7 +256,7 @@ public sealed class CredentialsSurvivorTests
     [Fact]
     public async Task DirectJwks_CacheIsNeverAnHttpsBypassAcrossCredentials()
     {
-        // F1 regression (P-7 ruling, same class the manager cache was keyed for): on one
+        // F1 regression: on one
         // singleton provider two credentials share the http JwksUri — one opted out, one
         // default. The default one fails closed in BOTH orders, including after the
         // opted-out one has populated the cache; http-obtained keys must never satisfy
@@ -325,7 +325,7 @@ public sealed class CredentialsSurvivorTests
         Assert.Contains("token-exchange authority", error.Message, StringComparison.Ordinal);
     }
 
-    // ---- registration & options shapes -------------------------------------------------
+    // - registration & options shapes -------------------------------------------------
 
     [Fact]
     public void CredentialTypeRegistration_EmptyTypeName_ThrowsArgumentNamingTypeName()
@@ -394,13 +394,13 @@ public sealed class CredentialsSurvivorTests
         Assert.Contains("static-key credential 'test' does not resolve.", value.Message, StringComparison.Ordinal);
     }
 
-    // ---- attacher reject contract -------------------------------------------------------
+    // - attacher reject contract -------------------------------------------------------
 
     [Fact]
     public void Attacher_HeaderValueOutsideGrammar_TranslatesToArgumentException()
     {
         // One documented reject type for every placement refusal, never a raw BCL
-        // FormatException from the header store (M31 fuzz triage).
+        // FormatException from the header store.
         var error = Assert.Throws<ArgumentException>(
             () => CredentialAttacher.Apply(
                 new HttpRequestMessage(), CredentialLocation.Header, "te", "a b"));
@@ -414,7 +414,7 @@ public sealed class CredentialsSurvivorTests
     {
         // 'Date' is BCL-parsed: the obsolete spelling is re-serialized to RFC 1123 on the
         // wire. A credential must reach the vendor byte-identical, so placement refuses
-        // with the documented reject type (M31 fuzz P-5).
+        // with the documented reject type.
         var error = Assert.Throws<ArgumentException>(
             () => CredentialAttacher.Apply(
                 new HttpRequestMessage(), CredentialLocation.Header, "Date", "Sunday, 06-Nov-94 08:49:37 GMT"));
@@ -435,14 +435,14 @@ public sealed class CredentialsSurvivorTests
         Assert.Contains("x=1%202", query, StringComparison.Ordinal);
     }
 
-    // ---- template expander brace path ---------------------------------------------------
+    // - template expander brace path ---------------------------------------------------
 
     [Fact]
     public async Task TemplateExpander_LiteralBraceBeforeReference_ResolvesOnlyTheReference()
     {
         // A '{' that does not begin '{secret:' is literal text; only the real reference
         // resolves. (The literal-brace guard had no test that distinguished it from
-        // treating every '{' as a reference start — M31 triage.)
+        // treating every '{' as a reference start — triage.)
         var expanded = await TemplateExpander.ExpandAsync(
             "{a{secret:k}b}",
             null,

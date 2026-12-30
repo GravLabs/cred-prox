@@ -5,7 +5,7 @@ namespace CredProx.LiveTests;
 
 /// <summary>
 /// Direct coverage-pin for the GitHubApp stand-in's User-Agent enforcement arm (the
-/// class that hid the product bug of 2026-11-22: GitHub's administrative edge answers a
+/// class that hid the product bug of: GitHub's administrative edge answers a
 /// UA-less request 403 before any credential is read, while every offline cell passed).
 /// The arm existed at merge of the stand-in change; these cells drive it head-on so a
 /// silent removal of the 403 check — or of the enforcement in the shipped

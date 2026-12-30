@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 (M50 row): "unit cells per counter and tag" for the metering instruments.
+/// "unit cells per counter and tag" for the metering instruments.
 /// These cells pin the instrument identity (name, unit) and the fixed tag shape at the
 /// instrument level; the pipeline-level emission (who fills which tags, the byte counts
 /// and the usage gating) is asserted on a real host in
@@ -127,7 +127,7 @@ public sealed class CredProxMeteringInstrumentsTests
         var output = Assert.Single(seen, x => x.Instrument == "credprox.usage.output_tokens" && Equals(x.Tags[MeteringDiagnostics.CallerTag], caller));
         Assert.Equal(7, input.Value);
         Assert.Equal(42, output.Value);
-        // The provider-side attribution axis carries no status class (ADR-0008): a retried
+        // The provider-side attribution axis carries no status class: a retried
         // 5xx must not fragment the token series of the same caller.
         Assert.DoesNotContain(MeteringDiagnostics.StatusClassTag, input.Tags.Keys);
         Assert.DoesNotContain(MeteringDiagnostics.StatusClassTag, output.Tags.Keys);

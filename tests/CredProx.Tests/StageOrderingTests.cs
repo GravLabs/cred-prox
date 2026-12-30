@@ -9,7 +9,7 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// Proves the pipeline orders features by their declared <see cref="Stage"/> regardless
-/// of the order they were registered in (plan §3.5 rule 3).
+/// of the order they were registered in.
 /// </summary>
 public class StageOrderingTests
 {
@@ -48,7 +48,7 @@ public class StageOrderingTests
         }
     }
 
-    // Implements only ApplyAsync: its Stage is the interface default (ShapeResponse, M20).
+    // Implements only ApplyAsync: its Stage is the interface default.
     private sealed class DefaultStageResponseFeature(string name, List<string> log) : IResponseFeature
     {
         public string Name { get; } = name;
@@ -193,7 +193,7 @@ public class StageOrderingTests
         Assert.Equal(["early-escape-hatch", "second", "third-default"], log);
     }
 
-    // ---- M45 security finding F-7: scrub-before-normalise must not rest on
+    // - security finding: scrub-before-normalise must not rest on
     // registration order. A host that registers ErrorNormalisationFeature itself
     // before AddCredProx deduplicates the built-in away, and the host's instance
     // lands FIRST in the resolved sequence — with a stable sort by stage alone it

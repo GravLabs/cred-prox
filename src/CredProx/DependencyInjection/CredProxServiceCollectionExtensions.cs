@@ -17,15 +17,15 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class CredProxServiceCollectionExtensions
 {
     /// <summary>
-    /// The one core registration (ADR-0005 item 5, ADR-0007): the core defaults a host
+    /// The one core registration: the core defaults a host
     /// needs before any add-on — the in-memory <see cref="ITokenCache"/>, the
-    /// configuration-backed secret stack, the core's credential types (<c>StaticKey</c>,
+    /// configuration-backed secret stack, the core's credential types (<c>StaticKey</c>
     /// <c>Hmac</c>, <c>LoginExchange</c>) and the <c>CredProx:Credentials</c> binder — from
     /// one configuration call. Core features work from configuration: a
     /// <c>CredProx:Audit</c> section turns the audit log on, and a caller key hash under
     /// <c>CredProx:Callers</c> registers the caller-key machinery. A host then adds only
-    /// its add-on-package calls — <c>.AddIdentity()</c>, <c>.AddAzure(credential)</c>,
-    /// <c>.AddOperations()</c> — each one chained on the returned builder and carrying its
+    /// its add-on-package calls — <c>.AddIdentity</c>, <c>.AddAzure(credential)</c>
+    /// <c>.AddOperations</c> — each one chained on the returned builder and carrying its
     /// own pieces.
     /// Idempotent: a second call is a no-op, and every registration it performs tolerates
     /// an already-registered stack.
@@ -34,7 +34,7 @@ public static class CredProxServiceCollectionExtensions
     /// <param name="configuration">The application configuration root.</param>
     /// <returns>
     /// A <see cref="CredProxBuilder"/> carrying the services and this configuration — the
-    /// handle each add-on package's chained call extends (ADR-0007 item 5).
+    /// handle each add-on package's chained call extends.
     /// </returns>
     public static CredProxBuilder AddCredProx(
         this IServiceCollection services,
@@ -46,26 +46,22 @@ public static class CredProxServiceCollectionExtensions
         // A host that registered no IConfiguration of its own should resolve the entry's
         // pass. TryAdd keeps a host's own registration — including the web host builder's
         // factory registration; the reverse-proxy leg reads the exact pass from the
-        // marker below, not from this registration (ADR-0007 item 5).
+        // marker below, not from this registration.
         services.TryAddSingleton(configuration);
 
         // The idempotence guard is this marker, not a per-subsystem probe: exactly one
         // execution of the default stack is what "call it once, call it twice" must mean.
-        foreach (var descriptor in services)
+        if (!services.TryAddMarker(new CoreDefaultsRegistered(configuration)))
         {
-            if (descriptor.ServiceType == typeof(CoreDefaultsRegistered))
-            {
-                return new CredProxBuilder(services, configuration);
-            }
+            return new CredProxBuilder(services, configuration);
         }
 
-        services.AddSingleton(new CoreDefaultsRegistered(configuration));
         services.AddCredProxTokenCache();
         services.AddCredProxConfigurationSecrets(configuration);
         services.AddCredProxBuiltInCredentials();
         services.AddCredProxCredentials(configuration);
 
-        // Features in the core work from configuration (ADR-0007): writing the config is
+        // Features in the core work from configuration: writing the config is
         // the setup. A configured audit section turns the audit log on — the sink, its
         // key validation and option binding arrive here, and a typo under a configured
         // section refuses startup exactly as the old explicit call did. A caller key hash
@@ -87,25 +83,17 @@ public static class CredProxServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds the in-memory <see cref="ITokenCache"/> (single-flight per key, early refresh,
+    /// Adds the in-memory <see cref="ITokenCache"/> (single-flight per key, early refresh
     /// short negative cache).
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <param name="configure">Optional configuration of <see cref="TokenCacheOptions"/>.</param>
     /// <returns>The same <paramref name="services"/>, for chaining.</returns>
-    internal static IServiceCollection AddCredProxTokenCache(
-        this IServiceCollection services,
-        Action<TokenCacheOptions>? configure = null)
+    internal static IServiceCollection AddCredProxTokenCache(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddOptions();
         services.TryAddSingleton(TimeProvider.System);
-        if (configure is not null)
-        {
-            services.Configure(configure);
-        }
-
         services.TryAddSingleton<ITokenCache, InMemoryTokenCache>();
         return services;
     }
@@ -160,7 +148,7 @@ public static class CredProxServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrEmpty(typeName);
 
-        // One registration per type name, whoever registers it (M49): the built-in batch
+        // One registration per type name, whoever registers it: the built-in batch
         // now brings the core-resident types, and a host still carrying the old explicit
         // call must not end up with the same type twice — first registration wins.
         foreach (var descriptor in services)
@@ -200,7 +188,7 @@ public static class CredProxServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IPartitionSourceFactory, HeaderPartitionSourceFactory>());
 
-        // The preset source (§3 plugin points): presets written under CredProx:Presets.
+        // The preset source (plugin points): presets written under CredProx:Presets.
         // Since 0.4.0 the library ships no built-in vendor presets — vendor setups live in
         // the samples as explicit config. Hosts contribute their own IPresetSource
         // registrations alongside this one.
@@ -230,9 +218,9 @@ public static class CredProxServiceCollectionExtensions
 
     /// <summary>
     /// Registers the credential types that ship in the core — <c>StaticKey</c>, <c>Hmac</c>
-    /// and <c>LoginExchange</c> (ADR-0007: no outside library, so no cost to a host that
+    /// and <c>LoginExchange</c> (: no outside library, so no cost to a host that
     /// does not use them) — with their startup validators and the shared token client the
-    /// <c>LoginExchange</c> provider rides. The <c>OAuthClientCredentials</c>,
+    /// <c>LoginExchange</c> provider rides. The <c>OAuthClientCredentials</c>
     /// <c>TokenExchange</c> and <c>JwtAssertion</c> types ride <c>CredProx.Identity</c> and
     /// the <c>TokenCredential</c> type rides <c>CredProx.Azure</c>: a credential naming one
     /// of those without its package setup fails startup naming the package and the call.
@@ -256,13 +244,13 @@ public static class CredProxServiceCollectionExtensions
     /// Registers the <see cref="CredProxAuth.CallerPolicy"/> authorization policy for hosts
     /// that run <c>UseAuthentication</c>/<c>UseAuthorization</c> in front of the proxy; the
     /// built-in pipeline enforcement does not depend on it. The policy names both caller
-    /// schemes (ADR-0004): a caller key (the CredProx.CallerKeys add-on) or a caller
+    /// schemes: a caller key (the CredProx.CallerKeys add-on) or a caller
     /// token (the CredProx.CallerTokens add-on) authenticates it. Authenticating an
     /// unregistered scheme is no-result, never a throw, so naming a scheme whose add-on
     /// never registered is safe. <c>AddCredProxCallerAuthentication</c> from
     /// CredProx.CallerKeys registers the policy itself; hosts that authenticate through a
     /// third-party <see cref="ICallerAuthenticator"/> and prefer middleware enforcement
-    /// call this directly. Ordering: host-first, like ADR-0006 — a policy the host already
+    /// call this directly. Ordering: host-first, like — a policy the host already
     /// registered under this name is kept, and a host definition added later replaces the
     /// CredProx one, so the host definition wins in either registration order.
     /// </summary>
@@ -274,7 +262,7 @@ public static class CredProxServiceCollectionExtensions
 
         services.AddAuthorization(options =>
         {
-            // Host-first (ADR-0006 in spirit): a policy the host already registered under
+            // Host-first: a policy the host already registered under
             // this name is kept; a host callback registered later runs later and replaces
             // this one. Either way the host definition wins.
             if (options.GetPolicy(CredProxAuth.CallerPolicy) is null)
@@ -297,9 +285,9 @@ public static class CredProxServiceCollectionExtensions
     /// lists) and registers the built-in <see cref="LoggerAuditSink"/>. From 0.15 a
     /// configured <c>CredProx:Audit</c> section makes <c>AddCredProx(configuration)</c>
     /// call this itself — hosts that still call it explicitly are idempotent. One record per
-    /// CredProx-processed request — forwarded or short-circuited — with caller, key id,
+    /// CredProx-processed request — forwarded or short-circuited — with caller, key id
     /// route, vendor, method, path template, status, latency, response bytes, credential
-    /// name and trace id; never a secret value. Additional sinks (OTel exporters, files,
+    /// name and trace id; never a secret value. Additional sinks (OTel exporters, files
     /// queues) are plain <see cref="IAuditSink"/> registrations; redaction happens in the
     /// core before any sink runs, and a sink failure or hang is bounded and never fails
     /// the request.
@@ -316,7 +304,7 @@ public static class CredProxServiceCollectionExtensions
 
         services.AddLogging();
 
-        // M17 (§3.3): keys the options type does not declare are silently dropped by Bind —
+        // keys the options type does not declare are silently dropped by Bind —
         // rejected here, like the value validators below that already fail startup eagerly.
         ConfigKeyValidator.RejectUnknownKeysAtStartup(configuration, "CredProx:Audit", typeof(CredProxAuditOptions));
 
@@ -329,7 +317,7 @@ public static class CredProxServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers a caller authenticator (ADR-0005): the one public path every
+    /// Registers a caller authenticator: the one public path every
     /// <see cref="ICallerAuthenticator"/> takes, built-in or third-party — there is no
     /// internal shortcut. The caller stage consults registered authenticators in
     /// registration order; the first authenticated-or-refused outcome wins. Registering the
@@ -337,7 +325,7 @@ public static class CredProxServiceCollectionExtensions
     /// </summary>
     /// <remarks>
     /// An authenticator never stands alone: it also registers the core's caller policy —
-    /// the caller registry, the operation allow-list and the scope intersection (ADR-0004).
+    /// the caller registry, the operation allow-list and the scope intersection.
     /// Admitted identities must be configured callers under <c>CredProx:Callers</c>: one
     /// the registry does not know answers 401, and every admitted caller is narrowed to
     /// its named rules. With callers configured and no authenticator registered at all —
@@ -356,7 +344,7 @@ public static class CredProxServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        // The core's caller policy rides with any authenticator (ADR-0004): an
+        // The core's caller policy rides with any authenticator: an
         // authenticator that admits identities without the registry, allow-list and scope
         // intersection would admit them everywhere. All idempotent, so a host that also
         // runs the CredProx.CallerKeys entry point gets one caller policy, not two.
@@ -377,7 +365,7 @@ public static class CredProxServiceCollectionExtensions
         services.AddTransient(sp => sp.GetRequiredService<CallerRegistryProvider>().Current);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, OperationAllowListFeature>());
 
-        // The caller: partition scheme and M15 per-caller budgets (§3.7) ride the one
+        // The caller: partition scheme and per-caller budgets ride the one
         // public authenticator path — inert unless the host configures either. The budget
         // registry is a singleton so windows survive route/cluster churn; a rebind that
         // changes a caller's limits replaces that caller's window (CallerBudgetRegistry).
@@ -390,7 +378,7 @@ public static class CredProxServiceCollectionExtensions
 
         // The caller stage exists exactly when at least one authenticator does: this is the
         // one path that brings it, so a registered authenticator is never consulted by
-        // nothing (ADR-0005).
+        // nothing.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, CallerAuthenticationFeature>());
         return services;
     }
@@ -399,7 +387,7 @@ public static class CredProxServiceCollectionExtensions
     /// Registers a <see cref="ICallerRegistryValidator"/> the core runs over the caller
     /// registry at host start AND on every live configuration rebind — the shared place
     /// where feature packages contribute rules about keys the core itself does not read
-    /// (the token client ids, ADR-0004; the caller-key package does the same). A refused
+    /// (the token client ids,; the caller-key package does the same). A refused
     /// startup stops the host from starting; a refused live rebind keeps the previous
     /// registry serving and logs the reason. A host may also register the validator as a
     /// plain singleton; this extension is the discoverable path.
@@ -451,7 +439,7 @@ public static class CredProxServiceCollectionExtensions
 internal sealed record CoreDefaultsRegistered(IConfiguration Configuration);
 
 /// <summary>Marker: the caller-key machinery registered itself — either through this
-/// assembly's entry scan (ADR-0007) or an explicit <c>AddCredProxCallerAuthentication</c>
+/// assembly's entry scan or an explicit <c>AddCredProxCallerAuthentication</c>
 /// call; whichever runs first wins, the second is a no-op.</summary>
 internal sealed class CallerKeyMachineryRegistered;
 

@@ -1,7 +1,7 @@
-// M56 slice 1b unit 2 part B. Tests-only addition; each cell names the Stryker mutant it kills.
+// unit 2 part B. Tests-only addition; each cell names the Stryker mutant it kills.
 // (part A) or ship as its own file tests/CredProx.Tests/TokenExchangeEndsElsewhereRefusalTests.cs.
 // Throw literals verified same-turn at source: TokenExchangeProvider.cs:281-288 (JWKS site,
-// re-wrapped 294-298 as "could not be retrieved: {msg}") and :400-407 (exchange site).
+// re-wrapped 294-298 as "could not be retrieved: {msg}") and:400-407 (exchange site).
 // Fixture shapes copied from TokenExchangeProviderTests.cs:24-105 (JwksJson, IssueToken, Route).
 using System.Net;
 using System.Security.Cryptography;
@@ -17,7 +17,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M45 finding R-1 at the two TokenExchangeProvider sites: the inbound-validation JWKS fetch
+/// finding at the two TokenExchangeProvider sites: the inbound-validation JWKS fetch
 /// and the exchange POST each refuse a response stamped at another address, before any token
 /// material is consumed.
 /// </summary>
@@ -104,7 +104,7 @@ public sealed class TokenExchangeEndsElsewhereRefusalTests
                 default));
 
         Assert.Contains(EndsElsewherePhrase, ex.Message, StringComparison.Ordinal);
-        Assert.Contains("could not be retrieved", ex.Message, StringComparison.Ordinal); // re-wrap at :294-298
+        Assert.Contains("could not be retrieved", ex.Message, StringComparison.Ordinal); // re-wrap at:294-298
         Assert.Contains("HTTP 200", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.example", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("EVIL-DOWN-TOK", ex.Message, StringComparison.Ordinal);

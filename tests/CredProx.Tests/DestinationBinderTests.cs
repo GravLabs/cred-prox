@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Startup validation of <c>CredProx:Destinations</c> (§3.2/§3.3, §5.2 "Validation"):
+/// Startup validation of <c>CredProx:Destinations</c>:
 /// every misconfiguration is a startup failure naming the destination — never a value —
 /// and a bound destination expands only through an admitted partition.
 /// </summary>

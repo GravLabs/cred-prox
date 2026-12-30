@@ -10,7 +10,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The built-in caller store (§4 Phase B, §5.2 "Caller API keys"): hashed lookup against
+/// The built-in caller store: hashed lookup against
 /// the live registry, expiry, rotation (multiple active keys), and revocation via reload.
 /// </summary>
 public sealed class CallerStoreTests

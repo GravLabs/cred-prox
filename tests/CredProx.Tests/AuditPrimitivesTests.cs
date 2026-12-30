@@ -5,13 +5,13 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the audit primitives: the always-masked header and JSON-field
-/// defaults (each name is a secret-bearing shape the §5.2 list pins), the byte-counting
+/// mutation triage of the audit primitives: the always-masked header and JSON-field
+/// defaults, the byte-counting
 /// response wrapper, and the audit sink-timeout guard.
 /// </summary>
 public sealed class AuditPrimitivesTests
 {
-    // ---- AuditRedactor defaults ----
+    // - AuditRedactor defaults ----
 
     [Theory]
     [InlineData("Authorization")]
@@ -49,7 +49,7 @@ public sealed class AuditPrimitivesTests
             () => AuditRedactor.Redact(null!, AuditRedactor.DefaultRedactHeaders, AuditRedactor.DefaultRedactJsonFields));
     }
 
-    // ---- CountingResponseBodyStream ----
+    // - CountingResponseBodyStream ----
 
     [Fact]
     public void CountingStream_WriteOnlyShape()
@@ -122,7 +122,7 @@ public sealed class AuditPrimitivesTests
         }
     }
 
-    // ---- CredProxAuditOptions ----
+    // - CredProxAuditOptions ----
 
     [Fact]
     public void SinkTimeout_MustBePositive()

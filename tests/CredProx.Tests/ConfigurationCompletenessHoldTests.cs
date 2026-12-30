@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The configuration completeness hold (lead ruling 2026-11-27 18:03Z with its additions):
+/// The configuration completeness hold:
 /// while a watched JSON file is incomplete - its last load failed, its data cleared - CredProx
 /// holds every registry rebind and freezes the secret snapshot, so one bad save followed by an
 /// unrelated provider reload (the d6 lever-2 + Key Vault tick shape the witness cell recorded)
@@ -25,7 +25,7 @@ namespace CredProx.Tests;
 /// covered. Non-file providers are out of scope: the Key Vault provider keeps its data on a
 /// failed poll (d5), so it can never be incomplete in this sense.
 /// RED before / GREEN after where they apply; the parse-OK-invalid-save guard (generalized 4b,
-/// ruling 17:46Z) is expected GREEN throughout.
+/// is expected GREEN throughout.
 /// </summary>
 public sealed class ConfigurationCompletenessHoldTests : IDisposable
 {
@@ -229,7 +229,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Single(logs.Entries, IsRecovery);
     }
 
-    // Addition (1)+(ruling 1): a host that set OnLoadException itself keeps its handler -
+    // Addition (1)+: a host that set OnLoadException itself keeps its handler -
     // CredProx chains, it does not replace - and the hold still engages.
     [Fact]
     public async Task HostSetOnLoadExceptionHandler_IsStillCalled_AndHoldEngages()
@@ -262,7 +262,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Equal("v1", await secrets.GetSecretAsync("contoso-key", default));
     }
 
-    // Ruling 4 (17:46Z) guard: a save that PARSES but fails to rebind is NOT the incomplete
+    // Ruling 4 guard: a save that PARSES but fails to rebind is NOT the incomplete
     // shape - the load completed, so the snapshot advances and the existing failed-rebind path
     // runs. Expected GREEN before and after.
     [Fact]

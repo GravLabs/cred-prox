@@ -7,7 +7,7 @@ namespace CredProx;
 /// Two rules make the traversal variants fail closed:
 /// <list type="bullet">
 /// <item><see cref="IsSafePath"/> rejects any path carrying traversal or encoding tricks
-/// — dot segments (a matrix parameter does not disguise one: <c>..;x</c> is refused like
+/// dot segments (a matrix parameter does not disguise one: <c>..;x</c> is refused like
 /// <c>..</c>), empty segments, backslashes, control characters, or percent-escapes of
 /// <c>/</c>, <c>\</c>, <c>.</c> and <c>%</c> in the raw target — before any pattern is
 /// consulted, so <c>/a/../admin</c>, <c>/a%2Fadmin</c>, <c>%2e%2e</c>, <c>/a//admin</c> and
@@ -96,7 +96,7 @@ internal static class PathPatterns
     }
 
     /// <summary>
-    /// Whether <paramref name="decodedPath"/> matches <paramref name="pattern"/> (ordinal,
+    /// Whether <paramref name="decodedPath"/> matches <paramref name="pattern"/> (ordinal
     /// case-sensitive). Assumes both passed <see cref="IsSafePath"/>-style checks.
     /// </summary>
     /// <param name="decodedPath">The decoded, PathBase-stripped request path.</param>

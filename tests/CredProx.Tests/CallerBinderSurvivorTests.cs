@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="CallerBinder"/>: the rebind null guard, the
+/// mutation triage of <see cref="CallerBinder"/>: the rebind null guard, the
 /// duplicate-KeyId short-circuit (one error per defect, never a cascade), the
 /// non-negative budget boundary (zero is legal), and the unknown-key guidance tail
 /// that explains why an unknown key is a hazard, not a typo.

@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 (M50 row): SSE framing units — every boundary spelling, the oversized-event
+/// SSE framing units — every boundary spelling, the oversized-event
 /// skip-recovery (including a terminator split across chunks while skipping), and the
 /// cumulative <c>output_tokens</c> last-seen-wins rule. The reader only ever sees copies
 /// (byte identity of the forwarded stream is a pipeline-level cell); these cells pin
@@ -65,7 +65,7 @@ public sealed class CredProxMeteringSseReaderTests
     [Fact]
     public void NonPositiveTokenCounts_AreNotReported()
     {
-        // M50 fold LOW-1: a non-positive count is not a report — nothing is recorded, so a
+        // fold LOW-1: a non-positive count is not a report — nothing is recorded, so a
         // hostile or buggy vendor body can never drive a monotonic counter down.
         var (input, output) = Feed(new AnthropicSseUsageReader(),
             """data: {"type":"message_start","message":{"usage":{"input_tokens":-5,"output_tokens":-7}}}""" + "\n\n"
@@ -83,7 +83,7 @@ public sealed class CredProxMeteringSseReaderTests
     [Fact]
     public void UsageOutsideTheDocumentedShape_IsIgnored_DocumentedShapeStillCounts()
     {
-        // M50 fold LOW-2: only root-on-message_delta and message.usage-on-message_start are
+        // fold LOW-2: only root-on-message_delta and message.usage-on-message_start are
         // the provider's report. Decoys carry large counts so an applied decoy is provable:
         // depth-3 inside a tool result, a wrong branch on message_start, and a typeless event.
         var text = """data: {"type":"message_delta","content_block":{"tool_result":{"usage":{"input_tokens":99999,"output_tokens":99999}}},"usage":{"input_tokens":10,"output_tokens":20}}""" + "\n\n"
@@ -184,7 +184,7 @@ public sealed class CredProxMeteringSseReaderTests
     public void ConstructionStaysCheapUntilBytesArrive()
     {
         // The usage opt-in constructs every registered reader per response to probe
-        // CanRead (M50 bench finding): the 64 KB frame must only materialise once a
+        // CanRead: the 64 KB frame must only materialise once a
         // chunk really carries bytes, or every usage-opted JSON response pays for it.
         GC.GetAllocatedBytesForCurrentThread(); // settle the measuring machinery
         var before = GC.GetAllocatedBytesForCurrentThread();

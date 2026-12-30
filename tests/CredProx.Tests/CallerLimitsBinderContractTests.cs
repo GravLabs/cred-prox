@@ -8,12 +8,12 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M48 watch-list action for <see cref="CallerLimits"/> and <see cref="CallerClusterLimits"/>:
+/// watch-list action for <see cref="CallerLimits"/> and <see cref="CallerClusterLimits"/>:
 /// the budget knobs were covered through config paths, but nothing named these two types, which
 /// freeze public in 1.0. Direct binder-level cells pin their shipped contract: the type defaults
 /// (0 permits = budget off; the 1-minute window; null cluster members inherit), case-insensitive
 /// cluster keys, the interval-only override shape, and the strict parse rules that refuse signed,
-/// fractional or non-positive values instead of silently widening a caller's budget (§3.7).
+/// fractional or non-positive values instead of silently widening a caller's budget.
 /// </summary>
 public sealed class CallerLimitsBinderContractTests
 {
@@ -113,6 +113,19 @@ public sealed class CallerLimitsBinderContractTests
 
         Assert.Contains(ex.Failures, f => f.Contains(
             $"Limits:Clusters:c1:Interval '{interval}', which must be a positive TimeSpan", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ClusterInterval_AboveTheYearCap_IsRefusedAtBind()
+    {
+        var ex = Assert.Throws<OptionsValidationException>(() => Bind(new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash("v1"),
+            ["CredProx:Callers:app-a:Limits:Clusters:c1:Interval"] = "400.00:00:00",
+        }).Bind());
+
+        Assert.Contains(ex.Failures, f => f.Contains("400.00:00:00", StringComparison.Ordinal));
     }
 
     private static CallerBinder Bind(Dictionary<string, string?> entries)

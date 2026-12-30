@@ -1,6 +1,6 @@
 namespace CredProx.LiveTests;
 
-// The MicrosoftGraph vendor's machine-local contract (plan M46 unit 3): one
+// The MicrosoftGraph vendor's machine-local contract: one
 // variable, TENANT_ID, in the central ~/.config/credprox-live/live.env at mode
 // exactly 600 (the value is shared with agenttokens and aca).
 // A tenant id is not a secret, but it stays out of committed text and PASS lines

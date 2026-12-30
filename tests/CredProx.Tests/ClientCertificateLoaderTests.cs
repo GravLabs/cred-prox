@@ -5,10 +5,10 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// <see cref="ClientCertificateLoader"/> (§3.2 <c>"ClientCertificate": "secret:..."</c>):
+/// <see cref="ClientCertificateLoader"/>:
 /// base64 PFX and PEM bundles load, encrypted keys need the right password, and every
 /// failure names the reference and the failure kind — never the value, the password or
-/// key material (§5.2 "Connections").
+/// key material.
 /// </summary>
 public sealed class ClientCertificateLoaderTests
 {

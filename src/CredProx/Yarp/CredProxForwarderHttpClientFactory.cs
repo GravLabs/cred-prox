@@ -20,11 +20,11 @@ namespace CredProx;
 /// outermost).
 /// </summary>
 /// <remarks>
+/// <para>
 /// Not sealed: subclassing this factory is the supported extension point — override
 /// <c>ConfigureHandler</c>/<c>WrapHandler</c> around the
 /// CredProx composition, or call <see cref="ComposePipeline"/> over a custom transport.
-/// </remarks>
-/// <remarks>
+/// </para>
 /// <para>
 /// Certificate rotation and identity: YARP recreates a cluster's client when it next calls
 /// <c>CreateClient</c>, which happens on a configuration reload. A stamp of
@@ -76,7 +76,7 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
         }
 
         // The stamp decides on the NEW config's identity: the connection OBJECT plus its
-        // version. A switch between connections, a repoint at a different secret reference,
+        // version. A switch between connections, a repoint at a different secret reference
         // a removal of the Connection metadata, or a rotation all change it — object
         // identity catches every reload that replaced the connection object, even when the
         // replacement's version restarts at 1 and collides with the old stamp's. A cluster
@@ -168,7 +168,7 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
         // The response dispatcher sits above the refresh handler: features run once per
         // caller-visible response — the 401 an internal refresh discards is never
         // dispatched — and the reshaped response is what YARP then copies to the caller
-        // (M20, plan §8.2). A host without the pipeline registered (a bare factory
+        //A host without the pipeline registered (a bare factory
         // composition) has no response features to run and skips the dispatcher.
         if (_services.GetService<CredProxPipeline>() is { } pipeline)
         {
@@ -214,7 +214,7 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
             return null;
         }
 
-        // Resolved per call: in a configured host this is the live (reload-aware) registry,
+        // Resolved per call: in a configured host this is the live (reload-aware) registry
         // so a connection added by a reload is usable without restarting the proxy.
         var connections = _services.GetService<ConnectionRegistry>();
         return connections is not null && connections.TryGet(name, out var connection)

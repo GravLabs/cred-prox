@@ -30,7 +30,7 @@ namespace CredProx;
 /// <para>
 /// It also owns the default User-Agent for the whole <c>credprox-token</c> name space —
 /// the plain client and every <c>credprox-token:&lt;name&gt;</c> client alike (product
-/// bug 2026-11-22: GitHub answers a UA-less token exchange 403 at its administrative
+/// bug: GitHub answers a UA-less token exchange 403 at its administrative
 /// edge, before any credential is read). The stamp is appended after the client's own
 /// configuration and stamps only when the request carries no User-Agent, so a host's
 /// explicit value always wins; the plain client's primary handler stays whatever the
@@ -78,13 +78,13 @@ public sealed class CredProxTokenClientFilter : IHttpMessageHandlerBuilderFilter
             connection.Refresh();
             builder.PrimaryHandler = new SocketsHttpHandler
             {
-                // Credential acquisition never follows redirects (M45 security finding F-1):
-                // a 3xx from a token/metadata endpoint must reach the provider as a refusal,
+                // Credential acquisition never follows redirects:
+                // a 3xx from a token/metadata endpoint must reach the provider as a refusal
                 // not as some other host's response.
                 AllowAutoRedirect = false,
                 SslOptions = { ClientCertificates = new X509Certificate2Collection(connection.Certificate) },
             };
-            builder.AdditionalHandlers.Add(new CredProxRedirectGuard());
+            builder.AdditionalHandlers.Add(new RedirectRefusingHandler(RedirectRefusingHandler.CredentialRefusal));
             builder.AdditionalHandlers.Add(new CredProxUserAgentHandler());
         };
     }

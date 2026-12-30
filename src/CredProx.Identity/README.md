@@ -4,8 +4,8 @@ Identity credential families for [CredProx](https://github.com/GravLabs/cred-pro
 one package (ADR-0007) — you install it for the Microsoft identity libraries it brings:
 
 - **Outbound credential types** — `OAuthClientCredentials`, `TokenExchange` and
-  `JwtAssertion` with their options and validators (docs/adr/0002, docs/adr/0003 for the
-  inbound-token rules; the M38 token-lifetime policy and the per-(credential, partition)
+  `JwtAssertion` with their options and validators (the
+  inbound-token rules, the token-lifetime policy and the per-(credential, partition)
   cache ride the core's shared token cache).
 - **Inbound caller (agent) tokens** — agents present short-lived OIDC access tokens
   instead of stored secrets; the stock JWT bearer handler validates them under the

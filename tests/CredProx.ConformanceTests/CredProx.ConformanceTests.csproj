@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- M63: the conformance suite runs on both shipped frameworks (owner, 2026-12-10). -->
+    <!-- The conformance suite runs on both shipped frameworks. -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

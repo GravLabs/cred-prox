@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// The token cache hot paths (plan §3.3): the lock-guarded fresh-token fast path every
+/// The token cache hot paths: the lock-guarded fresh-token fast path every
 /// proxied request takes on a warm key, and the single-flight gate when a cold key is
 /// hit by many requests at once — one fetch, everyone else waits and reads.
 /// </summary>

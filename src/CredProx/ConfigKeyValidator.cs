@@ -96,7 +96,7 @@ internal static class ConfigKeyValidator
         {
             var childPath = path is null ? child.Key : path + ":" + child.Key;
 
-            // A key owned by another binder (a fixed CredProx subsection): legitimate block,
+            // A key owned by another binder (a fixed CredProx subsection): legitimate block
             // and its own binder validates what is inside it.
             if (trustedNames is not null && trustedNames.Contains(child.Key))
             {
@@ -135,7 +135,7 @@ internal static class ConfigKeyValidator
                 // A dictionary of typed options (Throttling/Resilience Clusters): the keys
                 // stay user-defined (cluster names), but each entry is bound from that
                 // section into the value type — so the entry's own keys are checked against
-                // it (M17: a per-cluster field typo must not bind to nothing either).
+                // it (: a per-cluster field typo must not bind to nothing either).
                 foreach (var entry in child.GetChildren())
                 {
                     RejectRecursive(
@@ -146,9 +146,9 @@ internal static class ConfigKeyValidator
             else if (TryGetListItem(childType, out var itemType) && !IsBindableComplex(itemType))
             {
                 // A list of scalars (Allowed, IncludeHeaders, the kill switch's id lists):
-                // the binder reads indices as elements and ignores every other child key,
+                // the binder reads indices as elements and ignores every other child key
                 // and a block under an index drops the element's value — both are silent
-                // drops (M18: the kill switch must not be silently unarmed by a key that
+                // drops (: the kill switch must not be silently unarmed by a key that
                 // looks like a dictionary entry, Clusters:acme = true).
                 foreach (var entry in child.GetChildren())
                 {
@@ -168,7 +168,7 @@ internal static class ConfigKeyValidator
                 // A scalar (string, enum, TimeSpan, …) takes a single value; the binder reads
                 // the value and drops any children. A block written under a scalar — a
                 // Partition-shaped "Scope": { "From": … } — would lose both the value and the
-                // block in silence, the exact class M16 closes. Leaf arrays and dictionaries
+                // block in silence, the exact class closes. Leaf arrays and dictionaries
                 // are exempt: their children are values or user-defined keys, which is what
                 // the binder consumes there.
                 AddScalarNestingError(errors, entity, childPath, child);
@@ -194,7 +194,7 @@ internal static class ConfigKeyValidator
                 continue; // indexer: not a bindable configuration key
             }
 
-            // The binder writes a property when it has a public setter (a getter is not needed),
+            // The binder writes a property when it has a public setter (a getter is not needed)
             // or in place when it is a get-only collection/dictionary/complex object. A get-only
             // computed scalar (OAuth's Location/Name/Prefix) is neither — writing it in config
             // does nothing, so it is rejected like any other unknown key.
@@ -224,7 +224,7 @@ internal static class ConfigKeyValidator
             .Any(p => p.SetMethod?.IsPublic == true);
     }
 
-    // Whether the binder can write a value into a get-only property of this type (collections,
+    // Whether the binder can write a value into a get-only property of this type (collections
     // dictionaries and complex objects it populates in place), as opposed to a get-only scalar.
     private static bool BinderCanPopulate(Type type)
     {

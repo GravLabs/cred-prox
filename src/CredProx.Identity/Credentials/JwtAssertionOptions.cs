@@ -16,7 +16,7 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
 
     /// <summary>
     /// The signing key: a <c>secret:</c> reference or a literal holding a PEM-encoded
-    /// private key (PKCS#8). Mutually exclusive with <see cref="SigningCertificate"/>;
+    /// private key (PKCS#8). Mutually exclusive with <see cref="SigningCertificate"/>
     /// one of the two is required.
     /// </summary>
     public string? SigningKey { get; set; }
@@ -62,7 +62,7 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     public string? ClientId { get; set; }
 
     /// <summary>
-    /// The <c>scope</c> value: sent as a form parameter for the exchange by default;
+    /// The <c>scope</c> value: sent as a form parameter for the exchange by default
     /// carried inside the signed assertion instead when <see cref="ScopeInAssertion"/> is on.
     /// </summary>
     public string? Scope { get; set; }
@@ -88,7 +88,7 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     /// Default <c>expires_in</c>. Parsed as a JSON number independently of the machine
     /// culture; a finite positive value sets the lifetime. Zero and an empty string are
     /// ABSENT (the empty string logs one warning per credential) and fall through to
-    /// <see cref="ExpiresAtField"/> and then <see cref="DefaultLifetime"/>. A negative,
+    /// <see cref="ExpiresAtField"/> and then <see cref="DefaultLifetime"/>. A negative
     /// non-finite, thousands-grouped or otherwise non-numeric value is a protocol violation:
     /// it gives way to a usable <see cref="ExpiresAtField"/> expiry, but
     /// otherwise rejects the response with nothing cached. An accepted lifetime
@@ -97,8 +97,8 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     public string? ExpiresInField { get; set; } = "expires_in";
 
     /// <summary>
-    /// The JSON field carrying an absolute expiry (GitHub App's <c>expires_at</c>);
-    /// consulted when <see cref="ExpiresInField"/> is absent or unusable (zero, negative,
+    /// The JSON field carrying an absolute expiry (GitHub App's <c>expires_at</c>)
+    /// consulted when <see cref="ExpiresInField"/> is absent or unusable (zero, negative
     /// non-finite or unparseable). Read culture-invariantly: an offset-less text value is
     /// UTC (never host-local), a JSON number is epoch seconds, and a present-but-unparseable
     /// value falls back with one warning per credential. An expiry already at or before
@@ -112,7 +112,7 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     /// <summary>
     /// Lifetime assumed when the response carries no usable expiry: no expiry field, an
     /// <see cref="ExpiresInField"/> that is zero or an empty string, and no usable
-    /// <see cref="ExpiresAtField"/>. An unusable-but-invalid value (negative, non-finite,
+    /// <see cref="ExpiresAtField"/>. An unusable-but-invalid value (negative, non-finite
     /// thousands-grouped, non-numeric) does not fall back; it rejects the response when no
     /// expiry field resolved. <see cref="DefaultLifetime"/> itself is never capped.
     /// Default one hour.
@@ -166,14 +166,14 @@ public enum JwtAssertionAlgorithm
 public enum JwtAssertionExchange
 {
     /// <summary>
-    /// OAuth <c>client_assertion</c> (<c>private_key_jwt</c>, RFC 7523 §2.2):
+    /// OAuth <c>client_assertion</c>:
     /// <c>grant_type=client_credentials</c> plus <c>client_assertion_type</c> and
     /// <c>client_assertion</c> form fields.
     /// </summary>
     ClientAssertion,
 
     /// <summary>
-    /// JWT bearer grant (RFC 7523 §2.1, Salesforce/Google style):
+    /// JWT bearer grant:
     /// <c>grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer</c> plus the
     /// <c>assertion</c> form field.
     /// </summary>

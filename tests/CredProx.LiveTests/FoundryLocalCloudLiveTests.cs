@@ -6,9 +6,9 @@ using Xunit.Abstractions;
 namespace CredProx.LiveTests;
 
 // A cell that spends ONE tiny billable Anthropic call through the FoundryLocalCloud
-// sample's cloud route — opt-in only, like the M53 billable cell: the shared runner
+// sample's cloud route — opt-in only, like the billable cell: the shared runner
 // gate (marker naming the foundrylocal leg, marker-only — this path reaches Entra
-// nowhere), the explicit go-ahead CREDPROX_M54_BILLABLE=1 (owner-approved for M54),
+// nowhere), the explicit go-ahead CREDPROX_M54_BILLABLE=1,
 // and an ANTHROPIC_API_KEY in the live env. Any one missing skips loudly; a bare or
 // filtered dotnet test never carries the marker even with the other two present.
 public sealed class FoundryLocalCloudBillableLiveFactAttribute : FactAttribute, ILiveFactAttribute
@@ -25,7 +25,7 @@ public sealed class FoundryLocalCloudBillableLiveFactAttribute : FactAttribute, 
         }
         if (Environment.GetEnvironmentVariable("CREDPROX_M54_BILLABLE") != "1")
         {
-            Skip = "billable by design: set CREDPROX_M54_BILLABLE=1 to spend one tiny Anthropic messages call (owner-approved for M54, the lead runs it)";
+            Skip = "billable by design: set CREDPROX_M54_BILLABLE=1 to spend one tiny Anthropic messages call (the lead runs it)";
         }
         else if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")))
         {
@@ -36,7 +36,7 @@ public sealed class FoundryLocalCloudBillableLiveFactAttribute : FactAttribute, 
 
 // The cloud leg of the local-plus-cloud sample, all on the runner's single model
 // predicate: the billable dual caller reaches Anthropic with 200 on its own
-// messages call (the free models list picks the model id, as in M53), the
+// messages call, the
 // local-only caller is refused 403 on the cloud route by its operation list yet
 // still reaches the local route with the runner-validated model — proof the
 // refusal is the route choice and not a dead path. One billable call, four
@@ -94,7 +94,7 @@ public sealed class FoundryLocalCloudLiveTests : IAsyncLifetime
             ["CredProx__Callers__live-cloud__Operations__1__Methods__0"] = "POST",
             ["CredProx__Callers__live-cloud__Operations__1__Paths__0"] = "/cloud/v1/messages/**",
             // the free models list on the cloud route picks the model id (as in
-            // M53) so no Anthropic model name is ever a copied constant here
+            // so no Anthropic model name is ever a copied constant here
             ["CredProx__Callers__live-cloud__Operations__2__Route"] = "anthropic",
             ["CredProx__Callers__live-cloud__Operations__2__Methods__0"] = "GET",
             ["CredProx__Callers__live-cloud__Operations__2__Paths__0"] = "/cloud/v1/models",
@@ -139,7 +139,7 @@ public sealed class FoundryLocalCloudLiveTests : IAsyncLifetime
             90);
 
         // The free models list picks the Anthropic model id (no tokens, nothing
-        // billable — the M53 discipline).
+        // billable — the discipline).
         var models = await client.SendAsync(Keyed(HttpMethod.Get, "/cloud/v1/models", _dualKey));
         var modelsBody = await models.Content.ReadAsStringAsync();
         var modelsStatus = (int)models.StatusCode;
@@ -185,7 +185,7 @@ public sealed class FoundryLocalCloudLiveTests : IAsyncLifetime
             $"the local-only caller was not refused on the cloud route with 403 but with {refusedStatus}; sanitized response body:\n" +
             SecretLeakScanner.Sanitize(refusedBody, secrets));
 
-        // ...and the same caller still reaches the local route with the
+        //.and the same caller still reaches the local route with the
         // runner-validated model - the refusal is this route, not this caller
         // being dead weight.
         var local = Keyed(HttpMethod.Post, "/gateway/v1/chat/completions", _localKey);

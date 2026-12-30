@@ -6,7 +6,7 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// Mutation-triage kill cells for the escaped-scrubbing family of <see cref="SecretScrubber"/>:
-/// the JSON-escape detector, the per-batch cap hold-back (R-3), the undecided-escape-tail and
+/// the JSON-escape detector, the per-batch cap hold-back, the undecided-escape-tail and
 /// high-surrogate chain guards, the surrogate-pair split protection, the UTF-8 encoder's
 /// boundaries, and IsHex's digit classes. Each expectation is the documented contract of the
 /// real code: a decoded secret is found only as the character it decodes to; a trailing partial

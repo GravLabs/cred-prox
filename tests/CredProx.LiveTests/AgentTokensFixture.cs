@@ -179,7 +179,7 @@ public sealed class AgentTokensFixture : IDisposable
         return new LiveHosts.RunningHost(process);
     }
 
-    // The shipped agent client as its own process (M53 billable live cell): it mints its
+    // The shipped agent client as its own process: it mints its
     // OWN Entra token from the AGENT_* env the caller passes — the real end-to-end shape.
     // Unlike the host this is a short run: the cell waits for exit and reads the transcript.
     public LiveHosts.RunningHost StartAgent(Dictionary<string, string> env)

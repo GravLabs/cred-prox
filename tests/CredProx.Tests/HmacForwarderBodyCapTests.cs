@@ -18,12 +18,12 @@ namespace CredProx.Tests;
 /// The HMAC size cap on the REAL forwarder path, where the body length is unknown:
 /// the signing stage counts bytes from the request stream itself, so the verdicts
 /// must come from that count alone.
-///   - a chunked (unknown-length) body OVER the cap answers
-///     <c>413 credprox.body_too_large_to_sign</c> and nothing reaches the upstream —
-///     the counted read consumes the inbound body, so a missed overrun could not be
-///     caught downstream;
-///   - a streamed body whose counted length is EXACTLY the cap is a legal body: it is
-///     signed and forwarded whole, with its measured length on the wire.
+/// a chunked (unknown-length) body OVER the cap answers
+/// <c>413 credprox.body_too_large_to_sign</c> and nothing reaches the upstream —
+/// the counted read consumes the inbound body, so a missed overrun could not be
+/// caught downstream;
+/// a streamed body whose counted length is EXACTLY the cap is a legal body: it is
+/// signed and forwarded whole, with its measured length on the wire.
 /// </summary>
 public sealed class HmacForwarderBodyCapTests : IDisposable
 {

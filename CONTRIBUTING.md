@@ -96,8 +96,11 @@ public API is stable within a minor version (`0.x.*`); API still settling carrie
 
 ## Code rules that CI enforces
 
+The full set of code standards, with the reason for each, is in [docs/code-standards.md](docs/code-standards.md). The ones CI enforces:
+
 - `Nullable` and `ImplicitUsings` on; **warnings are errors**; XML docs on every public
   member (missing docs are warnings, and warnings are errors).
+- Every `await` in library code uses `.ConfigureAwait(false)` (analyzer CA2007, an error under `src/`).
 - **Error messages, logs and audit records must never contain secret values** — only
   names and references. This is tested (`tests/CredProx.SecurityTests`); new code paths
   that touch secrets need a matching leak check.

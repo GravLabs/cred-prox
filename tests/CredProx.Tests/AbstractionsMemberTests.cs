@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Executes the Abstractions members through their public shape. The M49 package split moved
+/// Executes the Abstractions members through their public shape. The package split moved
 /// these types out of the core assembly, where internal callers used to run them as part of
 /// core behavior; behavior tests elsewhere still exercise the same code paths through them,
 /// but nothing inside the new assembly's coverage scope runs them any more. These pins

@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="ClientCertificateLoader"/>: the raw-value guard, the
+/// mutation triage of <see cref="ClientCertificateLoader"/>: the raw-value guard, the
 /// inner failure kind and diagnosis text (the wrapper names only the kind), chain
 /// re-encoding between certificate blocks, the private-key block selection, and the
 /// encrypted-key password paths.

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CredProx.LiveTests;
 
-// Witness for the VAULT-STATE read-back family (post-release item 1, 2026-11-25):
+// Witness for the VAULT-STATE read-back family:
 // the list-deleted read-back in the two round-2-era destroy scripts and the aca
 // destroy arm has THREE states, and the fail-open one is the bug this family
 // pins: the old two-arm shape printed PURGED whenever list-deleted could not

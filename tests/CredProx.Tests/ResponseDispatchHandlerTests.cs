@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M20 dispatcher's own contract (review F1 included): the settled response is
+/// The dispatcher's own contract (review F1 included): the settled response is
 /// published to the features, requests without CredProx state pass through, and the
 /// fail-closed path neither forwards bytes nor leaks the abandoned upstream response.
 /// </summary>

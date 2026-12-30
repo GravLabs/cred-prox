@@ -26,7 +26,7 @@ namespace CredProx;
 /// <para>
 /// Deliberate pass-throughs, each byte-identical: non-error statuses, <c>HEAD</c>
 /// responses, <c>text/event-stream</c> bodies, non-text or unknown content types, a
-/// declared charset outside the losslessly-decodable set (anything but absent,
+/// declared charset outside the losslessly-decodable set (anything but absent
 /// UTF-8 or US-ASCII — decoding those to text would corrupt the embed), undecodable
 /// or chained content encodings, and — with a warning — bodies beyond
 /// <c>MaxNormalisedBodyBytes</c> (never truncated into the document, never buffered
@@ -98,7 +98,7 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
 
         if (context.Features.Get<ScrubRefusalMarker>() is not null)
         {
-            return; // M47 F-3: a scrubber refusal is already CredProx's own problem shape
+            return; // a scrubber refusal is already CredProx's own problem shape
         }
 
         if (HttpMethods.IsHead(context.Request.Method))
@@ -243,10 +243,7 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
     {
         LogTooLarge();
         var passthrough = new StreamContent(new PrefixThenRestStream(rawPrefix.ToArray(), original));
-        foreach (var (name, values) in content.Headers)
-        {
-            passthrough.Headers.TryAddWithoutValidation(name, values);
-        }
+        passthrough.Headers.CopyHeadersFrom(content.Headers);
 
         response.Content = passthrough;
         return null;
@@ -282,13 +279,13 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
     }
 
     /// <summary>
-    /// Embeds the vendor payload as structured JSON when it is JSON — lenient parsing,
+    /// Embeds the vendor payload as structured JSON when it is JSON — lenient parsing
     /// and any failure degrades to the raw text member (never an error, never a
     /// mangled lie). Only obvious JSON documents are attempted; text and HTML stay text.
     /// </summary>
     private static JsonElement? TryParseJson(string text)
     {
-        var trimmed = text.AsSpan().TrimStart();
+        var trimmed = text.AsSpan().TrimStart().TrimStart('\uFEFF');
         if (trimmed.IsEmpty || (trimmed[0] != '{' && trimmed[0] != '['))
         {
             return null;

@@ -21,9 +21,9 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 outcome D (verdict F2): <c>CredProx:CallerToken:MaxTokenAge</c> was an armed,
+/// outcome D (verdict F2): <c>CredProx:CallerToken:MaxTokenAge</c> was an armed,
 /// documented knob that nothing read — a token issued 2 h ago inside its own expiry passed
-/// with <c>MaxTokenAge=00:15:00</c>. Enforcement is CredProx-side (the architect's F2 ruling,
+/// with <c>MaxTokenAge=00:15:00</c>. Enforcement is CredProx-side (the architect's F2,
 /// moved to the authentication stage in fold 2 so a host-registered mapper cannot drop it):
 /// the caller-authentication stage rejects a token whose raw <c>iat</c> is older than
 /// <c>MaxTokenAge + 5 min</c> — the clock skew the JWT bearer handler itself permits by
@@ -293,7 +293,7 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
     [Fact]
     public async Task CustomMapper_StaleIat_MaxTokenAge_StillRejected_401()
     {
-        // D-F1 (verdict D, ruling 00:45Z): the bound belongs to CredProx's
+        // D-F1: the bound belongs to CredProx's
         // authentication stage, not to the replaceable default mapper. A host mapper
         // that never looks at iat must not drop it — 2 h old token, 15 min limit.
         var host = StartHost("00:15:00", customMapper: true);
@@ -336,7 +336,7 @@ public sealed class CallerTokenMaxTokenAgeTests : IAsyncLifetime
         await host.StopAsync();
     }
 
-    // The two :121 boundary comparisons, pinned exactly — the clock seam.
+    // The two:121 boundary comparisons, pinned exactly — the clock seam.
     // The real-clock cells above leave a 30 s slack on each side, which is why both
     // equality mutations survived (coverage-map area 2: "exact-boundary comparison skew
     // on a continuous clock with no seam"). With the injected clock parked on a whole

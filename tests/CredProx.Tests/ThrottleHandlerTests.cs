@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Throttling" row: under burst the upstream never exceeds the configured rate or
+/// "Throttling" row: under burst the upstream never exceeds the configured rate or
 /// concurrency; queue full or wait exceeded answers 429 with <c>Retry-After</c> and
 /// <c>credprox.throttled</c>; a vendor 429 with <c>Retry-After</c> pauses the cluster and
 /// recovers; limits are per cluster, never global. The rate window runs on
@@ -107,7 +107,7 @@ public sealed class ThrottleHandlerTests
         }
     }
 
-    // ---- rate limiting ----
+    // - rate limiting ----
 
     /// <summary>Thread-safe arrival counter with immediate 200s (concurrent arrivals).</summary>
     private sealed class CountingHandler : HttpMessageHandler
@@ -201,7 +201,7 @@ public sealed class ThrottleHandlerTests
         Assert.Single(inner.Requests);
     }
 
-    // ---- vendor throttle pause ----
+    // - vendor throttle pause ----
 
     [Fact]
     public async Task VendorThrottle_PausesClusterThenRecovers()
@@ -331,7 +331,7 @@ public sealed class ThrottleHandlerTests
         Assert.True(state.PauseRemaining(TimeProvider.System) > TimeSpan.FromSeconds(7));
     }
 
-    // ---- per-cluster scoping ----
+    // - per-cluster scoping ----
 
     [Fact]
     public async Task Limits_ArePerCluster_NotGlobal()
@@ -403,7 +403,7 @@ public sealed class ThrottleHandlerTests
         Assert.Null(registry.GetOrCreate(Cluster).Limiter);
     }
 
-    // ---- FixedWindowRateLimiter unit surface ----
+    // - FixedWindowRateLimiter unit surface ----
 
     [Fact]
     public void FixedWindow_TryAcquire_GrantsWindowThenDeniesWithRetryAfter()
@@ -467,7 +467,7 @@ public sealed class ThrottleHandlerTests
         // grant consumed the previous window's only permit): the grant timer must be
         // re-armed for the fresh waiter. A timer that was only disarmed (never dropped)
         // would never fire again, the waiter would stall past every window, and the fast
-        // path would stay blocked behind it — throughput collapsing to zero (M8 F1).
+        // path would stay blocked behind it — throughput collapsing to zero.
         time.Advance(TimeSpan.FromSeconds(1));
         Assert.True(limiter.AttemptAcquire(1).IsAcquired);
         var requeued = limiter.AcquireAsync(1);
@@ -511,7 +511,7 @@ public sealed class ThrottleHandlerTests
         Assert.Equal(0, limiter.GetStatistics().CurrentQueuedCount);
     }
 
-    // Follow-up (c) (M8 review): the caller-token registration must die with the waiter,
+    // Follow-up (c): the caller-token registration must die with the waiter,
     // not live on the token. A live CTS roots its registrations' state, so if the
     // registration leaked, the CTS would keep the limiter (and waiter) alive — the
     // WeakReference below is the observable. GC.KeepAlive(cts) is load-bearing: without

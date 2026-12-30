@@ -6,7 +6,7 @@ namespace CredProx;
 
 /// <summary>
 /// The validated-principal-to-caller mapping layer of caller-token authentication
-/// (ADR-0004): after the stock JWT bearer handler has checked signature, issuer,
+/// after the stock JWT bearer handler has checked signature, issuer
 /// audience and expiry, this decides <em>which configured caller</em> a token
 /// belongs to — or none. Swapping the scheme for another handler (multi-tenant
 /// Entra, introspection) changes nothing above this interface; swapping this
@@ -31,7 +31,7 @@ public interface ICallerTokenMapper
 /// names the token id, never token material) and the scopes the token carries.
 /// Scopes only ever <em>narrow</em> what the caller may do — they never widen its
 /// operation rules, and on the caller-token path an empty set admits nothing: a
-/// token gets exactly the operations its roles name (ADR-0004).
+/// token gets exactly the operations its roles name.
 /// </summary>
 /// <param name="Identity">The caller identity the token authenticates.</param>
 /// <param name="Scopes">The token's scopes; never <see langword="null"/>, empty when the token carries none.</param>

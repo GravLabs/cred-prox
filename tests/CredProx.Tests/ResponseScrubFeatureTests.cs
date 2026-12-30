@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Response scrubbing (M20, §8.2)": the feature's gate chain (disabled / no
+/// "Response scrubbing ": the feature's gate chain (disabled / no
 /// registry / content-type / encoding), header scrubbing, and the decode-scrub-forward
 /// path — each outcome asserted where the caller would feel it.
 /// </summary>
@@ -64,7 +64,7 @@ public sealed class ResponseScrubFeatureTests
         return compressed.ToArray();
     }
 
-    // ---- the happy path: a text body that echoes the secret ----
+    // - the happy path: a text body that echoes the secret ----
 
     [Fact]
     public async Task TextBodyEchoingSecret_Scrubbed_FramingUpdated()
@@ -96,7 +96,7 @@ public sealed class ResponseScrubFeatureTests
     [Fact]
     public async Task UrlEncodedFormOfSecret_Scrubbed()
     {
-        // Query-placement credentials reflect in their encoded shape (§8.2).
+        // Query-placement credentials reflect in their encoded shape.
         var response = ResponseWith("failed url: ?key=a%20b%2Fc", "text/plain");
         var context = Context(response, out var registry);
         registry.Register("a b/c");
@@ -106,7 +106,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.Equal("failed url: ?key=[redacted]", await response.Content.ReadAsStringAsync());
     }
 
-    // ---- M22: text/event-stream takes the event framing ----
+    // -: text/event-stream takes the event framing ----
 
     [Fact]
     public async Task EventStreamBody_ScrubbedPerEvent()
@@ -168,7 +168,7 @@ public sealed class ResponseScrubFeatureTests
     public void IsEventStream_MissingContentType_IsFalse() =>
         Assert.False(ResponseBodies.IsEventStream(null));
 
-    // ---- the gate chain: everything else passes through byte-identical ----
+    // - the gate chain: everything else passes through byte-identical ----
 
     [Fact]
     public async Task Disabled_PassesThroughUntouched()
@@ -260,7 +260,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync());
     }
 
-    // ---- compressed eligible bodies: decode, scrub, forward plain ----
+    // - compressed eligible bodies: decode, scrub, forward plain ----
 
     [Theory]
     [InlineData("gzip")]
@@ -345,7 +345,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.Equal(payload, await response.Content.ReadAsByteArrayAsync());
     }
 
-    // ---- response headers (§8.2 signed decision 2) ----
+    // - response headers ----
 
     [Fact]
     public async Task EchoedSecretInResponseHeader_Scrubbed()
@@ -390,7 +390,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.Equal("[redacted]", Assert.Single(response.Content.Headers.GetValues("X-Debug")));
     }
 
-    // ---- the two internal helpers, directly ----
+    // - the two internal helpers, directly ----
 
     [Theory]
     [InlineData("text/plain", true)]
@@ -461,7 +461,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.True(ResponseScrubFeature.ScrubHeaders(dirty, [Secret]));
     }
 
-    // ---- operator-visible outcomes of the two forward-untouched paths (M31 triage) ----
+    // - operator-visible outcomes of the two forward-untouched paths ----
 
     [Fact]
     public async Task UndecodableEncoding_LogsWarning_NamingTheEncoding()
@@ -524,7 +524,7 @@ public sealed class ResponseScrubFeatureTests
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Debug && e.Message.Contains("passed the credential scrubber"));
     }
 
-    // ---- M31 batch-4b survivors: the framing gate and the empty-value guard ----
+    // - batch-4b survivors: the framing gate and the empty-value guard ----
 
     [Fact]
     public async Task EventStreamBody_KeepsBoundarySpanningSecretResidue_ByteFramingWouldRedactIt()
@@ -549,7 +549,7 @@ public sealed class ResponseScrubFeatureTests
     {
         // The byte/framing switch seen from the other side: the same secret that the
         // event framing must miss (straddling the blank line) must REDACT on a plain
-        // body — the witness that byte bodies really take the byte stream (M31 :129
+        // body — the witness that byte bodies really take the byte stream (:129
         // triage: the always-event variant was otherwise unobserved).
         const string CrossBoundarySecret = "he\n\nlo";
         var input = $"x{CrossBoundarySecret[..2]}\n\n{CrossBoundarySecret[4..]} y";
@@ -566,7 +566,7 @@ public sealed class ResponseScrubFeatureTests
     public void ScrubHeaders_NoValueMatches_ReportsUnchanged_KeepingEveryValue()
     {
         // "Nothing changed" is an observable answer: the caller only logs the
-        // credential-leak warning when this returns true (M31 :168 triage — a dropped
+        // credential-leak warning when this returns true (:168 triage — a dropped
         // not-changed continue turns every untouched header into a false change).
         var headers = new HttpResponseMessage().Headers;
         headers.TryAddWithoutValidation("X-A", "plain");
@@ -589,7 +589,7 @@ public sealed class ResponseScrubFeatureTests
     {
         // The BCL does enumerate an empty header value; the guard must pass it through
         // untouched (nothing matches, nothing reports changed) while a real secret in
-        // the same header set still redacts (M31 :166 triage).
+        // the same header set still redacts.
         var headers = new HttpResponseMessage().Headers;
         headers.TryAddWithoutValidation("X-Empty", string.Empty);
         headers.TryAddWithoutValidation("X-Echo", Secret);

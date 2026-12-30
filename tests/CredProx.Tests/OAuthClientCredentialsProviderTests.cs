@@ -10,7 +10,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "OAuth client credentials" row: Basic-header vs form-body client authentication,
+/// "OAuth client credentials" row: Basic-header vs form-body client authentication,
 /// scope and audience on the form, <c>expires_in</c> honored with a default fallback,
 /// per-credential caching, and failures that never leak secrets or bodies.
 /// </summary>
@@ -51,6 +51,24 @@ public sealed class OAuthClientCredentialsProviderTests
         ClientId = "secret:cid",
         ClientSecret = "secret:csec",
     };
+
+    [Fact]
+    public async Task BasicHeader_FormEncodesIdAndSecret_BeforeBase64()
+    {
+        var (provider, handler) = CreateProvider(
+            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1"}"""));
+        var options = OAuthOptions(OAuthClientAuthentication.BasicHeader);
+        options.ClientSecret = "secret:cs";
+        var secrets = TestSecrets.AccessorFor(
+            new() { ["ClientId"] = "secret:cid", ["ClientSecret"] = "secret:cs" },
+            new() { ["cid"] = "cid", ["cs"] = "sec:x+b%" });
+
+        await provider.GetCredentialAsync(options, secrets, Context(), default);
+
+        var request = Assert.Single(handler.Requests);
+        var expected = Convert.ToBase64String(Encoding.UTF8.GetBytes("cid:sec%3Ax%2Bb%25"));
+        Assert.Equal("Basic " + expected, request.Headers.Authorization!.ToString());
+    }
 
     [Fact]
     public async Task BasicHeader_SendsBasicAuthAndClientCredentialsForm()
@@ -200,11 +218,45 @@ public sealed class OAuthClientCredentialsProviderTests
     {
         var (provider, _) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, """{"note":"no token here, secret echo: leaky"}"""));
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var error = await Assert.ThrowsAsync<TokenValidationException>(() =>
             provider.GetCredentialAsync(OAuthOptions(OAuthClientAuthentication.BasicHeader), Secrets(), Context(), default).AsTask());
 
         Assert.Contains("malformed", error.Message);
         Assert.DoesNotContain("leaky", error.Message);
+    }
+
+    [Theory]
+    [InlineData("not json at all")]
+    [InlineData("""{"note":"no token here"}""")]
+    [InlineData("   ")]
+    [InlineData("{\"access_token\":\"tok\\u0001en\"}")]
+    public async Task MalformedTokenBody_IsNegativelyCached_NotRefetchedPerCall(string body)
+    {
+        // Each fetch carries the client secret: a malformed answer is held for the negative
+        // TTL, so a burst of calls reaches the endpoint once, not once per call.
+        var time = new FakeTimeProvider();
+        var handler = new StubHttpHandler(HttpStatusCode.OK, body);
+        var (provider, _) = CreateProvider(handler, time);
+        var options = OAuthOptions(OAuthClientAuthentication.BasicHeader);
+
+        for (var i = 0; i < 5; i++)
+        {
+            await Assert.ThrowsAsync<TokenValidationException>(() =>
+                provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
+        }
+
+        var burst = Enumerable.Range(0, 8)
+            .Select(_ => Assert.ThrowsAsync<TokenValidationException>(() =>
+                provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask()));
+        await Task.WhenAll(burst);
+
+        Assert.Single(handler.Requests);
+
+        // Past the negative TTL the endpoint is asked again.
+        time.Advance(new TokenCacheOptions().NegativeCacheTtl + TimeSpan.FromSeconds(1));
+        await Assert.ThrowsAsync<TokenValidationException>(() =>
+            provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
+        Assert.Equal(2, handler.Requests.Count);
     }
 
     [Fact]
@@ -223,7 +275,7 @@ public sealed class OAuthClientCredentialsProviderTests
         Assert.Equal(expected, handler.Requests[0].Headers.Authorization!.Parameter);
     }
 
-    // ---- {partition} templates (M7, E7 prerequisite) -----------------------------------
+    // - {partition} templates -----------------------------------
 
     private static OAuthClientCredentialsOptions TemplatedOptions() => new()
     {
@@ -291,7 +343,7 @@ public sealed class OAuthClientCredentialsProviderTests
         Assert.Empty(handler.Requests);
     }
 
-    // --- M31 mutation triage: Type identity and the null-argument guards had no
+    // mutation triage: Type identity and the null-argument guards had no
     // assertion, and the expires_in comparator mutants (accept 0, accept unparseable)
     // survived because no test pinned what an unusable expires_in must do: fall back
     // to the default lifetime — never a zero-lived or crashing cache entry. ---
@@ -338,7 +390,7 @@ public sealed class OAuthClientCredentialsProviderTests
     }
 
     [Theory]
-    [InlineData("0")]        // number zero: "no stated expiry" -> default lifetime (M33 design decision keeps this)
+    [InlineData("0")]        // number zero: "no stated expiry" -> default lifetime
     [InlineData("\"0\"")]    // string zero, same rule through the string arm
     [InlineData("null")]     // JSON null reaches neither arm
     public async Task UnusableExpiresIn_FallsBackToDefaultLifetime_AndIsCached(string json)
@@ -347,8 +399,8 @@ public sealed class OAuthClientCredentialsProviderTests
         // store a zero/throwing lifetime here: the second call would re-fetch (or the first
         // would crash) instead of hitting the cache. Negative expires_in is NOT in this row
         // since 0.9.x: a negative lifetime is a protocol violation and REJECTS the response
-        // (M33 fault 7) - pinned by NegativeExpiresIn_RejectsResponse_CachesNothing below.
-        // M38 B CHANGED this row: the old unparseable-"soon" fallback is now a rejection
+        // pinned by NegativeExpiresIn_RejectsResponse_CachesNothing below.
+        // B CHANGED this row: the old unparseable-"soon" fallback is now a rejection
         // (non-numeric strings join the protocol-violation rule) - pinned by
         // M38_NonNumericStringExpiresIn_RejectsResponse_CachesNothing below, with "" moved to
         // absent-with-warning in M38_EmptyStringExpiresIn_FallsBackWithOneWarning.
@@ -364,7 +416,7 @@ public sealed class OAuthClientCredentialsProviderTests
         Assert.Single(handler.Requests);
     }
 
-    // --- M33 fault 7 (design decision 2026-11-09): negative expires_in must REJECT, never cache ---
+    // fault 7: negative expires_in must REJECT, never cache ---
 
     [Theory]
     [InlineData("-5")]      // negative number
@@ -384,40 +436,39 @@ public sealed class OAuthClientCredentialsProviderTests
 
         var options = OAuthOptions(OAuthClientAuthentication.BasicHeader);
 
-        var ex = await Assert.ThrowsAsync<OAuthClientCredentialsProvider.NegativeExpiresInRejectedException>(() =>
+        var ex = await Assert.ThrowsAsync<NegativeExpiresInRejectedException>(() =>
             provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.Contains("expires_in", ex.Message);
         Assert.Contains("test", ex.Message);          // names the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);   // ...never the token or the value.
+        Assert.DoesNotContain("tok-1", ex.Message);   //.never the token or the value.
         Assert.DoesNotContain("-5", ex.Message);
         Assert.DoesNotContain("-30", ex.Message);
         Assert.Single(handler.Requests);
 
-        await Assert.ThrowsAsync<OAuthClientCredentialsProvider.NegativeExpiresInRejectedException>(() =>
+        await Assert.ThrowsAsync<NegativeExpiresInRejectedException>(() =>
             provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
         Assert.Single(handler.Requests);              // backoff re-throw: no vendor hammering
 
         time.SetUtcNow(time.GetUtcNow() + TimeSpan.FromSeconds(6)); // past NegativeCacheTtl
-        await Assert.ThrowsAsync<OAuthClientCredentialsProvider.NegativeExpiresInRejectedException>(() =>
+        await Assert.ThrowsAsync<NegativeExpiresInRejectedException>(() =>
             provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
         Assert.Equal(2, handler.Requests.Count);      // re-mints once the backoff lapses
     }
 
-    // --- M37 A1 (plan §8.6): non-finite and grouped-digit expires_in strings REJECT too ---
-    //
+    // A1: non-finite and grouped-digit expires_in strings REJECT too ---
     // The old double.TryParse(string, out _) overload was CurrentCulture with AllowThousands:
     // "1,000" parsed or not depending on the machine. Its non-finite NAMES are host-dependent
     // too - "Infinity"/"-Infinity" parse only under the invariant culture (what an
     // InvariantGlobalization host runs), while ICU cultures render the symbol as ∞ and reject
     // the names ("NaN" still parses under en-US/de-DE/sv-SE, not ar-EG). The culture-independent
     // route a non-finite value actually arrived by is exponent overflow: "1e400" is +∞ under
-    // every culture (measured across a five-culture matrix in the M37 hardening review). Pre-M37 A1 all of these
+    // every culture. Pre- A1 all of these
     // fell through the IsFinite guard at the return to DefaultLifetime - a full-hour token
     // lifetime minted from a nonsense expiry, silently. They are now protocol violations on
     // the same IdP-failure path as a negative value: rejected, nothing cached, message names
     // the field and credential id, never the value or the token. These assert the base
-    // exception type only so they compile against pre-M37 sources for the recorded RED run
+    // exception type only so they compile against pre- sources for the recorded RED run
     // (the "1e400" rows included: cached silently at f34b86e in every culture).
 
     [Theory]
@@ -425,7 +476,7 @@ public sealed class OAuthClientCredentialsProviderTests
     [InlineData("\"-Infinity\"")]
     [InlineData("\"NaN\"")]
     [InlineData("\"1e400\"")]   // +∞ via exponent overflow: the host-independent non-finite
-    [InlineData("\"-1e400\"")]  // -∞ the same way; RED at f34b86e, cached as DefaultLifetime
+    [InlineData("\"-1e400\"")]  // ∞ the same way; RED at f34b86e, cached as DefaultLifetime
     public async Task NonFiniteExpiresInString_RejectsResponse_CachesNothing(string json)
     {
         var time = new FakeTimeProvider();
@@ -434,7 +485,7 @@ public sealed class OAuthClientCredentialsProviderTests
 
         var options = OAuthOptions(OAuthClientAuthentication.BasicHeader);
 
-        // Record, not ThrowsAsync: the specific rejection subtype does not exist pre-M37
+        // Record, not ThrowsAsync: the specific rejection subtype does not exist pre-
         // (the RED run compiles against f34b86e), and ThrowsAsync pins the exact type.
         // NotNull is what fails RED at f34b86e - the pre-fix code caches silently.
         var ex = await Record.ExceptionAsync(() =>
@@ -443,8 +494,8 @@ public sealed class OAuthClientCredentialsProviderTests
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);         // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);       // names the field...
-        Assert.Contains("test", ex.Message);             // ...and the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);      // ...never the token or the value.
+        Assert.Contains("test", ex.Message);             //.and the credential id...
+        Assert.DoesNotContain("tok-1", ex.Message);      //.never the token or the value.
         Assert.DoesNotContain("Infinity", ex.Message);
         Assert.DoesNotContain("NaN", ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);  // the documented rejection, not the re-wrap
@@ -464,7 +515,7 @@ public sealed class OAuthClientCredentialsProviderTests
     [InlineData("\"1,000\"")]  // grouped digits: parses ONLY via AllowThousands, culture-dependent
     public async Task GroupedDigitsExpiresInString_RejectsResponse_CachesNothing(string json)
     {
-        // M37 A1 decision: grouped digits REJECT (the safer default, rationale in the
+        // A1 decision: grouped digits REJECT (the safer default, rationale in the
         // CHANGELOG) - "1,000" is unmistakably meant as a number, and accepting it would
         // make the cached token lifetime depend on the machine's current culture.
         var time = new FakeTimeProvider();
@@ -538,8 +589,8 @@ public sealed class OAuthClientCredentialsProviderTests
     [Fact]
     public async Task AbsentExpiresIn_KeepsDefaultLifetimeFallback_GarbageRejects()
     {
-        // Pre-M38 this pinned "only NEGATIVE changes behaviour" - garbage strings fell back too.
-        // M38 B CHANGED the boundary: absent stays absent (fallback), but a non-numeric string
+        // Pre- this pinned "only NEGATIVE changes behaviour" - garbage strings fell back too.
+        // B CHANGED the boundary: absent stays absent (fallback), but a non-numeric string
         // is now a protocol violation and rejects. Both halves stay pinned here, one row each;
         // the rejection detail (nothing cached, message hygiene) lives in
         // M38_NonNumericStringExpiresIn_RejectsResponse_CachesNothing below.
@@ -557,18 +608,18 @@ public sealed class OAuthClientCredentialsProviderTests
                 HttpStatusCode.OK, """{"access_token":"tok-1","expires_in":"garbage"}"""));
             var options = OAuthOptions(OAuthClientAuthentication.BasicHeader);
 
-            var ex = await Assert.ThrowsAsync<OAuthClientCredentialsProvider.InvalidExpiresInRejectedException>(
+            var ex = await Assert.ThrowsAsync<InvalidExpiresInRejectedException>(
                 () => provider.GetCredentialAsync(options, Secrets(), Context(), default).AsTask());
             Assert.Contains("expires_in", ex.Message);
             Assert.DoesNotContain("garbage", ex.Message);
         }
     }
 
-    // ---- M38 (plan §8.6 policy row): B and C, this provider.
+    // -: B and C, this provider.
     // B: a non-numeric string that is neither parseable nor grouped ("abc", "0x10", "١٢٣") was the
     // last silent-DefaultLifetime hole through the string arm — it now rejects like every other
     // unusable value; the empty string is NOT rejected: it means "absent" and falls back WITH a
-    // once-per-credential warning (the seam exists here since M33, so this pins RED at 3b2d758 —
+    // once-per-credential warning (the seam exists here, so this pins RED at 3b2d758 —
     // the fallback clock already matched, only the warning was missing). C: the 24 h cap: 48 h
     // clamps (RED at 3b2d758: uncapped), and TimeSpan-overflow values (1e12 s = 1e19 ticks >
     // TimeSpan.MaxTicks, and 1e300) clamp instead of dying in the malformed re-wrap.
@@ -591,8 +642,8 @@ public sealed class OAuthClientCredentialsProviderTests
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);         // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("tok-1", ex.Message);         //.never the token or the value.
         Assert.DoesNotContain(json.Trim('"'), ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);
         Assert.Single(handler.Requests);

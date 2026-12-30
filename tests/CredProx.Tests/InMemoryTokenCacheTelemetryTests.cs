@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="InMemoryTokenCache">: the operator-visible
+/// mutation triage for <see cref="InMemoryTokenCache">: the operator-visible
 /// telemetry (cache hit/miss metrics on both serve paths, the named fetch activity
 /// with its tags) and the ctor guards. Telemetry is behaviour — these mutants survive
 /// every token-correctness test because nothing read the counters or the activity.

@@ -4,7 +4,7 @@ using CredProx;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// Audit redaction (plan §3.3 "Audit"): every audited request's field map is walked and
+/// Audit redaction: every audited request's field map is walked and
 /// the configured headers and nested JSON fields are masked before any sink sees them.
 /// The record is built fresh per operation — like the pipeline does per request — so the
 /// measured cost includes the map the walk consumes.

@@ -3,10 +3,9 @@
   <!-- Shared build settings for all CredProx projects. -->
 
   <PropertyGroup>
-    <!-- Libraries target .NET 10 (LTS to 2028-11) and .NET 11 (M63, owner
-         2026-12-10; the M5 gate at 2026-10-14 dropped .NET 8; plan §7). Projects
-         that are not libraries (tests) override TargetFramework(s); the suites
-         that stay on one framework clear TargetFrameworks. -->
+    <!-- Libraries target .NET 10 (LTS) and .NET 11. Projects that are not libraries
+         (tests) override TargetFramework(s); suites that stay on one framework clear
+         TargetFrameworks. -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -115,7 +114,7 @@
     <EnableSourceControlManagerQueries>true</EnableSourceControlManagerQueries>
     <EnableSourceLink>true</EnableSourceLink>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.18.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.19.0</PackageValidationBaselineVersion>
     <!-- A non-empty BaselinePath makes the SDK skip the feed-based baseline restore
          entirely (Microsoft.NET.ApiCompat.targets) and validate against this file.
          $(MSBuildProjectName) equals $(PackageId) for all six packable projects;

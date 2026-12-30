@@ -3,7 +3,7 @@ using Xunit;
 namespace CredProx.SampleSmokes;
 
 // The E12 LoginExchange smoke, cell by cell — the same three checks the sample's old
-// --smoke made, unchanged in meaning, driven from outside the sample against the same
+// smoke made, unchanged in meaning, driven from outside the sample against the same
 // stub. Each cell resets the stub's journal so the partition checks are independent;
 // the old script got that for free from running its steps in order.
 // Filter with --filter Sample=LoginExchange.

@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The configuration-model guards (§5.2): an operation entry with no methods and no
+/// The configuration-model guards: an operation entry with no methods and no
 /// patterns admits everything (the emptiness checks are what make the dimensions opt-in —
 /// they must not silently flip). Caller-key entry shape (exactly-SHA-256 hash, key ids)
 /// belongs to the keys package now and is pinned by its own rules' cells.

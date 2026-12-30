@@ -15,28 +15,26 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// The headline per-request overhead suites (plan §5.6): the same loopback HTTP request
+/// The headline per-request overhead suites: the same loopback HTTP request
 /// through plain YARP versus the same request through CredProx, against one shared stub
 /// upstream, all hosts in this process on real Kestrel loopback sockets.
-///
 /// Arms (the plain-YARP arm is the BenchmarkDotNet baseline, so the ratios in the report
 /// are the per-request overhead in the SAME run — absolute times on a shared machine are
 /// not comparable across runs):
-///  - PlainYarp:           plain YARP pass-through, no credential, no scrubbing.
-///  - StaticKeyAttach:     static-key header attach, scrubbing off.
-///  - OAuthCacheHit:       OAuth client-credentials on a warm token cache, scrubbing off.
-///  - OAuthCacheHitScrub:  the same plus response scrubbing on (the production default).
-///  - SsePlain / SseCredProx: time-to-first-event on an SSE stream, plain YARP versus
-///    CredProx with static-key attach and scrubbing on (per-event scrubbing is M22's
-///    default posture for text/event-stream). The stub echoes the credential-bearing
-///    headers INTO each event payload, so the CredProx arm pays for real per-event
-///    redaction (M37: the payload previously carried no secret bytes, so the arm
-///    measured the scrubbing gate and per-event machinery while understating the
-///    redaction work itself). The stub stops after three events, and
-///    TimeToFirstEvent asserts the first read starts with `data:` before abandoning
-///    the response. The SSE op includes connection setup and teardown — identical
-///    treatment in both arms keeps the difference meaningful.
-///
+/// PlainYarp: plain YARP pass-through, no credential, no scrubbing.
+/// StaticKeyAttach: static-key header attach, scrubbing off.
+/// OAuthCacheHit: OAuth client-credentials on a warm token cache, scrubbing off.
+/// OAuthCacheHitScrub: the same plus response scrubbing on (the production default).
+/// SsePlain / SseCredProx: time-to-first-event on an SSE stream, plain YARP versus
+/// CredProx with static-key attach and scrubbing on (per-event scrubbing is 's
+/// default posture for text/event-stream). The stub echoes the credential-bearing
+/// headers INTO each event payload, so the CredProx arm pays for real per-event
+/// redaction (: the payload previously carried no secret bytes, so the arm
+/// measured the scrubbing gate and per-event machinery while understating the
+/// redaction work itself). The stub stops after three events, and
+/// TimeToFirstEvent asserts the first read starts with `data:` before abandoning
+/// the response. The SSE op includes connection setup and teardown — identical
+/// treatment in both arms keeps the difference meaningful.
 /// The upstream echoes the credential-bearing headers into the response body and into
 /// the SSE event payloads (so the scrubber has real work to do when it is on, exactly
 /// like an echo-style vendor), serves the OAuth token endpoint, and streams the SSE
@@ -172,7 +170,7 @@ public class OverheadBenchmarks
     /// is the client-side time-to-first-event; both SSE arms run it identically. The
     /// first read must start with `data:`: if scrubbing or a proxy change ever ships a
     /// mangled first event, this arm must go RED, not stay green on a garbage payload
-    /// (M37). A failure here surfaces as a failed benchmark, which the gate catches as
+    /// A failure here surfaces as a failed benchmark, which the gate catches as
     /// an arm with no statistics.
     /// </summary>
     private static async Task TimeToFirstEvent(HttpClient client)
@@ -281,7 +279,7 @@ public class OverheadBenchmarks
     /// <summary>
     /// The stub vendor: an echo endpoint that mirrors the credential-bearing headers into
     /// the (text) body and a three-event SSE stream that echoes them into each event,
-    /// plus the OAuth token endpoint. Text content types matter: the M20 scrubber's
+    /// plus the OAuth token endpoint. Text content types matter: the scrubber's
     /// eligibility gate engages only on them.
     /// </summary>
     private static IHost StartUpstream()
@@ -308,7 +306,7 @@ public class OverheadBenchmarks
                                 // scrubber has real redaction work. The plain-YARP arm
                                 // never sees these headers on the request, so both payload
                                 // SHAPES stay identical and the same-run ratio keeps
-                                // measuring the same bytes plus the scrubbing (M37).
+                                // measuring the same bytes plus the scrubbing.
                                 var sseKey = context.Request.Headers["X-Test-Key"].ToString();
                                 var sseAuth = context.Request.Headers.Authorization.ToString();
                                 await context.Response.WriteAsync(
@@ -319,7 +317,7 @@ public class OverheadBenchmarks
                                     // At most three events in total: the benchmark abandons
                                     // the read after the first, and the old 100-tick loop
                                     // kept writing for ~5 s against the abandoned
-                                    // connection on every iteration (M37).
+                                    // connection on every iteration.
                                     for (var n = 0; n < 2; n++)
                                     {
                                         await Task.Delay(50, context.RequestAborted);

@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="TokenExchangeProvider"> (direct-JWKS mode): the
+/// mutation triage for <see cref="TokenExchangeProvider"> (direct-JWKS mode): the
 /// ctor guards, the rotation eviction rule (evict on key-not-found only — never on an
 /// expired or forged token), rejection messages that name the credential, the exact
 /// Basic-auth pair, and every <c>expires_in</c> shape against the default lifetime.
@@ -102,7 +102,7 @@ public sealed class TokenExchangeProviderM31Tests
     private static int TokenCalls(StubHttpHandler handler) =>
         handler.Requests.Count(r => r.RequestUri!.AbsolutePath.Contains("/token"));
 
-    // ---- ctor guards and the type pin (:80-:82, :71) ----
+    // - ctor guards and the type pin (:80-:82,:71) ----
 
     [Fact]
     public void Ctor_NullCache_Throws_NamingCache()
@@ -141,7 +141,7 @@ public sealed class TokenExchangeProviderM31Tests
     public void Type_IsTokenExchange() =>
         Assert.Equal("TokenExchange", Create((_, _) => Json(HttpStatusCode.OK, "{}")).Provider.Type);
 
-    // ---- the rotation eviction rule (:161, :162) ----
+    // - the rotation eviction rule (:161,:162) ----
 
     // No usable signing keys is the rotation signal mid-cutover (IdP answers with the
     // new set only moments later): evict so the next request refetches and succeeds.
@@ -189,7 +189,7 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Equal(1, JwksCalls(handler)); // no refetch: the cached set was never touched
     }
 
-    // ---- direct-JWKS retrieval failures (:269, :280) ----
+    // - direct-JWKS retrieval failures (:269,:280) ----
 
     // Inbound validation cannot start without key material: an unreachable endpoint
     // surfaces as the retrieval failure carrying the endpoint's own reason, and the
@@ -229,7 +229,7 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Equal(0, TokenCalls(handler));
     }
 
-    // ---- rejection messages name the credential (:170, :178) ----
+    // - rejection messages name the credential (:170,:178) ----
 
     [Fact]
     public async Task ValidationFailure_MessageNamesCredential()
@@ -258,7 +258,7 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Contains("'sub' claim", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- MapReason arms (:186, :187) ----
+    // - MapReason arms (:186,:187) ----
 
     [Fact]
     public async Task NotYetValidToken_ReasonIsNotYetValid()
@@ -272,7 +272,7 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Equal("not-yet-valid", ex.Reason);
     }
 
-    // ---- Basic auth exactness (:393 Expand family) ----
+    // - Basic auth exactness (:393 Expand family) ----
 
     [Fact]
     public async Task BasicAuth_SendsExactExpandedPair()
@@ -311,19 +311,19 @@ public sealed class TokenExchangeProviderM31Tests
             request.Headers.Authorization!.Parameter);
     }
 
-    // ---- expires_in shapes vs DefaultLifetime (1 h default) (:427) ----
+    // - expires_in shapes vs DefaultLifetime (1 h default) ----
 
-    // M37 fold 2: a negative expires_in no longer lands here - TokenExchange rejects the
-    // response outright (architect ruling 02:18Z; pinned by
+    // fold 2: a negative expires_in no longer lands here - TokenExchange rejects the
+    // response outright (architect; pinned by
     // TokenExchangeProviderTests.NegativeExpiresIn_RejectsResponse_CachesNothing).
     [Theory]
     [InlineData("0")]    // zero: expires immediately, nonsense
     public async Task NonsenseExpiresIn_UsesDefaultLifetime_ServesFromCache(string expiresInJson)
     {
-        // M38 B CHANGED this row: the old unparsable-"soon" fallback is now a rejection
+        // B CHANGED this row: the old unparsable-"soon" fallback is now a rejection
         // (non-numeric strings are protocol violations) — pinned by
         // TokenExchangeProviderTests.M38_NonNumericStringExpiresIn_RejectsResponse_CachesNothing.
-        // Zero keeps its silent DefaultLifetime fallback (unchanged since M33).
+        // Zero keeps its silent DefaultLifetime fallback.
         var (provider, handler, _) = Create((req, _) => req.RequestUri!.AbsolutePath.Contains("/jwks")
             ? Json(HttpStatusCode.OK, JwksWith(("key-1", IssuerRsa)))
             : Json(HttpStatusCode.OK, $$"""{"access_token":"down-tok","expires_in":{{expiresInJson}}}"""));
@@ -354,7 +354,7 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Equal(2, TokenCalls(handler)); // the short lifetime was honored, not the default
     }
 
-    // ---- ValidateIssuerSigningKey pin (:150 equivalence witness) ----
+    // - ValidateIssuerSigningKey pin (:150 equivalence witness) ----
 
     // With RequireSignedTokens=true and an explicit key set, unsigned tokens refuse and
     // signed ones validate against those keys — the behaviour the flag pair pins.

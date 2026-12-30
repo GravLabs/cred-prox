@@ -17,9 +17,10 @@ namespace CredProx;
 /// </summary>
 /// <param name="options">Resilience settings, merged per cluster when its pipelines are
 /// created; changing them takes a restart.</param>
-/// <param name="logger">Logs circuit transitions; names the cluster and durations,
+/// <param name="logger">Logs circuit transitions; names the cluster and durations
 /// never request data. Internal type, so this logger is not part of the public surface.</param>
-internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogger<ClusterResilienceRegistry> logger)
+/// <param name="time">The clock the breaker and the retry pipeline follow.</param>
+internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogger<ClusterResilienceRegistry> logger, TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, ClusterResilienceState> _states = new(StringComparer.OrdinalIgnoreCase);
 
@@ -71,7 +72,7 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
         // as TimeoutRejectedException, which IsTransient counts. A rejection
         // (BrokenCircuitException) is not transient, so retries never hammer an open
         // circuit and the handler answers 503 credprox.upstream_unavailable.
-        var breaker = new ResiliencePipelineBuilder<HttpResponseMessage>()
+        var breaker = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
             {
                 FailureRatio = effective.FailureRatio,
@@ -83,7 +84,7 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
                 OnOpened = args =>
                 {
                     OperationsDiagnostics.CircuitOpened.Add(1, clusterTag);
-                    Interlocked.Exchange(ref openedAtUtcTicks, DateTimeOffset.UtcNow.Ticks);
+                    Interlocked.Exchange(ref openedAtUtcTicks, time.GetUtcNow().Ticks);
                     logger.LogWarning(
                         "CredProx circuit breaker OPENED for cluster '{Cluster}': requests fail fast " +
                         "with 503 upstream_unavailable for {BreakDuration} before the next probe.",
@@ -108,7 +109,7 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
                     if (openedTicks != 0L)
                     {
                         OperationsDiagnostics.CircuitClosed.Add(1, clusterTag);
-                        var brokenFor = DateTimeOffset.UtcNow - new DateTimeOffset(openedTicks, TimeSpan.Zero);
+                        var brokenFor = time.GetUtcNow() - new DateTimeOffset(openedTicks, TimeSpan.Zero);
                         logger.LogInformation(
                             "CredProx circuit breaker CLOSED for cluster '{Cluster}': the probe succeeded, " +
                             "the circuit was broken for {BrokenDuration}.",
@@ -121,7 +122,7 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
             })
             .Build();
 
-        // 4b (drill d1): the timeout sits INSIDE the breaker. With the old order (timeout
+        // 4b: the timeout sits INSIDE the breaker. With the old order (timeout
         // outside) a timed-out attempt surfaced to the breaker as an
         // OperationCanceledException whose token was the timeout's — indistinguishable
         // from caller walk-away at IsTransient — while TimeoutRejectedException was raised
@@ -130,20 +131,20 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
         // inner breaker cannot see which token cancelled); caller cancellation still
         // reaches the breaker as a cancellation with the CALLER token cancelled and stays
         // never-counted.
-        var plainPipeline = new ResiliencePipelineBuilder<HttpResponseMessage>()
+        var plainPipeline = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
             .AddPipeline(breaker)
             .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
             .Build();
 
         // Retry (outermost) → breaker → per-attempt timeout. A timeout gets a fresh
-        // attempt budget on each retry and counts once per attempt in the breaker;
+        // attempt budget on each retry and counts once per attempt in the breaker
         // exhausted timeouts surface as 504, and once the breaker is open the next
         // attempt is rejected without reaching the upstream (503). MaxRetries=0 means
         // "no retries": Polly rejects AddRetry with zero attempts, so the retry
         // pipeline is simply the plain one.
         var retryPipeline = effective.MaxRetries == 0
             ? plainPipeline
-            : new ResiliencePipelineBuilder<HttpResponseMessage>()
+            : new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
                 .AddRetry(new HttpRetryStrategyOptions
                 {
                     MaxRetryAttempts = effective.MaxRetries,
@@ -151,7 +152,23 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
                     BackoffType = DelayBackoffType.Exponential,
                     UseJitter = true,
                     ShouldHandle = args =>
-                        new ValueTask<bool>(IsTransient(args.Outcome, args.Context.CancellationToken)),
+                        new ValueTask<bool>(IsTransient(args.Outcome, args.Context.CancellationToken)
+                            // A vendor delay past the attempt timeout is not waited out: the
+                            // retry would sleep past the timer's range, so the response passes
+                            // through instead (the delay generator refuses it too).
+                            && !(args.Outcome.Result?.Headers.RetryAfter?.Delta
+                                > effective.AttemptTimeout)),
+                    DelayGenerator = args =>
+                    {
+                        // A vendor Retry-After drives the delay but must not outlive the
+                        // attempt timeout: a long header would otherwise hold the throttle
+                        // permit while YARP's activity timeout fires first, and a value
+                        // past the timer's range throws. Above the timeout the 503 passes
+                        // through instead of sleeping.
+                        var delay = args.Outcome.Result?.Headers.RetryAfter?.Delta
+                            ?? effective.RetryBaseDelay;
+                        return new ValueTask<TimeSpan?>(delay > effective.AttemptTimeout ? null : delay);
+                    },
                     OnRetry = _ =>
                     {
                         OperationsDiagnostics.ResilienceRetries.Add(1, clusterTag);

@@ -16,8 +16,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 [Experimental("CREDPROX001")]
 public static class CredProxReverseProxyBuilderExtensions
 {
-    // The fixed CredProx configuration topology (plan §3): each subsection has its own
-    // binder, which validates the keys inside it (M14a/M16/M17); the root check trusts
+    // The fixed CredProx configuration topology: each subsection has its own
+    // binder, which validates the keys inside it; the root check trusts
     // these names and rejects everything else. "CallerToken" and "CallerAuth" stay
     // listed even though the core (caller keys) and CredProx.Identity (caller tokens)
     // read (and validate) those sections — the names must bind for a config written
@@ -29,7 +29,7 @@ public static class CredProxReverseProxyBuilderExtensions
     };
 
     /// <summary>
-    /// Adds the full CredProx reverse-proxy leg with no configuration argument (ADR-0007
+    /// Adds the full CredProx reverse-proxy leg with no configuration argument (
     /// item 5): the one configuration pass is the services entry, and this leg reads it
     /// back from DI. It refuses when <c>services.AddCredProx(configuration)</c> has not
     /// run first — a host that skipped the entry has passed no configuration at all.
@@ -86,7 +86,7 @@ public static class CredProxReverseProxyBuilderExtensions
     /// <summary>
     /// Adds the full CredProx request path on a YARP reverse proxy builder, taking the
     /// configuration explicitly. From 0.15 hosts use the no-argument leg, which reads the
-    /// one configuration pass stored by the services entry (ADR-0007 item 5); this
+    /// one configuration pass stored by the services entry; this
     /// overload stays for wiring that cannot go through the entry. The registrations are
     /// identical:
     /// <list type="bullet">
@@ -106,7 +106,7 @@ public static class CredProxReverseProxyBuilderExtensions
     /// load — startup or reload — is checked against the live registries and a bad reload
     /// is refused rather than served.</item>
     /// </list>
-    /// Call after <c>AddReverseProxy()</c>: the default forwarder client factory is
+    /// Call after <c>AddReverseProxy</c>: the default forwarder client factory is
     /// replaced, and the startup validator checks every route/cluster
     /// <c>CredProx.*</c> metadata reference before the proxy serves traffic.
     /// </summary>
@@ -131,10 +131,10 @@ public static class CredProxReverseProxyBuilderExtensions
         // has already configured logging.
         services.AddLogging();
 
-        // M17 (§3.3): a misspelled key at this level — an options property or a whole section
+        // a misspelled key at this level — an options property or a whole section
         // name ("Throteling", "Credentails") — silently disables the feature it was meant to
         // configure. Everything outside the fixed CredProx topology is rejected; each listed
-        // subsection validates its own contents (M14a, M16, this milestone). CredProx's own
+        // subsection validates its own contents (this milestone). CredProx's own
         // add-ons (AzureKeyVault, Testing) add no sections — they use Credentials and Secrets.
         ConfigKeyValidator.RejectUnknownKeysAtStartup(
             configuration, "CredProx", typeof(CredProxCoreOptions), CoreSections);
@@ -146,14 +146,14 @@ public static class CredProxReverseProxyBuilderExtensions
         // the instance-wide measured-body aggregate bound.
         services.TryAddSingleton<AggregateBodyCounter>();
 
-        // M20 (§8.2): response secret scrubbing — on by default (the caller never sees
+        // response secret scrubbing — on by default (the caller never sees
         // the credential, reflected responses included); CredProx:Scrubbing:Enabled=false
-        // opts out. Unknown keys inside the section would bind to nothing — rejected (M17).
+        // opts out. Unknown keys inside the section would bind to nothing — rejected.
         ConfigKeyValidator.RejectUnknownKeysAtStartup(
             configuration, "CredProx:Scrubbing", typeof(CredProxScrubbingOptions));
         var scrubbingOptions = new CredProxScrubbingOptions();
         configuration.GetSection("CredProx:Scrubbing").Bind(scrubbingOptions);
-        // M47 F-3 (Low-5): FailClosed without Enabled is a contradiction — with
+        // FailClosed without Enabled is a contradiction — with
         // scrubbing off nothing is ever inspected, so the fail-closed knob can refuse
         // nothing. It used to bind silently and forward every echo; refused at startup
         // like the Errors cap below (FailClosed is new in 0.14, no existing host hits
@@ -167,10 +167,10 @@ public static class CredProxReverseProxyBuilderExtensions
 
         services.TryAddSingleton(scrubbingOptions);
 
-        // M24 (§8.5): vendor error normalisation — on by default, the caller's error
+        // vendor error normalisation — on by default, the caller's error
         // payload preserved in the vendor_detail member; CredProx:Errors:Enabled=false
         // opts out globally, route metadata CredProx.ErrorNormalisation="off" per route.
-        // Unknown keys inside the section would bind to nothing — rejected (M17). A
+        // Unknown keys inside the section would bind to nothing — rejected. A
         // non-positive cap would mean "normalise nothing" by a confusing route; refused
         // at startup instead.
         ConfigKeyValidator.RejectUnknownKeysAtStartup(
@@ -185,7 +185,7 @@ public static class CredProxReverseProxyBuilderExtensions
 
         services.TryAddSingleton(errorsOptions);
 
-        // The audit recorder (M7, §4 "Audit log"): always resolvable so the transform
+        // The audit recorder: always resolvable so the transform
         // provider can observe every processed request; a no-op until a sink is
         // registered (AddCredProxAudit adds the built-in ILogger sink).
         services.TryAddSingleton(sp => new CredProxAuditRecorder(
@@ -196,12 +196,12 @@ public static class CredProxReverseProxyBuilderExtensions
             coreOptions,
             configuration));
 
-        // Partition sources (§3.2): the built-in header scheme; plugins add factories.
+        // Partition sources: the built-in header scheme; plugins add factories.
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IPartitionSourceFactory, HeaderPartitionSourceFactory>());
 
-        // Destination and connection registries: bound eagerly at startup by the provider,
-        // then rebound on configuration changes (the config-reload story, M5). Resolving
+        // Destination and connection registries: bound eagerly at startup by the provider
+        // then rebound on configuration changes. Resolving
         // the registry itself yields the live view.
         services.TryAddSingleton(sp => new DestinationBinder(
             configuration, sp.GetServices<IPartitionSourceFactory>()));
@@ -221,7 +221,7 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConnectionRegistryProvider>>()));
         services.AddTransient(sp => sp.GetRequiredService<ConnectionRegistryProvider>().Current);
 
-        // The kill switch (M18, §8.4): clusters and callers taken out of service by config,
+        // The kill switch: clusters and callers taken out of service by config
         // live across reloads; a failed rebind keeps the previous switch state guarding.
         // The startup validator resolves the registry eagerly, so a bad KillSwitch section
         // fails startup like every other section.
@@ -238,18 +238,18 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, DestinationResolutionFeature>(
             sp => new DestinationResolutionFeature(sp.GetRequiredService<DestinationRegistryProvider>())));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, HeaderHygieneFeature>());
-        // M61: the query-parameter key never travels to the vendor — same ShapeHeaders
+        // the query-parameter key never travels to the vendor — same ShapeHeaders
         // stage as header hygiene, different resource (the outbound query, not headers).
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IRequestFeature, QueryParameterKeyStripFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, CredentialAttachFeature>());
 
-        // The built-in response features: secret scrubbing (M20, §8.2), then vendor
-        // error normalisation (M24, §8.5). The pipeline orders response features by
+        // The built-in response features: secret scrubbing, then vendor
+        // error normalisation. The pipeline orders response features by
         // declared stage and pins the scrubber first inside its stage — so within
         // Stage.ShapeResponse the normaliser runs after the scrubber and can only ever
         // embed already-scrubbed bytes in vendor_detail, whatever order these
-        // registrations land in (M45 security finding F-7).
+        // registrations land in.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, ResponseScrubFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, ErrorNormalisationFeature>());
 
@@ -269,14 +269,14 @@ public static class CredProxReverseProxyBuilderExtensions
         // Per-connection token clients: a credential's Connection option selects
         // credprox-token:<name>, whose primary handler carries the connection's client
         // certificate. The filter builds it from the live connection registry at
-        // handler-creation time (M5 note N2), so a connection added by a configuration
+        // handler-creation time, so a connection added by a configuration
         // reload gets its certificate-carrying client without a restart; IHttpClientFactory
         // recreates primary handlers on their expiry, so a rotated certificate is picked
         // up the same way.
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, CredProxTokenClientFilter>());
 
-        // Reload-time validation (M5 note N1): YARP runs registered IConfigValidators on
+        // Reload-time validation: YARP runs registered IConfigValidators on
         // every load and refuses a load that fails, keeping the previous configuration
         // serving. The startup gate below still aggregates everything into one startup
         // failure.
@@ -306,7 +306,7 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, CallerAuthenticatorStartupGuard>());
 
-        // Unit three (lead ruling 2026-11-27 19:03Z): the completeness hold extended to the
+        // the completeness hold extended to the
         // YARP route table. Every IProxyConfigProvider registered up to this point is wrapped
         // in the hold - in the documented chain (README.md:24) LoadFromConfig runs first, so
         // its provider is covered. A provider registered after AddCredProx cannot be wrapped
@@ -331,8 +331,8 @@ public static class CredProxReverseProxyBuilderExtensions
     /// fail exactly where the no-argument overload's marker comment says the collection's
     /// <see cref="IConfiguration"/> cannot be trusted. The provider list YARP consumes is
     /// otherwise untouched.
-    /// F-4 (fold ruling): a descriptor this pass cannot re-add exactly is never removed.
-    /// Keyed registrations report <see cref="ServiceDescriptor.ImplementationType"/>,
+    /// a descriptor this pass cannot re-add exactly is never removed.
+    /// Keyed registrations report <see cref="ServiceDescriptor.ImplementationType"/>
     /// <see cref="ServiceDescriptor.ImplementationInstance"/> and
     /// <see cref="ServiceDescriptor.ImplementationFactory"/> all null (their data lives
     /// behind the Keyed* properties) and a re-add would drop the key, so they stay in place
@@ -428,7 +428,7 @@ public static class CredProxReverseProxyBuilderExtensions
 }
 
 /// <summary>
-/// F-4 (fold ruling): names the <see cref="Yarp.ReverseProxy.Configuration.IProxyConfigProvider"/>
+/// names the <see cref="Yarp.ReverseProxy.Configuration.IProxyConfigProvider"/>
 /// registrations the wrapping pass left in place unwrapped because it could not re-add them
 /// exactly — keyed registrations and unrecognized descriptor shapes. Registered only when at
 /// least one was skipped. The startup validator merges these names with the providers it finds

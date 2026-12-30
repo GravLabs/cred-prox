@@ -1,0 +1,5 @@
+root = false
+
+[*.cs]
+# Conformance suites are xUnit test code, which keeps the test context (xUnit1030).
+dotnet_diagnostic.CA2007.severity = none

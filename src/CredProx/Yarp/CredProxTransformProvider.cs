@@ -12,7 +12,7 @@ namespace CredProx;
 /// The single YARP transform adapter for the CredProx request pipeline
 /// <see cref="Abstractions.IRequestFeature"/> implementations map to a YARP request
 /// transform. One transform is added per route: it publishes
-/// the <see cref="CredProxRequestState"/>, runs the stage-ordered pipeline against it,
+/// the <see cref="CredProxRequestState"/>, runs the stage-ordered pipeline against it
 /// and — unless a feature short-circuited — applies the resolved destination override.
 /// </summary>
 /// <remarks>
@@ -26,7 +26,7 @@ namespace CredProx;
 /// Trailer fields are the one response direction that does run as a YARP response
 /// transform: their values only arrive with the body's final bytes, and YARP copies
 /// them onto the caller-facing trailer set after the body copy, just before the
-/// trailer frame is written (M56 slice 7, lead 5).
+/// trailer frame is written.
 /// </remarks>
 [Experimental("CREDPROX001")]
 public sealed class CredProxTransformProvider : ITransformProvider
@@ -62,7 +62,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
     /// <inheritdoc />
     public void ValidateRoute(Yarp.ReverseProxy.Transforms.Builder.TransformRouteValidationContext context)
     {
-        // Route-level validation is the startup validator's job (registry cross-checks);
+        // Route-level validation is the startup validator's job (registry cross-checks)
         // the transform itself adds nothing route-shape-specific.
     }
 
@@ -86,17 +86,19 @@ public sealed class CredProxTransformProvider : ITransformProvider
                 forwarderBodyShape: true);
             httpContext.Features.Set(state);
 
-            // The response direction runs at the end of the outbound pipeline (M20,
-            // §8.2): carry the state on the outbound message (the same channel as the
+            // The response direction runs at the end of the outbound pipeline (
+            // carry the state on the outbound message (the same channel as the
             // refresh targets) so the dispatcher there reaches this request's features.
             transformContext.ProxyRequest.Options.Set(CredProxRequestOptions.RequestState, state);
 
             // Route-level transforms (path rewrites, query transforms) have already run —
             // global providers are appended after them — but YARP assembles RequestUri only
             // after every transform completes. Carry the final path/query on the state so
-            // the Sign stage signs the request as the vendor will receive it (§5.2: the
+            // the Sign stage signs the request as the vendor will receive it (: the
             // signing stage sees the final request).
-            state.OutboundPath = transformContext.Path.HasValue ? transformContext.Path.Value : "/";
+            // The encoded form travels: Path.Value is decoded, and a decoded %3F or
+            // %23 would become a query separator or a fragment on the wire.
+            state.OutboundPath = transformContext.Path.HasValue ? transformContext.Path.ToUriComponent() : "/";
             state.OutboundQuery = transformContext.Query.QueryString.HasValue
                 ? transformContext.Query.QueryString.Value
                 : null;
@@ -108,7 +110,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
                 await _pipeline.ApplyRequestAsync(httpContext, transformContext.CancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (transformContext.CancellationToken.IsCancellationRequested)
             {
                 throw;
             }
@@ -129,7 +131,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
                 return; // response set: the forwarder skips the proxy call
             }
 
-            // M61: a ShapeHeaders feature may have rewritten the outbound query (the
+            // a ShapeHeaders feature may have rewritten the outbound query (the
             // caller's query-parameter key is stripped there). A RequestUri assigned
             // during the transforms survives YARP's final assembly unchanged — the
             // query-placement credential relies on exactly this — so carry the rewrite
@@ -161,15 +163,15 @@ public sealed class CredProxTransformProvider : ITransformProvider
             }
         });
 
-        // Trailer-field scrubbing (M56 slice 7, lead 5): a trailer's values only
+        // Trailer-field scrubbing: a trailer's values only
         // arrive with the body's final bytes — the message-side scrubber above
         // sees an empty trailer set at the response-shape moment. YARP's final
         // response step copies the upstream trailer fields onto the
         // caller-facing trailer set and then runs response-trailer transforms:
         // this one point is after the values exist and before the caller is
-        // handed the trailer frame. It rewrites the caller-facing set in place;
+        // handed the trailer frame. It rewrites the caller-facing set in place
         // a host transform registered after this one can deliberately re-add a
-        // value it read from the upstream message, which is the host speaking,
+        // value it read from the upstream message, which is the host speaking
         // not the proxy leaking.
         context.AddResponseTrailersTransform(transformContext =>
         {

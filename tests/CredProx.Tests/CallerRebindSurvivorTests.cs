@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the caller-auth handler and the registry provider: the two
+/// mutation triage of the caller-auth handler and the registry provider: the two
 /// identical failure texts a rejected caller sees (missing key and unknown key stay
 /// indistinguishable but carry distinct internal reasons), the 401 problem document the
 /// challenge writes, and the failed-rebind log line that is the operator's only evidence
@@ -97,7 +97,7 @@ public sealed class CallerRebindSurvivorTests
         Assert.Contains("A valid caller API key is required.", body, StringComparison.Ordinal);
     }
 
-    // ---- provider: a failed rebind keeps serving and says so ----
+    // - provider: a failed rebind keeps serving and says so ----
 
     private sealed class MutableSource : IConfigurationSource
     {

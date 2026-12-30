@@ -10,7 +10,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// <c>CredProx:Connections</c> startup binding and certificate rotation (§3.3, §5.2
+/// <c>CredProx:Connections</c> startup binding and certificate rotation (
 /// "Connections"): the certificate loads at startup (a wrong password fails startup,
 /// naming the connection but never the password), a rotated secret value bumps the
 /// version stamp the client factory compares, and a broken rotation keeps serving the
@@ -103,9 +103,9 @@ public sealed class ConnectionBinderTests
     [Fact]
     public void RotatedSecretValue_ReloadsCertificateAndBumpsVersion()
     {
-        // The rotation drives the real shape (lead rulings 2026-11-27 17:46Z and 17:53Z):
+        // The rotation drives the real shape:
         // the secret source re-captures on the complete load, so the rebind's own refresh
-        // - and the kept object's next Refresh - resolve the new value.
+        // and the kept object's next Refresh - resolve the new value.
         var (config, reloadable) = ConfigWith(PfxConnection(password: "p@ss"));
         var source = new ConfigurationSecretSource(config);
         var provider = new ConnectionRegistryProvider(
@@ -151,7 +151,7 @@ public sealed class ConnectionBinderTests
     [Fact]
     public async Task VanishedCertificateSecret_FailedLoadKeepsServing_GoodReloadRemovalIsGone()
     {
-        // The two vanish shapes under the snapshot contract (lead ruling 2026-11-27 17:46Z).
+        // The two vanish shapes under the snapshot contract.
         // A FAILED load - the d6 truncated-save shape: data cleared, no change token - never
         // reaches the rebind, so the certificate keeps resolving from the snapshot with no
         // failure line at all: the previous registry AND its secrets are kept. A REMOVAL

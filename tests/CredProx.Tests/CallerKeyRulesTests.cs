@@ -10,7 +10,7 @@ namespace CredProx.Tests;
 /// (<c>CallerKeyRules</c> in CredProx.CallerKeys): a key needs a unique <c>KeyId</c> and a
 /// <c>KeyHash</c> that is a <c>sha256:&lt;64 hex&gt;</c> value or a <c>secret:</c>
 /// reference resolving to one, and an <c>ExpiresAt</c> that parses. Unknown keys under a
-/// <c>Keys</c> entry fail closed (M14a). A caller needs at least one authentication path —
+/// <c>Keys</c> entry fail closed. A caller needs at least one authentication path —
 /// a usable key here or <c>TokenClientIds</c> — and the missing-path error is emitted only
 /// when nothing else already named the caller's key trouble. The core runs these rules at
 /// host start and on every live rebind; the live cells for that channel are in
@@ -124,7 +124,7 @@ public sealed class CallerKeyRulesTests
             ["CredProx:Callers:app-a:Keys:0:Hash"] = Hash("v1"),
         });
 
-        // Two arms fire on this input: the unknown key fails closed (M14a) and the entry
+        // Two arms fire on this input: the unknown key fails closed and the entry
         // then genuinely has no KeyHash — both are stated, neither cancels the other.
         Assert.Contains(errors, e => e.Contains("Keys:0:Hash", StringComparison.Ordinal));
         Assert.Contains(

@@ -14,7 +14,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "JWT assertion" row: RS256/ES256/PS256 signatures verify against the public key;
+/// "JWT assertion" row: RS256/ES256/PS256 signatures verify against the public key;
 /// <c>iss</c>/<c>sub</c>/<c>aud</c>/<c>exp</c>/<c>iat</c>/<c>jti</c> set correctly; unique
 /// <c>jti</c> per assertion; clock skew applied; the GitHub App (bearer) flow obtains an
 /// installation token against a stub. Failure paths never leak key material or bodies.
@@ -265,7 +265,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task WhitespaceScope_ScopeInAssertion_FailsBeforeAnyRequest()
     {
-        // A blank Scope is refused exactly like an empty one: minting scope:"   " and
+        // A blank Scope is refused exactly like an empty one: minting scope:" " and
         // posting it would hand the vendor a claim no resource accepts.
         var (provider, _, handler) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
         var options = AssertionOptions();
@@ -301,7 +301,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task ClockSkew_MovesIatBackAndExpForward()
+    public async Task ClockSkew_MovesIatBack_AndNeverLengthensExpiry()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero));
         var (provider, _, handler) = CreateProvider(
@@ -318,7 +318,27 @@ public sealed class JwtAssertionProviderTests : IDisposable
         var baseTime = new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
 
         Assert.Equal(baseTime - 30, payload.RootElement.GetProperty("iat").GetInt64());
-        Assert.Equal(baseTime + 300 + 30, payload.RootElement.GetProperty("exp").GetInt64());
+        // The skew buys clock tolerance by moving iat back, never by lengthening exp:
+        // a long skew must not push the assertion past the provider's own cap.
+        Assert.Equal(baseTime + 300, payload.RootElement.GetProperty("exp").GetInt64());
+    }
+
+    [Fact]
+    public async Task AssertionHeader_CarriesKeyIds_ForCertificateAssertions()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero));
+        var (provider, _, handler) = CreateProvider(
+            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1"}"""), time);
+        var options = AssertionOptions();
+
+        await provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default);
+
+        var form = ParseForm(handler.Body(0)!);
+        var (headerJson, _, _, _) = ParseJwt(form["client_assertion"]);
+        using var header = JsonDocument.Parse(headerJson);
+
+        Assert.True(header.RootElement.TryGetProperty("x5t#S256", out _));
+        Assert.True(header.RootElement.TryGetProperty("kid", out _));
     }
 
     [Fact]
@@ -359,8 +379,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
     public async Task BearerExchange_GitHubAppFlow_ObtainsInstallationToken()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero));
-        // M38: the refetch (request 2, at +61 min) must carry a LIVE absolute expiry — the
-        // old fixture replayed the fixed 11:00Z value, which by then is already past and
+        // the refetch (request 2, at +61 min) must carry a LIVE absolute expiry — the
+        // old fixture replayed the fixed value, which by then is already past and
         // correctly rejects under this milestone. Request 1 keeps the pinned literal; the
         // cache assertions below are unchanged.
         var (provider, _, handler) = CreateProvider(
@@ -519,14 +539,14 @@ public sealed class JwtAssertionProviderTests : IDisposable
         var (provider, _, _) = CreateProvider(
             new StubHttpHandler(HttpStatusCode.OK, """{"unexpected":"echoed secret: csec"}"""));
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider
+        var ex = await Assert.ThrowsAsync<TokenValidationException>(() => provider
             .GetCredentialAsync(AssertionOptions(), Secrets(RsaPem(), EcPem()), Context(), default).AsTask());
 
         Assert.Contains("malformed", ex.Message);
         Assert.DoesNotContain("echoed", ex.Message);
     }
 
-    // --- M31 mutation triage: the argument guards and Type identity had no test;
+    // mutation triage: the argument guards and Type identity had no test;
     // the assertion header and jti format survived string mutants; the expires_in
     // comparator survived sign mutants; and every certificate-diagnosis message
     // (wrong key type, unloadable material) was never asserted. ---
@@ -622,7 +642,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task UnsupportedAlgorithmValue_FailsNamingIt()
     {
-        // Same undefined-enum-number shape as the validator's Mode guard (M27 review N1),
+        // Same undefined-enum-number shape as the validator's Mode guard,
         // reachable when options are constructed in code.
         var (provider, _, _) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
 
@@ -698,7 +718,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task EcdsaAlgorithmWithRsaCertificate_FailsNamingMissingEcdsaKey()
     {
-        // The :314 conditional mutant routes certificate material through the plain
+        // The:314 conditional mutant routes certificate material through the plain
         // PEM import instead: it cannot load a PKCS #12 blob and dies with a raw
         // cryptographic error instead of this diagnosis.
         var (provider, _, _) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
@@ -733,7 +753,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task CertificateMaterial_NotBase64AtAll_FailsAsCouldNotBeLoaded()
     {
-        // M31 triage fix: the FormatException from the Base-64 decode is wrapped like
+        // triage fix: the FormatException from the Base-64 decode is wrapped like
         // every other unloadable-material shape, never surfaced raw.
         var (provider, _, _) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
 
@@ -748,14 +768,14 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.IsAssignableFrom<FormatException>(ex.InnerException);
     }
 
-    // ---- M37 fold 2 (hardening review F1 + fold rulings): the
+    // - fold 2: the
     // expires_in parse is culture-invariant, and a NEGATIVE value is unusable - expires_at
     // keeps precedence when valid, and only a negative with nothing usable left rejects
-    // (M33 fault 7 mirrored from OAuth, nothing cached). ZERO keeps the fallback in every
+    // ZERO keeps the fallback in every
     // case: valid expires_at first, else DefaultLifetime (ExpiresIn_Zero_... pins the
-    // no-ExpiresAtField shape). M37 kept non-finite/grouped/non-numeric on the fallback;
-    // M38 A moved non-finite and grouped to reject (defer-then-reject, precedence intact —
-    // see the M38 section and the changed grouped pin), M38 B extends this to non-numeric.
+    // no-ExpiresAtField shape). kept non-finite/grouped/non-numeric on the fallback;
+    // A moved non-finite and grouped to reject (defer-then-reject, precedence intact —
+    // see the section and the changed grouped pin), B extends this to non-numeric.
     // Tests compile against f34b86e; the RED run is behaviour.
 
     [Fact]
@@ -777,9 +797,9 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task ExpiresIn_DecimalCommaCulture_GroupedValueRejects()
     {
-        // M38 A CHANGED this pin (it asserted "grouped keeps DefaultLifetime"): the grouped value
+        // A CHANGED this pin (it asserted "grouped keeps DefaultLifetime"): the grouped value
         // is a protocol violation now (no ExpiresAtField configured, so nothing usable remains)
-        // and rejects on every culture. The M37 fold-2 culture-invariance intent stands: the
+        // and rejects on every culture. The fold-2 culture-invariance intent stands: the
         // cached lifetime never depends on the machine's culture.
         using var _culture = new CultureOverride("de-DE");
         var time = new FakeTimeProvider();
@@ -810,8 +830,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);         // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("tok-1", ex.Message);         //.never the token or the value.
         Assert.DoesNotContain("-30", ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);
         Assert.Single(handler.Requests);
@@ -829,7 +849,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task ExpiresIn_Negative_ValidExpiresAt_UsesAbsoluteExpiry()
     {
-        // Ruling 02:19Z: a negative expires_in is UNUSABLE, not an instant throw - the
+        // Ruling: a negative expires_in is UNUSABLE, not an instant throw - the
         // ExpiresAtField branch (JwtAssertionProvider.cs:156-169 chain) wins when configured
         // and valid; rejection fires only when no usable expires_at exists. This pins the
         // precedence (nothing pinned it at f34b86e; GREEN on both trees by design).
@@ -851,7 +871,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task ExpiresIn_Zero_ValidExpiresAt_UsesAbsoluteExpiry()
     {
-        // Ruling 02:20Z precision: ZERO is its own branch and unchanged in every case -
+        // Ruling precision: ZERO is its own branch and unchanged in every case -
         // it falls through to a valid expires_at exactly as at f34b86e (GREEN both trees).
         var time = new FakeTimeProvider();
         var absolute = time.GetUtcNow().UtcDateTime.AddHours(2).ToString("O");
@@ -868,21 +888,21 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.Single(handler.Requests);
     }
 
-    // ---- M38 (plan §8.6 policy row). A + B: non-finite, grouped and
-    // non-numeric `expires_in` reject like OAuth when nothing usable remains, but the M37 precedence
+    // -. A + B: non-finite, grouped and
+    // non-numeric `expires_in` reject like OAuth when nothing usable remains, but the precedence
     // stands: an unusable expires_in still gives way to a valid expires_at. C: the 24 h cap clamps
     // accepted lifetimes, including TimeSpan-overflow values (1e12/1e300) that today die in the
     // generic malformed re-wrap via the OverflowException catch-all at JwtAssertionProvider.cs:192.
     // D: `expires_at` parses InvariantCulture + AssumeUniversal (offset-less = UTC), accepts a JSON
     // number as epoch seconds, and an unparseable value falls back with a warning (the warning
-    // assertion rides the GREEN logger seam; it cannot compile at 3b2d758 — noted per M37 fold 2).
+    // assertion rides the GREEN logger seam; it cannot compile at 3b2d758 — noted per fold 2).
     // Tests compile at 3b2d758 and assert base types / observable caching only. Host note for the
     // UTC pin: this machine is EST-0500 (date +%z -0500), so the local-vs-UTC difference is real.
 
     [Theory]
-    [InlineData("1e400")]         // +∞ via JSON number (culture-independent, M37 matrix)
+    [InlineData("1e400")]         // +∞ via JSON number
     [InlineData("\"Infinity\"")]
-    [InlineData("\"1,000\"")]     // grouped: OAuth's M37 A1 rejection now applies here too
+    [InlineData("\"1,000\"")]     // grouped: OAuth's A1 rejection now applies here too
     [InlineData("\"abc\"")]       // B: non-numeric
     [InlineData("\"0x10\"")]
     [InlineData("\"١٢٣\"")]
@@ -901,8 +921,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure type
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_in", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);         // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("tok-1", ex.Message);         //.never the token or the value.
         Assert.DoesNotContain("Infinity", ex.Message);
         Assert.DoesNotContain("1e400", ex.Message);
         Assert.DoesNotContain("1,000", ex.Message);
@@ -925,9 +945,9 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [InlineData("\"abc\"")]
     public async Task M38_UnusableExpiresIn_ValidExpiresAt_KeepsPrecedence(string json)
     {
-        // A's boundary (M37 precedence preserved): an unusable expires_in gives way to a valid
-        // expires_at and must NOT reject. GREEN at 3b2d758 by design (the M37 fold-2 chain already
-        // falls through) — this pins that the M38 rejection does not steal precedence from it.
+        // A's boundary: an unusable expires_in gives way to a valid
+        // expires_at and must NOT reject. GREEN at 3b2d758 by design (the fold-2 chain already
+        // falls through) — this pins that the rejection does not steal precedence from it.
         var time = new FakeTimeProvider();
         var absolute = time.GetUtcNow().UtcDateTime.AddHours(2).ToString("O");
         var (provider, _, handler) = CreateProvider(new StubHttpHandler(
@@ -965,7 +985,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     public async Task M38_TimeSpanOverflow_ClampedNotMalformed(string json)
     {
         // C: the JwtAssertionProvider.cs:171 FromSeconds(seconds) overflow must clamp, not die in
-        // the :192 generic malformed re-wrap. RED at 3b2d758: the await throws that re-wrap.
+        // the:192 generic malformed re-wrap. RED at 3b2d758: the await throws that re-wrap.
         var time = new FakeTimeProvider();
         var (provider, _, handler) = CreateProvider(
             new StubHttpHandler(HttpStatusCode.OK, $$"""{"access_token":"tok-1","expires_in":{{json}}}"""), time);
@@ -1033,8 +1053,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
         // D: AssumeUniversal — an offset-less value is UTC, not host-local. RED at 3b2d758 on this
         // host (TZ EST-0500): the base reads 07:00 as 12:00 UTC → a 12 h lifetime, still cached at
         // +6 h. GREEN: 07:00 UTC → 7 h → refresh at 80 % = 5.6 h → re-mint. (On a UTC host base and
-        // new agree; the rule is pinned, the host is not — M37 fold-2 precedent, noted.)
-        var time = new FakeTimeProvider();                  // fake clock: 2000-01-01T00:00:00Z
+        // new agree; the rule is pinned, the host is not — fold-2 precedent, noted.)
+        var time = new FakeTimeProvider();                  // fake clock: 2000-01-01T00:
         var (provider, _, handler) = CreateProvider(
             new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1","expires_at":"2000-01-01T07:00:00"}"""), time);
         var options = AssertionOptions();
@@ -1050,11 +1070,11 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task M38_EmptyStringExpiresIn_FallsBackWithOneWarning()
     {
-        // B boundary: "" is present-but-empty = absent — the M37 chain falls through it (it
+        // B boundary: "" is present-but-empty = absent — the chain falls through it (it
         // sets neither rejection flag) to DefaultLifetime WITH one warning per credential
         // (two mints here via the 80 % refresh, one notice total — the OAuth zero-lifetime
         // rule mirrored). Added WITH outcome B: the warning needs the additive 4-arg logger
-        // ctor, so this pin cannot compile at 3b2d758 (M37 fold-2 precedent — base-
+        // ctor, so this pin cannot compile at 3b2d758 (fold-2 precedent — base-
         // incompatible warning pins, noted on the row).
         var time = new FakeTimeProvider();
         var handler = new StubHttpHandler(
@@ -1104,7 +1124,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
         // The far-future clamp pinned BY VALUE from both ends, not only by the +20 h refresh
         // above: a cache hit at +1 h proves the minted expiry is strictly after now (kills
         // 'now - MaxLifetime'), a refresh at +19.5 h proves it is below ~24.4 h (80 % of a
-        // larger cap would not have expired yet). The +20 h pin alone left the :499 return
+        // larger cap would not have expired yet). The +20 h pin alone left the:499 return
         // value unasserted: every shifted cap re-minted at 20 h too, or at any time.
         var time = new FakeTimeProvider();
         var absolute = time.GetUtcNow().UtcDateTime.AddDays(30).ToString("O");
@@ -1126,18 +1146,18 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.Equal(2, handler.Requests.Count);             // refresh: the cap is not materially larger
     }
 
-    // ---- M38: an absolute expiry at or before now (ISO or epoch, epoch 0 and exactly-now
-    // included) is UNUSABLE — the same class as a negative expires_in (M33 fault 7: never act
+    // -: an absolute expiry at or before now (ISO or epoch, epoch 0 and exactly-now
+    // included) is UNUSABLE — the same class as a negative expires_in (fault 7: never act
     // on a token whose stated expiry is already dead). When it is the only stated expiry left,
     // the response rejects through the protocol-violation path: nothing cached, the message
     // names the field and the credential id only. Precedence as shipped: a usable expires_in
-    // wins. Before M38 the past value was cached as-is: Serve never returns it, so every later
+    // wins. Before the past value was cached as-is: Serve never returns it, so every later
     // call re-minted with zero log messages, and the epoch-lower-bound row instead threw
     // ArgumentOutOfRangeException from the cache's refresh arithmetic, outside the documented
     // 502 contract (pinned independently in InMemoryTokenCacheTests).
 
     [Theory]
-    [InlineData("\"1999-06-01T00:00:00Z\"")]   // ISO, clearly past vs the 2000-01-01T00:00:00Z clock
+    [InlineData("\"1999-06-01T00:00:00Z\"")]   // ISO, clearly past vs the 2000-01-01T00: clock
     [InlineData("0")]                          // epoch 0 — the classic "present but never set" stub bug
     [InlineData("-62135596800")]               // epoch guard's lower bound (year 1) — the cache floor re-pins this in InMemoryTokenCacheTests
     [InlineData("-1")]                         // pre-epoch epoch seconds
@@ -1155,8 +1175,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.IsAssignableFrom<InvalidOperationException>(ex); // the documented IdP-failure path
         Assert.IsNotType<InvalidOperationException>(ex);    // a specific rejection, not the re-wrap
         Assert.Contains("expires_at", ex.Message);          // names the field...
-        Assert.Contains("test", ex.Message);                // ...and the credential id...
-        Assert.DoesNotContain("tok-1", ex.Message);         // ...never the token or the value.
+        Assert.Contains("test", ex.Message);                //.and the credential id...
+        Assert.DoesNotContain("tok-1", ex.Message);         //.never the token or the value.
         Assert.DoesNotContain("1999", ex.Message);
         Assert.DoesNotContain("62135596800", ex.Message);
         Assert.DoesNotContain("malformed", ex.Message);     // not swallowed by the malformed re-wrap
@@ -1175,8 +1195,8 @@ public sealed class JwtAssertionProviderTests : IDisposable
     [Fact]
     public async Task M38F1_ExpiresAtExactlyNow_RejectsResponse()
     {
-        // "exactly now" is already dead: absolute <= now is unusable (architect ruling).
-        var time = new FakeTimeProvider();                  // fake clock: 2000-01-01T00:00:00Z
+        // "exactly now" is already dead: absolute <= now is unusable.
+        var time = new FakeTimeProvider();                  // fake clock: 2000-01-01T00:
         var (provider, _, handler) = CreateProvider(new StubHttpHandler(
             HttpStatusCode.OK, """{"access_token":"tok-1","expires_at":"2000-01-01T00:00:00Z"}"""), time);
         var options = AssertionOptions();
@@ -1214,7 +1234,7 @@ public sealed class JwtAssertionProviderTests : IDisposable
     public async Task M38F1_ValidExpiresIn_PastExpiresAt_KeepsPrecedence()
     {
         // GREEN at 3dc04ae by design — a pin that the new reject must NOT steal precedence from a
-        // usable expires_in (same guard shape as M38_UnusableExpiresIn_ValidExpiresAt_KeepsPrecedence).
+        // usable expires_in.
         var time = new FakeTimeProvider();
         var (provider, _, handler) = CreateProvider(new StubHttpHandler(
             HttpStatusCode.OK,

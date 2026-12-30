@@ -7,7 +7,7 @@ namespace CredProx;
 /// must never see it; the vendor's own credential is attached afterwards as usual. An
 /// authenticator whose credential is not a header value sets no marker, so those paths'
 /// header behaviour is byte-for-byte unchanged. The header name arrives already validated:
-/// the Abstractions factory rejects a malformed presented name where the result is made,
+/// the Abstractions factory rejects a malformed presented name where the result is made
 /// so a malformed one never reaches the request path and stripping is unconditional.
 /// </summary>
 internal sealed record PresentedCredential

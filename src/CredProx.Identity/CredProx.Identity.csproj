@@ -9,8 +9,8 @@
   <ItemGroup>
     <!-- JWKS retrieval for inbound-token validation (TokenExchangeAuthority / JwksUri). -->
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
-    <!-- The stock JWT bearer handler for caller tokens travels with this package (M39,
-         ADR-0004); .NET 10 moved it out of Microsoft.AspNetCore.App. -->
+    <!-- The stock JWT bearer handler for caller tokens travels with this package;
+         .NET 10 moved it out of Microsoft.AspNetCore.App. -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>

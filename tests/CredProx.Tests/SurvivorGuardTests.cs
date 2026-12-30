@@ -9,7 +9,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage (guards): entry guards on types the composition tests only ever
+/// mutation triage (guards): entry guards on types the composition tests only ever
 /// build with live arguments. Each removal survives a full suite until a paramName pin
 /// distinguishes the documented refusal from whatever the accident downstream throws.
 /// </summary>
@@ -115,7 +115,7 @@ public sealed class SurvivorGuardTests
     public void FixedWindowRateLimiter_NegativeQueueLimit_Throws()
     {
         // A negative queue is "no waiters ever", not "unlimited" — the guard keeps the
-        // option surface honest (M31 :32 triage).
+        // option surface honest.
         var error = Assert.Throws<ArgumentOutOfRangeException>(
             () => new FixedWindowRateLimiter(1, TimeSpan.FromMinutes(1), -1, TimeProvider.System));
 
@@ -149,7 +149,7 @@ public sealed class SurvivorGuardTests
     public void Pipeline_CtorGuards_EachFeatureSequenceByName(int nullArgument)
     {
         // The three sequences have the same shape; only the paramName separates the
-        // documented refusal from the OrderBy accident downstream (M31 :46-:48 triage).
+        // documented refusal from the OrderBy accident downstream.
         ArgumentNullException error = nullArgument switch
         {
             0 => Assert.Throws<ArgumentNullException>(

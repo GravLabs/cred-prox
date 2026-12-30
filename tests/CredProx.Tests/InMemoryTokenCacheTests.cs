@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Token cache" row: single fetch under 100 concurrent requests; refresh before expiry
+/// "Token cache" row: single fetch under 100 concurrent requests; refresh before expiry
 /// (at 80% / expires_in − skew); failure cached only for the negative TTL, then retried; one
 /// key's failure does not affect other keys; Invalidate forces a refetch; cancellation of one
 /// waiter does not cancel the shared fetch.
@@ -32,6 +32,35 @@ public sealed class InMemoryTokenCacheTests
                 fetchStarted.TrySetResult();
                 await fetchRelease.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
                 return ("token-1", T0 + TimeSpan.FromSeconds(3600));
+            },
+            CancellationToken.None).AsTask()).ToArray();
+
+        await fetchStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        fetchRelease.SetResult();
+
+        var tokens = await Task.WhenAll(waiters);
+
+        Assert.All(tokens, token => Assert.Equal("token-1", token));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task GetTokenAsync_TokenDueOnArrival_QueuedWaitersTakeTheFirstFetch()
+    {
+        var cache = CreateCache();
+        var fetchStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fetchRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+
+        var waiters = Enumerable.Range(0, 100).Select(_ => cache.GetTokenAsync(
+            "cred",
+            partition: null,
+            async ct =>
+            {
+                Interlocked.Increment(ref calls);
+                fetchStarted.TrySetResult();
+                await fetchRelease.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+                return ("token-1", T0 + TimeSpan.FromSeconds(10));
             },
             CancellationToken.None).AsTask()).ToArray();
 
@@ -387,7 +416,7 @@ public sealed class InMemoryTokenCacheTests
     [Fact]
     public async Task GetTokenAsync_YearOneExpiry_DoesNotUnderflowRefreshAt()
     {
-        // M38: ComputeRefreshAt evaluates expiresAt - Skew (default 30 s), which underflows
+        // ComputeRefreshAt evaluates expiresAt - Skew (default 30 s), which underflows
         // the DateTimeOffset range for a year-1 expiry and threw ArgumentOutOfRangeException
         // from INSIDE the cache — outside the documented 502 contract (the provider catch
         // filters never see it). Written as a direct cache call on purpose: the floor must

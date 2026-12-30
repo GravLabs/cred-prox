@@ -6,7 +6,7 @@ namespace CredProx;
 
 /// <summary>
 /// The built-in <see cref="Stage.ResolveDestination"/> feature
-/// : resolves the route's
+/// resolves the route's
 /// <c>CredProx.Destination</c> entry, admits the request's partition against its
 /// allow-list, and overrides the outbound address prefix with the expanded template.
 /// A missing or disallowed partition answers <c>400 credprox.partition_not_allowed</c>

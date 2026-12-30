@@ -11,7 +11,7 @@ namespace CredProx.LiveTests;
 // with nothing RED anywhere; the value canaries only prove the arms they plant.
 // The arms are checked inside the runner's leak_scan function body, not merely
 // somewhere in its text: a secret name exported for a vendor elsewhere does not
-// scan anything. It resolves the runner through LocateRunner() to read its text
+// scan anything. It resolves the runner through LocateRunner to read its text
 // but never starts it; the marker is still required — every class that resolves
 // the runner derives it, so the filter-token name scan sees this class's name
 // and its methods'.
@@ -54,7 +54,7 @@ public sealed class LiveSecretArmsTests : ExecutesLiveRunner
 
         // The needle matches only the dollar-brace read a real arm uses
         // (${loaded[NAME]...}): a bare mention of loaded[NAME] inside the scan
-        // — a comment, say — must not satisfy the guard for a row that is
+        // a comment, say — must not satisfy the guard for a row that is
         // never actually scanned.
         var unarm = rows
             .Where(r => r.Kind != "plain"

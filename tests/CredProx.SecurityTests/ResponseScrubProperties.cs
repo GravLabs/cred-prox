@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §8.2 as a property: whatever the credential value is and wherever the upstream
+/// as a property: whatever the credential value is and wherever the upstream
 /// reflects it back — plain body, gzipped body, SSE event, response header — the
 /// caller-facing response never contains the value, and the redaction marker shows the
 /// scrub fired.

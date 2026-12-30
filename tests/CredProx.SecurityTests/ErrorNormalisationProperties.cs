@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §8.5 as a property (M24): whatever the credential value and whatever the vendor's
+/// as a property: whatever the credential value and whatever the vendor's
 /// error body, the normalised problem document never carries the secret — the embed
 /// consumes only already-scrubbed bytes — and the cap-overflow passthrough replays the
 /// vendor's body byte for byte, whatever those bytes are.

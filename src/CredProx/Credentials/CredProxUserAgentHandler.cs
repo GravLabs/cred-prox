@@ -5,8 +5,7 @@ namespace CredProx;
 
 /// <summary>
 /// Stamps CredProx's default User-Agent on every credential-acquisition client
-/// (product bug found by the M46 githubapp live run 2026-11-22, shipped in 0.15.0):
-/// .NET's <see cref="HttpClient"/> sends no User-Agent, and GitHub's API edge refuses a
+/// NET's <see cref="HttpClient"/> sends no User-Agent, and GitHub's API edge refuses a
 /// UA-less request with 403 "Request forbidden by administrative rules." before any
 /// credential is read — so every CredProx-origined token exchange failed against
 /// GitHub while every offline cell passed, because no stand-in checked. The stamped

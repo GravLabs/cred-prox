@@ -68,7 +68,7 @@ public sealed class LiveTestsLayerParityTests
         return count;
     }
 
-    // same walk-up-to-.git idiom as the exclusion and hygiene cells (a .git
+    // same walk-up-to-.git idiom as the exclusion and hygiene cells (a.git
     // file in linked worktrees)
     private static string FindRepoRoot()
     {

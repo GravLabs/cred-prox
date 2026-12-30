@@ -4,10 +4,10 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// House shape of the §8.3 consent signal: a sealed, state-only exception — the authorize
+/// House shape of the consent signal: a sealed, state-only exception — the authorize
 /// URL is mandatory (a consent problem without an entry point is still returned, but a
 /// provider that signals consent must name where consent happens), and the message is the
-/// developer-facing one that never reaches the response body (§3.4).
+/// developer-facing one that never reaches the response body.
 /// </summary>
 public class ConsentRequiredExceptionTests
 {

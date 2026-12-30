@@ -198,7 +198,7 @@ public abstract class CredentialProviderConformanceTests<TProvider, TOptions>
 
     /// <summary>
     /// Failure hygiene: when acquisition fails, neither the thrown message nor the
-    /// logs may contain a secret value. The default drives failure from the token server;
+    /// logs may contain a secret value. The default drives failure from the token server
     /// providers that never touch HTTP override this with their own failure shape.
     /// </summary>
     [Fact]

@@ -3,8 +3,8 @@ using Xunit.Abstractions;
 
 namespace CredProx.LiveTests;
 
-// The M46 unit-3 proof against real Entra and Microsoft Graph, run WITHOUT any
-// admin consent (owner decision 2026-11-22): the shipped MicrosoftGraph sample
+// The unit-3 proof against real Entra and Microsoft Graph, run WITHOUT any
+// admin consent: the shipped MicrosoftGraph sample
 // host, with ONLY the overrides its README names (TokenEndpoint + ClientId +
 // the secret via the CredProx secrets key for the OAuth style;
 // ASPNETCORE_ENVIRONMENT alone for the secretless style), answers the
@@ -42,7 +42,7 @@ public sealed class MicrosoftGraphLiveTests
 
         // Style A — Entra client credentials, app-only, and the run-created app
         // holds NO application permission: no grant, no consent (owner decision
-        // 2026-11-22). The destination stays exactly as shipped:
+        // The destination stays exactly as shipped:
         // graph.microsoft.com. The noun is /users?$top=1 because application
         // tokens carry no signed-in user for /me. What is proven here is the
         // token's journey: the tenant issued a real app-only token, CredProx
@@ -78,8 +78,8 @@ public sealed class MicrosoftGraphLiveTests
                 "401 means no valid token reached Graph, and a CredProx refusal means the request never left; " +
                 $"sanitized host output:\n" +
                 SecretLeakScanner.Sanitize(hostA.Stdout + hostA.Stderr, secrets));
-            // Graph answered, and CredProx normalised it (M24, live finding
-            // 2026-11-22): a vendor 4xx comes back as credprox.vendor_error with the
+            // Graph answered, and CredProx normalised it (live finding
+            // a vendor 4xx comes back as credprox.vendor_error with the
             // status kept and Graph's own error embedded losslessly in
             // extensions.vendor_detail. Graph's error code there, plus Graph's
             // request-id header, is what makes the 403 attributable to Graph; any

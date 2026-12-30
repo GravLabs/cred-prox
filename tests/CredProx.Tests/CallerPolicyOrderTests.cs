@@ -10,7 +10,7 @@ namespace CredProx.Tests;
 /// Pins the ordering contract of <c>AddCredProxCallerPolicy</c>: a host-defined
 /// <c>CredProxAuth.CallerPolicy</c> wins in EITHER order — CredProx skips registering
 /// the policy when the name already carries one, and a host definition added afterwards
-/// still overwrites. Host-first like ADR-0006, whatever the registration order.
+/// still overwrites. Host-first like, whatever the registration order.
 /// </summary>
 public sealed class CallerPolicyOrderTests
 {

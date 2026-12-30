@@ -49,7 +49,7 @@ public sealed class AzureOpenAIEnvContractTests : IDisposable
     [Fact]
     public void RequiredKeys_AreTheFiveCreationNames_Exactly()
     {
-        // M52 part B: the central file names WHAT to create - region, model, version,
+        // part B: the central file names WHAT to create - region, model, version,
         // account SKU and deployment SKU - never a standing endpoint (that would be
         // the form the owner replaced). The runner's dispatch case repeats these
         // five names; the canned-runner missing-names cell proves the runner's list,
@@ -97,8 +97,8 @@ public sealed class AzureOpenAIScaffoldTests
         var runner = File.ReadAllText(Path.Combine(RepoRoot(), "scripts", "live-run.sh"));
 
         // The dispatch case, its vendor-scoped filter, and the five creation NAMES
-        // the central file must carry (M52 part B: no standing endpoint is required
-        // - the run creates its own resource).
+        // the central file must carry (part B: no standing endpoint is required
+        // the run creates its own resource).
         Assert.Contains("    azureopenai)\n", runner, StringComparison.Ordinal);
         Assert.Contains(
             "FullyQualifiedName~AzureOpenAI|FullyQualifiedName~LiveEnvContractTests",
@@ -270,7 +270,7 @@ public sealed class AzureOpenAIScaffoldTests
         Assert.DoesNotContain("\"reasoning_effort\"", body, StringComparison.Ordinal);
         Assert.DoesNotContain("\"max_tokens\"", body, StringComparison.Ordinal);
         // The cap field has a release floor - the API version lifecycle guide
-        // adds it in 2024-09-01-preview - so both of the cell's URLs must dial
+        // adds it in -preview - so both of the cell's URLs must dial
         // the GA data-plane release the reference page names, through ONE named
         // const shared by the two URLs so a version can never drift between
         // them. A cell reverted to the older release it first shipped on, or a
@@ -350,44 +350,44 @@ public sealed class AoaiRunnerWitnessTests : ExecutesLiveRunner, IDisposable
     // the planted principal and canned scope must be absent from the instrument too),
     // so witness cells can assert verb ORDER and the total absence of any write verb.
     // The arms answer exactly the queries the helper and the runner ask:
-    //   STUB_AZ_LOG                 one verb line per call (shared harness name)
-    //   STUB_AOAI_FAIL=group|account|deployment|role|delete|purge|resource|listdeleted
-    //                               that verb exits 7 (listdeleted: 4, every poll)
-    //   STUB_AOAI_PROV_STATE        provisioningState answer (default Succeeded)
-    //   STUB_AOAI_LOCAL_AUTH        disableLocalAuth answer OVERRIDE; unset default
-    //                               is True ONLY after the az resource update set
-    //                               verb ran (marker ${STUB_AZ_LOG}.lauth), empty
-    //                               before it - the live read-back reality
-    //   STUB_AOAI_MODEL_LIFECYCLE   model list answer for the named name+version
-    //                               (unset default GenerallyAvailable; '' answers '')
-    //   STUB_AOAI_ENDPOINT          properties.endpoint answer (default the canned one)
-    //   STUB_AOAI_PRINCIPAL         signed-in user id (default the planted GUID)
-    //   STUB_AOAI_ROLE_COUNT        force every role-list answer (else: 1 until the
-    //                               group is deleted or found gone, then 0 - reality)
-    //   STUB_AOAI_ROLE_FAIL=1       role list errors (the deleted-scope zero-shape)
-    //   STUB_AOAI_SHOW_ID_FAIL=1    account show --query id errors (already gone)
-    //   STUB_AOAI_NO_TOKEN=1        the --query accessToken call fails (no bearer)
-    //   STUB_AOAI_EXISTS_COUNT      counter-file path: indexes the exists answers
-    //   STUB_AOAI_EXISTS_SEQ        comma list of group-exists answers, the last one
-    //                               repeats once spent (default false,true,false:
-    //                               create finds the name free, destroy finds it
-    //                               present, the poll finds it gone). A read NEVER
-    //                               trips the gone marker - reads report, only the
-    //                               group delete mutates the reality model
-    //   STUB_AOAI_PURGE_STILL       soft-deleted-list answer pinned to 1 forever
-    //                               (the name is still listed after purge)
-    //   STUB_AOAI_PURGE_SEQ         comma list of list-deleted answers, the last
-    //                               one repeating once spent (default "0" = absent
-    //                               from the first read; "1,1,0" = the async settle
-    //                               live run 1 observed). Indexed by a counter
-    //                               beside the per-exec log (${STUB_AZ_LOG}.pcount)
-    //   STUB_AOAI_MARKER            file touched once the group is gone
-    //   STUB_AOAI_UPDATE_SEQ        answers provisioningState reads AFTER the
-    //                               local-auth PATCH (live run 2 hypothesis: the
-    //                               update re-provisions; default Succeeded)
+    // STUB_AZ_LOG one verb line per call (shared harness name)
+    // STUB_AOAI_FAIL=group|account|deployment|role|delete|purge|resource|listdeleted
+    // that verb exits 7 (listdeleted: 4, every poll)
+    // STUB_AOAI_PROV_STATE provisioningState answer (default Succeeded)
+    // STUB_AOAI_LOCAL_AUTH disableLocalAuth answer OVERRIDE; unset default
+    // is True ONLY after the az resource update set
+    // verb ran (marker ${STUB_AZ_LOG}.lauth), empty
+    // before it - the live read-back reality
+    // STUB_AOAI_MODEL_LIFECYCLE model list answer for the named name+version
+    // (unset default GenerallyAvailable; '' answers '')
+    // STUB_AOAI_ENDPOINT properties.endpoint answer (default the canned one)
+    // STUB_AOAI_PRINCIPAL signed-in user id (default the planted GUID)
+    // STUB_AOAI_ROLE_COUNT force every role-list answer (else: 1 until the
+    // group is deleted or found gone, then 0 - reality)
+    // STUB_AOAI_ROLE_FAIL=1 role list errors (the deleted-scope zero-shape)
+    // STUB_AOAI_SHOW_ID_FAIL=1 account show --query id errors (already gone)
+    // STUB_AOAI_NO_TOKEN=1 the --query accessToken call fails (no bearer)
+    // STUB_AOAI_EXISTS_COUNT counter-file path: indexes the exists answers
+    // STUB_AOAI_EXISTS_SEQ comma list of group-exists answers, the last one
+    // repeats once spent (default false,true,false:
+    // create finds the name free, destroy finds it
+    // present, the poll finds it gone). A read NEVER
+    // trips the gone marker - reads report, only the
+    // group delete mutates the reality model
+    // STUB_AOAI_PURGE_STILL soft-deleted-list answer pinned to 1 forever
+    // (the name is still listed after purge)
+    // STUB_AOAI_PURGE_SEQ comma list of list-deleted answers, the last
+    // one repeating once spent (default "0" = absent
+    // from the first read; "1,1,0" = the async settle
+    // live run 1 observed). Indexed by a counter
+    // beside the per-exec log (${STUB_AZ_LOG}.pcount)
+    // STUB_AOAI_MARKER file touched once the group is gone
+    // STUB_AOAI_UPDATE_SEQ answers provisioningState reads AFTER the
+    // local-auth PATCH (live run 2 hypothesis: the
+    // update re-provisions; default Succeeded)
     // Each verb rejects '-' flags the real CLI does not take (rc 2), and the
     // local-auth reality marker is set ONLY by the literal
-    // --set properties.disableLocalAuth=true.
+    // set properties.disableLocalAuth=true.
     public const string StubAoaiAz = """
         #!/usr/bin/env bash
         log() { if [ -n "${STUB_AZ_LOG:-}" ]; then printf 'az %s\n' "$*" >> "$STUB_AZ_LOG"; fi; }
@@ -971,7 +971,7 @@ public sealed class AoaiRunnerWitnessTests : ExecutesLiveRunner, IDisposable
     }
 
     // the runner mktemp-creates its log in the shared temp dir and echoes "log: <path>"
-    // — the PATH is what Dispose must keep (reading the content here instead would
+    // the PATH is what Dispose must keep (reading the content here instead would
     // throw the name away and orphan one log per run).
     private static string RunnerLogPath(string stdout)
     {

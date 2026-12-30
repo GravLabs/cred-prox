@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M7 review note (d), carried into M8 because the resilience retry makes transform
+/// review note (d), carried into because the resilience retry makes transform
 /// re-runs reachable: <see cref="CredProxAuditRecorder.Begin"/> on a context that is
 /// already observing must not double-wrap the response body or schedule a second record.
 /// </summary>
@@ -98,7 +98,7 @@ public sealed class AuditRecorderGuardTests
     public void Ctor_NullSinks_ThrowsArgumentNullNamingSinks()
     {
         // The ToArray behind the guard absorbs a null with its own ANE named "source";
-        // the documented contract names "sinks" (M31 mutation triage).
+        // the documented contract names "sinks".
         var error = Assert.Throws<ArgumentNullException>(() => new CredProxAuditRecorder(
             null!,
             new CredProxAuditOptions(),

@@ -15,7 +15,7 @@ namespace CredProx.SampleSmokes;
 // CN=localhost cert minted per run. The sample host trusts it the one way that needs
 // no code: SSL_CERT_FILE given at process start, exactly the step the offline README
 // gives a human. This test process checks the chain itself against the minted cert
-// (TrustStandIn), because .NET reads SSL_CERT_FILE only when a process starts — setting
+// (TrustStandIn), because.NET reads SSL_CERT_FILE only when a process starts — setting
 // it later is ignored. No process relaxes validation anywhere. Nothing secret is
 // committed or printed. StartHost
 // stops the previous live host first, so cells never race over the sample's port.
@@ -77,7 +77,7 @@ public sealed class WorkloadIdentityFederationFixture : IAsyncLifetime
         _stubCertDir = Path.GetDirectoryName(pfxPath)!;
         _standInCert = minted;
         // The host process gets SSL_CERT_FILE at ITS start (StartHost below) — the
-        // README's trust step. This process cannot borrow it: .NET reads the variable
+        // README's trust step. This process cannot borrow it:.NET reads the variable
         // only at process start (a diagnostic leg proved a runtime-set value is
         // ignored), so Stub verifies the chain against _standInCert explicitly.
         Stub = new HttpClient(new HttpClientHandler

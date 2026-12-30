@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the destinations folder: the spec parser's failure paths keep the
+/// mutation triage of the destinations folder: the spec parser's failure paths keep the
 /// out-parts empty, the shared partition binder lists registered schemes in a stable order
 /// and turns a throwing factory into one labeled error, the binding's allow-list is the
 /// single rejection gate with the exact 400/403 shapes, the header source reads the value it
@@ -26,7 +26,7 @@ public sealed class DestinationsSurvivorTests
     private static IConfiguration Config(Dictionary<string, string?> entries) =>
         new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
 
-    // ---- PartitionSpec ----
+    // - PartitionSpec ----
 
     [Fact]
     public void Spec_FailurePaths_LeaveBothPartsEmpty()
@@ -58,7 +58,7 @@ public sealed class DestinationsSurvivorTests
         Assert.Equal("X-API-Env", argument);
     }
 
-    // ---- PartitionBinder ----
+    // - PartitionBinder ----
 
     private sealed class StubFactory(string scheme) : IPartitionSourceFactory
     {
@@ -106,7 +106,7 @@ public sealed class DestinationsSurvivorTests
         Assert.Contains("partition 'boom:arg' cannot be created: boom-arg", error, StringComparison.Ordinal);
     }
 
-    // ---- PartitionSourceBinding / PartitionNotAllowedException ----
+    // - PartitionSourceBinding / PartitionNotAllowedException ----
 
     [Fact]
     public void RejectionException_DefaultShapeIsBadRequest_AndNamesTheSource()
@@ -164,7 +164,7 @@ public sealed class DestinationsSurvivorTests
         Assert.Equal(400, rejected.StatusCode);
     }
 
-    // ---- HeaderPartitionSource ----
+    // - HeaderPartitionSource ----
 
     [Fact]
     public void HeaderSource_ConstructorAndFactory_GuardTheirArguments()
@@ -198,7 +198,18 @@ public sealed class DestinationsSurvivorTests
         Assert.Null(await source.GetPartitionAsync(context, default));
     }
 
-    // ---- DestinationBinder / Registry ----
+    [Fact]
+    public async Task HeaderSource_DuplicateHeaderValues_RefuseRatherThanPick()
+    {
+        var source = new HeaderPartitionSource("X-Env");
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Append("X-Env", "a");
+        context.Request.Headers.Append("X-Env", "b");
+
+        Assert.Null(await source.GetPartitionAsync(context, default));
+    }
+
+    // - DestinationBinder / Registry ----
 
     [Fact]
     public void Binder_NotAbsoluteTemplate_ReportsOneErrorNotACascade()
@@ -248,7 +259,7 @@ public sealed class DestinationsSurvivorTests
         Assert.Throws<ArgumentNullException>(() => entry.ResolvePrefix(null!));
     }
 
-    // ---- provider ----
+    // - provider ----
 
     private sealed class ManualChangeToken : IChangeToken
     {

@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace CredProx;
 
 /// <summary>
-/// The per-request scope set published by an authenticating layer (ADR-0004):
+/// The per-request scope set published by an authenticating layer:
 /// the caller-token path sets it from the token's <c>roles</c>/<c>scp</c> claim, and
 /// the operation allow-list stage intersects the caller's rules with it — a named rule
 /// only runs when its <see cref="CallerOperationRule.Name"/> is in this set. An unnamed
@@ -14,7 +14,7 @@ namespace CredProx;
 /// sets this feature (a custom handler, a future introspection scheme) narrows the
 /// same way without touching the allow-list stage.
 /// </summary>
-/// <param name="Scopes">The scope values of this request; never <see langword="null"/>,
+/// <param name="Scopes">The scope values of this request; never <see langword="null"/>
 /// empty when the credential carries none.</param>
 [Experimental("CREDPROX001")]
 public sealed record CallerRequestScopes(IReadOnlySet<string> Scopes)

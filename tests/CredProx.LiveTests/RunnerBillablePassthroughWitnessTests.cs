@@ -35,7 +35,7 @@ public sealed class RunnerBillablePassthroughWitnessTests : ExecutesLiveRunner, 
         """;
 
     // curl stub: the shared secret-propagation stub's shapes (scripted codes for
-    // -o /dev/null probes, canned usable-token body for the Entra waits) PLUS a
+    // o /dev/null probes, canned usable-token body for the Entra waits) PLUS a
     // chat branch, because the foundrylocal model preflight must see 200 and a
     // body carrying "choices" on /v1/chat/completions before the leg is armed.
     private const string StubCurlModelGate = """

@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage (Features): both argument guards of the hygiene feature were
+/// mutation triage (Features): both argument guards of the hygiene feature were
 /// surviving as NRE-vs-ANE accidents — the documented exception contract is pinned here.
 /// </summary>
 public sealed class HeaderHygieneGuardTests

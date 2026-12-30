@@ -4,13 +4,13 @@ using Microsoft.AspNetCore.Http;
 namespace CredProx;
 
 /// <summary>
-/// The metering request-side leg (M50, ADR-0008): counts the request body bytes actually
+/// The metering request-side leg: counts the request body bytes actually
 /// handed upstream, as the last request feature (<see cref="Stage.Send"/>) so the wrapper
 /// sees the body the forwarder will send — including anything an earlier feature rewrote.
 /// The seam is the stream the forwarder pumps, in whichever form the content owns it: for
 /// the content YARP itself binds (forwarder-owned; it hands out no read stream and its
 /// reference must not be replaced — the forwarder's creation guard says configure
-/// <c>HttpContext.Request</c> instead) the wrapper is installed on <c>context.Request.Body</c>,
+/// <c>HttpContext.Request</c> instead) the wrapper is installed on <c>context.Request.Body</c>
 /// the stream it serializes at send time, the same body the core's own measurement reads
 /// and re-installs; content a leg owns hands out a stream normally and is wrapped through
 /// the content with its headers copied. A short-circuited request never reaches the
@@ -73,14 +73,8 @@ internal sealed class CredProxMeteringRequestFeature : IRequestFeature
         }
         else
         {
-            var replacement = new StreamContent(counting);
-            foreach (var (name, values) in content.Headers)
-            {
-                replacement.Headers.TryAddWithoutValidation(name, values);
-            }
-
             // The wrapper forwards every byte, so the copied content headers stay true.
-            state.ProxyRequest.Content = replacement;
+            state.ProxyRequest.Content = MeteringContent.Wrap(counting, content.Headers);
         }
 
         context.Features.Set(new MeteringRequestState { RequestBytes = counting });

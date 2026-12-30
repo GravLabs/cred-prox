@@ -10,7 +10,7 @@ public sealed class OpenAICollection : ICollectionFixture<OpenAIFixture>
 
 // Starts the OpenAI stand-in and the harness host for the offline legs, and hosts
 // the live cells' env handoff. The offline provider key is a planted sk-shaped fake
-// — generated shape matches the runner's grep, never a real key, never printed. The
+// generated shape matches the runner's grep, never a real key, never printed. The
 // live cells start the same host with the central env file's real key against the
 // real endpoint; nothing here reaches the network by itself, live cells only run
 // when OpenAILiveFactAttribute / OpenAIBillableLiveFactAttribute armed them.

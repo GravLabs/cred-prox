@@ -102,7 +102,7 @@ public sealed class CallerTokenConfigTests
     [Fact]
     public void WhitespacePaddedOperationName_Fails_NamingCallerAndRuleIndex()
     {
-        // M39 fold 2 (verdict C F1): the padded-entry family applies to rule Names too —
+        // fold 2 (verdict C F1): the padded-entry family applies to rule Names too —
         // scope matching is ordinal, so " Read " can never intersect the role "Read".
         // The rule would lock out every request that needs it, with no startup refusal.
         var error = BindError(new Dictionary<string, string?>

@@ -6,11 +6,11 @@ using Xunit;
 namespace CredProx.LiveTests;
 
 // Marker: this class EXECs the real scripts/live-run.sh (it resolves the runner
-// through LocateRunner() and starts it). RunnerRunCreatedScanTests' guard cell
+// through LocateRunner and starts it). RunnerRunCreatedScanTests' guard cell
 // walks every derived class: no name on such a class - the class itself, its
 // methods, its nested types - may carry one of live-run.sh's --filter tokens in
 // any case, or a live leg would select that cell and exec a nested runner. The
-// marker plus the guard cell's textual arms against LocateRunner() are the
+// marker plus the guard cell's textual arms against LocateRunner are the
 // definition: reflection cannot see method calls, so a hand-kept list drifts.
 // An ABSTRACT BASE, not an interface (m46u finding 1): every class has exactly one
 // base slot, so the per-declaration textual arm reads a marker unambiguously,
@@ -20,10 +20,10 @@ public abstract class ExecutesLiveRunner
 {
 }
 
-// LOW-1 from the 2026-11-22 secret-wait check: no committed cell named any of the
+// LOW-1 from the secret-wait check: no committed cell named any of the
 // runner's five RUN-CREATED leak-scan arms - deleting an arm body left the
 // committed set green. Four cells here now name all five arms positively - the
-// 2026-11-22 re-check added the unmapped witness, so neutering any arm body makes
+// re-check added the unmapped witness, so neutering any arm body makes
 // this class the only RED in the whole suite. Each cell here execs the
 // REAL live-run.sh under a sandbox HOME against the canned az (+ canned docker
 // for aca) from the scaffold classes,
@@ -33,8 +33,8 @@ public abstract class ExecutesLiveRunner
 // arm's kind, fails the run, and never echoes the value from its own leak lines.
 // No az, no network; the real ~/.config/credprox-live is never created or read.
 // Recursion safety is a NAMING property that needs upkeep: the runner's
-// --filter FullyQualifiedName~ substring-matches the FULLY QUALIFIED test name
-// CASE-INSENSITIVELY (measured 2026-11-22: a lower-case ~githubapp selects a
+// filter FullyQualifiedName~ substring-matches the FULLY QUALIFIED test name
+// CASE-INSENSITIVELY (measured: a lower-case ~githubapp selects a
 // GithubApp-shaped cell), and a class name counts as much as a method name. So
 // no name on ANY class that execs the real live-run.sh - the class itself, its
 // methods, its nested types - may contain one of live-run.sh's filter tokens in
@@ -45,22 +45,21 @@ public abstract class ExecutesLiveRunner
 // marked class: a rename into a token in any case, a new leg filter token
 // naming a marked class, or a runner-execing file without a marked class
 // turns it RED.
-//
 // The doors (all test-side; no shipped script carries a plant knob):
-// - graph: the canned stub's STUB_SECRET makes the run-created client secret a
-//   fixed canary, and STUB_DESTROY_PLANT echoes it on the destroy-phase pre-delete
-//   "ad app list" stderr, which live-graph-app.sh does not command-substitute.
-// - agenttokens: the canned stub already mints fixed canaries for both client
-//   secrets (AgentTokensScaffoldTests.cs:501/:502); STUB_DESTROY_PLANT echoes one
-//   planted canary on the destroy list arm (the script captures only that call's
-//   stdout, so stderr passes through) - the mapped and unmapped cells each plant
-//   one value and assert the OTHER arm stays silent.
-// - aca: the keys are openssl-minted under the sandbox PATH, so the plant reads
-//   THIS run's scratch handoff: the canned stub's "keyvault secret list" arm - the
-//   one post-material az call whose stderr is NOT suppressed (live-m46-aca.sh runs
-//   it inside the material echo; every destroy read-back runs with 2>/dev/null) -
-//   cats $CREDPROX_M46_ACA_SCRATCH/aca-secrets.env to stderr, which reaches the
-//   log through the apply tee.
+// graph: the canned stub's STUB_SECRET makes the run-created client secret a
+// fixed canary, and STUB_DESTROY_PLANT echoes it on the destroy-phase pre-delete
+// "ad app list" stderr, which live-graph-app.sh does not command-substitute.
+// agenttokens: the canned stub already mints fixed canaries for both client
+// secrets (AgentTokensScaffoldTests.cs:501/:502); STUB_DESTROY_PLANT echoes one
+// planted canary on the destroy list arm (the script captures only that call's
+// stdout, so stderr passes through) - the mapped and unmapped cells each plant
+// one value and assert the OTHER arm stays silent.
+// aca: the keys are openssl-minted under the sandbox PATH, so the plant reads
+// THIS run's scratch handoff: the canned stub's "keyvault secret list" arm - the
+// one post-material az call whose stderr is NOT suppressed (live-m46-aca.sh runs
+// it inside the material echo; every destroy read-back runs with 2>/dev/null) -
+// cats $CREDPROX_M46_ACA_SCRATCH/aca-secrets.env to stderr, which reaches the
+// log through the apply tee.
 [Trait("Layer", "Offline")]
 public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
 {
@@ -295,21 +294,21 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
             tokens.Add(match.Groups[1].Value);
         }
 
-        // five legs expose eleven distinct tokens (measured 2026-11-25); pinned
+        // five legs expose eleven distinct tokens; pinned
         // to equality (m46u finding 3), so a stripped-out filter or a new leg token
         // lands here instead of leaving this cell vacuously green:
         Assert.True(tokens.Count == 11, $"live-run.sh exposes {tokens.Count} filter tokens, expected 11: {string.Join(",", tokens)}");
 
         // VSTest's ~ match is case-INsensitive, so the comparison must be too:
         // an exact-case comparison let a case-variant rename slip through this
-        // guard while the real leg filter DID select the cell (measured 2026-11-22).
+        // guard while the real leg filter DID select the cell.
         const BindingFlags DeclaredMembers = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         var marked = typeof(RunnerRunCreatedScanTests).Assembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(ExecutesLiveRunner).IsAssignableFrom(t))
             .ToList();
-        // equality, not a floor (m46u finding 3): eight measured 2026-11-22,
-        // twelve measured 2026-11-25, thirteen measured 2026-11-29 (the arms
-        // guard reads the runner through LocateRunner()) - a dropped marker
+        // equality, not a floor (m46u finding 3): eight measured,
+        // twelve measured, thirteen measured (the arms
+        // guard reads the runner through LocateRunner) - a dropped marker
         // must not stay GREEN as merely the ninth of "at least eight":
         Assert.True(
             marked.Count == 13,
@@ -343,7 +342,7 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
         // the same comment-stripped code the OBSERVED pin uses: on raw text a
         // brace-less declaration's base-list group reached past its own line and
         // a comment naming the marker counted (m46u finding 4). PER DECLARATION
-        // (m46u finding 1): every class whose own body calls LocateRunner() derives
+        // (m46u finding 1): every class whose own body calls LocateRunner derives
         // the marker - a multi-marked file dropping one marker now REDs instead
         // of reading even against its siblings. The stale direction stays
         // per-file. Generated obj/ and bin/ output is not source (m46u finding 2).
@@ -452,10 +451,10 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
     public void LiveAttributedCells_EachCarriesItsOwnObservedLiteral()
     {
         // The runner builds each vendor's PASS line from the leg log's OBSERVED
-        // lines — every one of them, aggregated since post-release item 3 — and
+        // lines — every one of them, aggregated since — and
         // records FAIL when the log holds neither an OBSERVED line nor a skip,
         // so a live cell that writes no OBSERVED line records an already-spent
-        // run as FAIL. The pin is PER METHOD (post-release item 6): the old
+        // run as FAIL. The pin is PER METHOD: the old
         // per-file reading let one cell's OBSERVED line stand in for every
         // other live cell in the same file, which is exactly the drift the
         // per-method writes exist to prevent. Comments cannot mask or fake a
@@ -560,11 +559,11 @@ public sealed class RunnerRunCreatedScanTests : ExecutesLiveRunner, IDisposable
                      && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
     // A class EXECs the runner when its code (outside string content) mentions
-    // LocateRunner() more often than it defines it: the locator's own stub
+    // LocateRunner more often than it defines it: the locator's own stub
     // class (SecretPropagationStubs) defines the method inside an unmarked
     // class, and a definition alone must not read as an exec. The strip keeps
     // string content as data on purpose, and three unmarked classes name the
-    // call inside their assertion strings (measured 2026-11-25), so the counts
+    // call inside their assertion strings, so the counts
     // blank literal content first.
     private static bool CallsRunner(string body)
     {

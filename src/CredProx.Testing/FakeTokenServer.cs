@@ -6,7 +6,7 @@ namespace CredProx.Testing;
 
 /// <summary>
 /// A scriptable stand-in for a vendor token endpoint: records every request (and its
-/// captured body) and answers from an enqueued script, a custom <see cref="Responder"/>,
+/// captured body) and answers from an enqueued script, a custom <see cref="Responder"/>
 /// or a default <c>200 {"access_token":"tok-&lt;n&gt;","expires_in":3600}</c> that hands
 /// out a fresh token per call. Plug it into an <see cref="System.Net.Http.IHttpClientFactory"/>
 /// (see <see cref="StubHttpClientFactory"/>) to host a credential provider without a network.
@@ -85,7 +85,7 @@ public sealed class FakeTokenServer : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        // Capture the body before any handler can consume it: providers send form content,
+        // Capture the body before any handler can consume it: providers send form content
         // and the recorded text is what failure-hygiene assertions scan.
         string? body = null;
         if (request.Content is not null)
@@ -107,8 +107,8 @@ public sealed class FakeTokenServer : HttpMessageHandler
         }
 
         var response = answer(call);
-        // A real transport stamps every response with the request that produced it;
-        // the fake is as honest as the BCL it stands in for (M45 finding R-1): the
+        // A real transport stamps every response with the request that produced it
+        // the fake is as honest as the BCL it stands in for: the
         // guard accepts an unstamped response on that term alone, so a stampless fake
         // would dodge the stamp term instead of exercising it. Scripts that stamp
         // deliberately (the redirect pins) keep their own stamp.

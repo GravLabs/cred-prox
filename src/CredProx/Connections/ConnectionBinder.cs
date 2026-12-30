@@ -11,7 +11,7 @@ namespace CredProx;
 /// client certificate secret is resolved and loaded immediately, so a missing secret or a
 /// wrong password fails startup with one clear <see cref="OptionsValidationException"/>
 /// naming the connection and reference — never the value or the password. Keys other than
-/// <c>ClientCertificate</c> and <c>ClientCertificatePassword</c> are rejected too,
+/// <c>ClientCertificate</c> and <c>ClientCertificatePassword</c> are rejected too
 /// at startup and on rebind.
 /// </summary>
 [Experimental("CREDPROX001")]
@@ -70,7 +70,7 @@ internal sealed class ConnectionBinder
 
     /// <summary>
     /// Rebinds after a configuration change: new and changed
-    /// connections bind fresh (loaded eagerly, so a bad new certificate fails the rebind),
+    /// connections bind fresh (loaded eagerly, so a bad new certificate fails the rebind)
     /// removed ones drop out, and a connection whose <c>ClientCertificate</c> and
     /// <c>ClientCertificatePassword</c> references are unchanged keeps its existing object —
     /// its <see cref="ClientCertificateConnection.Version"/> stays monotonic for the client
@@ -90,7 +90,7 @@ internal sealed class ConnectionBinder
 
         foreach (var section in _configuration.GetSection("CredProx:Connections").GetChildren())
         {
-            // M17: rejected before the reuse path — a typo arriving in a reload fails the
+            // rejected before the reuse path — a typo arriving in a reload fails the
             // rebind even when the certificate references are unchanged (the reuse path
             // would otherwise never inspect the section's keys).
             if (!RejectUnknownKeys(section, errors))
@@ -122,7 +122,7 @@ internal sealed class ConnectionBinder
         return new ConnectionRegistry(connections);
     }
 
-    // The only keys the binder consumes (M17, §3.3): both are read as single values, so a
+    // The only keys the binder consumes: both are read as single values, so a
     // block nested under one is rejected like under any other scalar.
     private static readonly IReadOnlyDictionary<string, Type?> AllowedKeys =
         new Dictionary<string, Type?>(StringComparer.OrdinalIgnoreCase)
@@ -131,7 +131,7 @@ internal sealed class ConnectionBinder
             ["ClientCertificatePassword"] = null,
         };
 
-    // M17 (§3.3): the binder reads exactly the two keys above; anything else under the
+    // the binder reads exactly the two keys above; anything else under the
     // section is dropped in silence — rejected at startup and on rebind (the provider keeps
     // the previous registry on a failed rebind). Returns false when problems were appended.
     private static bool RejectUnknownKeys(IConfigurationSection section, List<string> errors)
@@ -163,7 +163,7 @@ internal sealed class ConnectionBinder
 
         try
         {
-            // Load now: a wrong password or missing secret is a startup failure (§5.2
+            // Load now: a wrong password or missing secret is a startup failure (
             // "Connections"), not a surprise on first connection.
             connection.LoadAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
         }

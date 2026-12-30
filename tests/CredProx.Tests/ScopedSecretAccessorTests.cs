@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §3.5 rule 4 / §5.2 "Plugin model" row: a plugin's <see cref="ISecretAccessor"/> cannot
+/// rule 4 / "Plugin model" row: a plugin's <see cref="ISecretAccessor"/> cannot
 /// resolve secrets outside its own config, and errors name the reference, never a value.
 /// </summary>
 public sealed class ScopedSecretAccessorTests
@@ -112,7 +112,7 @@ public sealed class ScopedSecretAccessorTests
     [Fact]
     public async Task DynamicName_ResolvesExpandedName()
     {
-        // §3.2 acme: the plugin declares secret:acme-{partition}-user and the provider
+        // acme: the plugin declares secret:acme-{partition}-user and the provider
         // requests the expanded name for this request's partition.
         var accessor = CreateAccessor(allowed: ["acme-{partition}-user"], ("acme-uat-user", OwnValue));
 

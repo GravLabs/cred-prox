@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Diagnostics" row: token fetches and cache hits/misses are observable through a
+/// "Diagnostics" row: token fetches and cache hits/misses are observable through a
 /// <see cref="Meter"/> with credential and outcome tags — never token values.
 /// </summary>
 public sealed class CredProxDiagnosticsTests

@@ -54,7 +54,7 @@ internal sealed class CredentialBinder
     /// Binds every configured credential into a <see cref="CredentialRegistry"/>.
     /// </summary>
     /// <exception cref="OptionsValidationException">
-    /// A credential has no <c>Type</c>, an unknown <c>Type</c>, an unknown <c>Preset</c>,
+    /// A credential has no <c>Type</c>, an unknown <c>Type</c>, an unknown <c>Preset</c>
     /// or failing options validation.
     /// </exception>
     public CredentialRegistry Bind()
@@ -63,7 +63,7 @@ internal sealed class CredentialBinder
         var bindings = new Dictionary<string, CredentialBinding>(StringComparer.OrdinalIgnoreCase);
 
         // A credential section may reference a preset; the fragment layers beneath the
-        // host's own keys, so every field the host writes still wins (§3 "Vendor presets").
+        // host's own keys, so every field the host writes still wins ("Vendor presets").
         var effective = PresetConfiguration.Compose(_configuration, _presetSources, errors);
 
         foreach (var section in effective.GetSection("CredProx:Credentials").GetChildren())
@@ -81,11 +81,11 @@ internal sealed class CredentialBinder
             if (registration is null)
             {
                 var known = string.Join(", ", _registrations.Select(r => r.TypeName).Order(StringComparer.Ordinal));
-                // R2 (ADR-0007): a type the core does not ship names its package and its
+                // a type the core does not ship names its package and its
                 // one call — the only package knowledge the core keeps, as strings, so a
                 // host that skipped the add-on setup hears the fix at startup. One shape:
                 // "<thing> needs the <package> package: install it and call <call>."
-                // Hmac and LoginExchange ride the core since M49 and never reach here.
+                // Hmac and LoginExchange ride the core and never reach here.
                 var packageHint = typeName switch
                 {
                     "OAuthClientCredentials" or "TokenExchange" or "JwtAssertion" =>
@@ -99,9 +99,9 @@ internal sealed class CredentialBinder
                 continue;
             }
 
-            // M16 (§3.3): keys the binder does not consume are silently ignored by section.Bind,
+            // keys the binder does not consume are silently ignored by section.Bind
             // so a misspelled optional field (e.g. "Scopee" for "Scope") binds to nothing and the
-            // credential runs without the setting it was meant to have — the same fail-open M14a
+            // credential runs without the setting it was meant to have — the same fail-open
             // closed for callers. The allowed keys come from the options type by reflection, so a
             // plugin credential declares its own keys simply by having them on its options type.
             // This runs on the effective (post-preset) section, so host keys, preset-supplied keys

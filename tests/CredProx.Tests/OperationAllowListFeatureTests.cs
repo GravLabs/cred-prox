@@ -13,7 +13,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.AuthorizeOperation"/> feature (§4 Phase B, §5.2 "Operation
+/// The <see cref="Stage.AuthorizeOperation"/> feature (Phase B, "Operation
 /// allow-lists"): declared callers are admitted only by route/method/path match, hostile
 /// path shapes are refused before any pattern is consulted, and undeclared callers and
 /// anonymous requests pass through untouched.
@@ -80,10 +80,26 @@ public sealed class OperationAllowListFeatureTests
     }
 
     [Fact]
-    public async Task PathBase_IsStrippedBeforeMatching()
+    public async Task PathBase_IsAlreadyStrippedByTheHost()
     {
-        // A host mounted under a path base (§4 Phase B, pattern matching on the
-        // PathBase-stripped path): the rule talks about /send, the request is /api/send.
+        // ASP.NET strips the PathBase from Request.Path before the feature runs, so
+        // the rule talks about the stripped path and the request arrives stripped.
+        var (feature, context) = Setup(
+            operations: [new Rule(null, ["GET"], ["/send"])],
+            identity: new CallerIdentity("app-a", "k1"),
+            path: "/send");
+        context.Request.PathBase = "/api";
+
+        await feature.ApplyAsync(context, default);
+
+        Assert.False(Aborted(context));
+    }
+
+    [Fact]
+    public async Task PathBase_IsNotStrippedTwice()
+    {
+        // The bug this pins: stripping the base again would match /api/send against
+        // the /send rule and admit a path the allow-list never named.
         var (feature, context) = Setup(
             operations: [new Rule(null, ["GET"], ["/send"])],
             identity: new CallerIdentity("app-a", "k1"),
@@ -92,7 +108,7 @@ public sealed class OperationAllowListFeatureTests
 
         await feature.ApplyAsync(context, default);
 
-        Assert.False(Aborted(context));
+        Assert.True(Aborted(context));
     }
 
     [Fact]
@@ -119,7 +135,7 @@ public sealed class OperationAllowListFeatureTests
         var (feature, context) = Setup(
             operations: [new Rule(null, ["GET"], ["/"])],
             identity: new CallerIdentity("app-a", "k1"),
-            path: "/api");
+            path: "/");
         context.Request.PathBase = "/api";
 
         await feature.ApplyAsync(context, default);
@@ -130,16 +146,15 @@ public sealed class OperationAllowListFeatureTests
     [Fact]
     public async Task PathBaseStrippingIgnoresCase_TheOperationPortionNeverDoes()
     {
-        // Two case regimes in one path, split exactly where the server's declaration
-        // ends: the base is a server-declared prefix and is stripped the way ASP.NET
-        // Core reads prefixes - segment-wise, case-insensitive. What remains is the
-        // operation, and it matches the configured pattern ordinally: a differently
-        // cased operation is a different operation, and an unlisted one is refused.
+        // The base is a server-declared prefix and ASP.NET Core keeps it out of
+        // Request.Path; what remains is the operation, and it matches the configured
+        // pattern ordinally: a differently cased operation is a different operation,
+        // and an unlisted one is refused.
         var (stripped, stripContext) = Setup(
             operations: [new Rule(null, ["GET"], ["/send"])],
             identity: new CallerIdentity("app-a", "k1"),
-            path: "/API/send");
-        stripContext.Request.PathBase = "/api";
+            path: "/send");
+        stripContext.Request.PathBase = "/API";
 
         await stripped.ApplyAsync(stripContext, default);
 
@@ -148,7 +163,7 @@ public sealed class OperationAllowListFeatureTests
         var (cased, caseContext) = Setup(
             operations: [new Rule(null, ["GET"], ["/send"])],
             identity: new CallerIdentity("app-a", "k1"),
-            path: "/api/Send");
+            path: "/Send");
         caseContext.Request.PathBase = "/api";
 
         await cased.ApplyAsync(caseContext, default);

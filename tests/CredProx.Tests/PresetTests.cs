@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Presets" row, 0.4.0 shape: the library ships no built-in vendor presets — a
+/// "Presets" row, 0.4.0 shape: the library ships no built-in vendor presets — a
 /// preset is a host-defined fragment (<c>CredProx:Presets</c> or a custom
 /// <see cref="IPresetSource"/>). Each preset validates; a field-level override wins over
 /// the preset; an unknown preset fails startup; a name that belonged to a removed

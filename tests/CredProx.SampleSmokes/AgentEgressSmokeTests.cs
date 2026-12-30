@@ -73,7 +73,7 @@ public class AgentEgressSmokeTests(AgentEgressFixture fixture)
         Assert.Equal(403, (int)blockedWrite.StatusCode);
         Assert.Contains("credprox.operation_not_allowed", blockedBody, StringComparison.Ordinal);
 
-        // ...and the support agent may not read — but it may open a case.
+        //.and the support agent may not read — but it may open a case.
         using var blockedRead = await client.SendAsync(KeyedRequest(
             "/salesforce/services/data/v62.0/query?q=SELECT+1", AgentEgressFixture.SupportAgentKey));
         Assert.Equal(403, (int)blockedRead.StatusCode);

@@ -3,9 +3,9 @@ using System.Net;
 namespace CredProx.LoadTests;
 
 /// <summary>
-/// Shared plumbing for the nightly load layer (plan §5.1 "Load"): real clocks, real
+/// Shared plumbing for the nightly load layer: real clocks, real
 /// concurrency, thread-safe counters. Deviation from the plan's "NBomber or k6": the
-/// three §5.2 assertions are behavioral invariants under concurrency (rate held, breaker
+/// three assertions are behavioral invariants under concurrency (rate held, breaker
 /// opens/closes, single-flight kept), not throughput numbers — plain xUnit load
 /// generators keep the nightly layer in one test stack with no extra tooling.
 /// </summary>

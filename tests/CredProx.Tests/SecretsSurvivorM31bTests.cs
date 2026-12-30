@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage (Secrets): the two public entry guards were absorbed by the
+/// mutation triage (Secrets): the two public entry guards were absorbed by the
 /// reference walker's own null throw — same exception type, so only a paramName pin
 /// separates the documented contract from the accident. The diagnosis order and the
 /// brace-skip rule are the other two untested decisions.

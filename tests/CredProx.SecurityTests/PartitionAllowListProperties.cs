@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §5.2 "Destinations" as a property: the allow-list is the single gate. For every
+/// "Destinations" as a property: the allow-list is the single gate. For every
 /// generated partition value — hostile or not — only the exact allowed value resolves a
 /// destination; everything else aborts with the constant problem document (so nothing
 /// value-specific can ride it out), and the template is never expanded.
@@ -72,7 +72,7 @@ public sealed class PartitionAllowListProperties
         Assert.Equal(RejectedBody, SecurityContexts.ResponseBody(context));
     }
 
-    /// <summary>The §5.2 hostile-value list, explicitly, alongside the generated inputs.</summary>
+    /// <summary>The hostile-value list, explicitly, alongside the generated inputs.</summary>
     [Theory]
     [InlineData("attacker.com/app?")]
     [InlineData("app#")]

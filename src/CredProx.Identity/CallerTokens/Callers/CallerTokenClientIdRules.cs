@@ -7,7 +7,7 @@ namespace CredProx;
 /// This package's client-id rules, contributed to the core's registry validation: blank
 /// and padded entries look bound but match nothing (the mapper compares verbatim), and
 /// one client id listed by two callers would authenticate one Entra app as two callers —
-/// registry order decides which (ADR-0004). The core runs them at host start AND on
+/// registry order decides which. The core runs them at host start AND on
 /// every live configuration change, so drift into a refused shape cannot take effect.
 /// Errors name the caller and the entry — never a token.
 /// </summary>

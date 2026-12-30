@@ -11,9 +11,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 outcome A (ADR-0004): the caller-token options surface and its registration. The
+/// outcome A: the caller-token options surface and its registration. The
 /// validation layer is the stock JWT bearer handler under a CredProx scheme name, configured
-/// from <c>CredProx:CallerToken</c>; like CallerAuth (M14a) a typo here fails closed —
+/// from <c>CredProx:CallerToken</c>; like CallerAuth a typo here fails closed —
 /// silently validating against the wrong issuer or audience is the worst shape of it.
 /// </summary>
 public sealed class CallerTokenOptionsTests
@@ -31,7 +31,7 @@ public sealed class CallerTokenOptionsTests
     [Fact]
     public async Task TokenScheme_RegistersJwtBearerHandler_UnderTheCredProxSchemeName()
     {
-        // Swap-point contract (ADR-0004): validation is the framework handler under a
+        // Swap-point contract: validation is the framework handler under a
         // CredProx scheme name. Replace the scheme, keep everything above it.
         var services = new ServiceCollection();
         services.AddCredProxCallerTokenAuthentication(ValidConfig());
@@ -62,11 +62,11 @@ public sealed class CallerTokenOptionsTests
     [Fact]
     public void TokenScheme_BackchannelHandler_NeverFollowsRedirects()
     {
-        // M45 security finding F-1: discovery and the JWKS fetch ride this backchannel,
+        // security finding: discovery and the JWKS fetch ride this backchannel,
         // and a redirect there hands the validation path another host's key set. The
-        // post-configure decision (R-4) ships a primary that refuses redirects when the
+        // post-configure decision ships a primary that refuses redirects when the
         // host supplied none, carrying CredProx's own User-Agent stamp on top (product
-        // bug 2026-11-22); a host handler is kept and wrapped — see
+        // bug ); a host handler is kept and wrapped — see
         // CallerTokenBackchannelTests.
         var services = new ServiceCollection();
         services.AddCredProxCallerTokenAuthentication(ValidConfig());
@@ -98,7 +98,7 @@ public sealed class CallerTokenOptionsTests
     [Fact]
     public void RequireHttpsMetadata_OfflineSetting_FlowsToBearerOptions()
     {
-        // The offline-stub key (slice 5b): an http issuer stub is met by configuration in
+        // The offline-stub key: an http issuer stub is met by configuration in
         // the Development environment, not by PostConfigure code in the host.
         var services = new ServiceCollection();
         var config = Config(
@@ -118,7 +118,7 @@ public sealed class CallerTokenOptionsTests
     [Fact]
     public void RequireHttpsMetadata_OfflineSetting_WithLoopbackIPv6Authority_IsAccepted()
     {
-        // The accepted arm of the fail-closed rule (slice 5b): the opt-out holds for an
+        // The accepted arm of the fail-closed rule: the opt-out holds for an
         // http Authority on any loopback host — here the bracketed IPv6 literal, the
         // host shape a plain TCP listener picks when v6 binds first.
         var services = new ServiceCollection();
@@ -183,7 +183,7 @@ public sealed class CallerTokenOptionsTests
     [Fact]
     public void UnknownKey_FailsRegistration_NamingTheKey()
     {
-        // M14a shape: "Audiencee" must not silently keep the (refused) default — the whole
+        // shape: "Audiencee" must not silently keep the (refused) default — the whole
         // point of the fail-closed CallerAuth precedent applied to the new section.
         var services = new ServiceCollection();
         var config = Config(
@@ -281,7 +281,7 @@ public sealed class CallerTokenOptionsTests
         var options = provider.GetRequiredService<CallerTokenOptions>();
 
         Assert.Equal(["azp", "appid"], options.ClientClaimNames);
-        // Raw names only (M39 fold F3): the caller-token scheme sets MapInboundClaims =
+        // Raw names only: the caller-token scheme sets MapInboundClaims =
         // false, so the stock handler never renames roles/scp to the long claim types and
         // the mapped URIs would match nothing on any real token.
         Assert.Equal(["roles", "scp"], options.ScopeClaimNames);

@@ -4,7 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 namespace CredProx.E2ETests;
 
 /// <summary>
-/// Throwaway PKI for the nginx mTLS test (plan §5.2 Connections row): a CA, a server
+/// Throwaway PKI for the nginx mTLS test: a CA, a server
 /// certificate for <c>localhost</c>, and two client certificates whose subjects nginx echoes
 /// back so rotation is verified from the server's side. All material lives in the test's
 /// temp directory and dies with it.

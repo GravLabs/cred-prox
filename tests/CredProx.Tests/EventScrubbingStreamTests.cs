@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M22 SSE framing: events are scrubbed and emitted whole, as soon as they are
+/// The SSE framing: events are scrubbed and emitted whole, as soon as they are
 /// complete — streaming never waits on the next event — while a secret split across an
 /// event boundary is the documented residue. Cap degradation keeps memory bounded and
 /// never lets a secret through.
@@ -215,7 +215,7 @@ public sealed class EventScrubbingStreamTests
     [Fact]
     public async Task FirstEventEmittedWhileUpstreamStillBlocked()
     {
-        // The M22 guarantee in one test: event 1 (scrubbed) must flow before ANY byte of
+        // The guarantee in one test: event 1 (scrubbed) must flow before ANY byte of
         // event 2 is readable. A hold-back byte-stream implementation would block here.
         var gated = new GatedStream(
             Encoding.UTF8.GetBytes("data: secret-value\n\n"),

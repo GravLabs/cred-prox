@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 (M50 row): JSON usage-reader units — split-token rescan, malformed tail,
+/// JSON usage-reader units — split-token rescan, malformed tail,
 /// usage-absent. The reader walks the bytes held so far on every chunk from offset 0
 /// (options-ctor whole-document shape), so the split cells are the core witness that a
 /// token cut at any boundary still settles to the provider's values, and the malformed
@@ -41,7 +41,7 @@ public sealed class CredProxMeteringJsonReaderTests
     [Fact]
     public void NonPositiveTokenCounts_AreNotReported()
     {
-        // M50 fold LOW-1: a non-positive count is not a report — nothing is recorded, so a
+        // fold LOW-1: a non-positive count is not a report — nothing is recorded, so a
         // hostile or buggy vendor body can never drive a monotonic counter down.
         var bytes = Encoding.UTF8.GetBytes(
             """{"id":"msg_1","usage":{"input_tokens":-5,"output_tokens":0},"stop_reason":"end_turn"}""");
@@ -53,7 +53,7 @@ public sealed class CredProxMeteringJsonReaderTests
     [Fact]
     public void UsageNestedOutsideRootDepth_IsIgnored()
     {
-        // M50 fold LOW-2 decoy (pin for the already root-depth-gated JSON reader, so the two
+        // fold LOW-2 decoy (pin for the already root-depth-gated JSON reader, so the two
         // transports agree): a "usage" at depth 3 carrying large counts must not count;
         // only the root-depth usage does.
         var bytes = Encoding.UTF8.GetBytes(
@@ -181,7 +181,7 @@ public sealed class CredProxMeteringJsonReaderTests
     [Fact]
     public void ConstructionStaysCheapUntilBytesArrive()
     {
-        // Same M50 rule as the SSE reader: construction plus an empty-stream end must
+        // Same rule as the SSE reader: construction plus an empty-stream end must
         // not allocate the working window; the growth path still reaches 8192 on the
         // first real chunk (exercised by every parsing cell above).
         GC.GetAllocatedBytesForCurrentThread(); // settle the measuring machinery
@@ -199,7 +199,7 @@ public sealed class CredProxMeteringJsonReaderTests
     [Fact]
     public void OverflowNumberInUsage_DoesNotEndTheWindow_LaterGoodFieldStillCounts()
     {
-        // M50 fold INFO-a: GetInt64 threw on an int64-overflow token and the peek's catch
+        // fold INFO-a: GetInt64 threw on an int64-overflow token and the peek's catch
         // ended the whole parse window with it — a valid output_tokens later in the same
         // body was lost. TryGetInt64 degrades the field, not the window: the over-long
         // input stays null (nothing guessed) and the good output is still reported.

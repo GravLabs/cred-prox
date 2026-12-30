@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.LoadTests;
 
 /// <summary>
-/// §5.2 "Token cache" under sustained load: through repeated waves of concurrent
+/// "Token cache" under sustained load: through repeated waves of concurrent
 /// callers spanning several refresh cycles, the cache stays single-flight — one vendor
 /// fetch per refresh cycle, never one per caller.
 /// </summary>

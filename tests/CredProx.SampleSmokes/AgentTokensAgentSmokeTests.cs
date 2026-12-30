@@ -2,7 +2,7 @@ using Xunit;
 
 namespace CredProx.SampleSmokes;
 
-// M53: the sample's real tool-calling agent, run as its own process against the scripted
+// the sample's real tool-calling agent, run as its own process against the scripted
 // Anthropic stand-in. These cells drive the SAME Agent.dll a developer runs, so what they
 // prove is the shipped sample path, not a test fixture. Same collection as the identity
 // smokes: same host, same stubs, no second stack.
@@ -12,7 +12,7 @@ public sealed class AgentTokensAgentSmokeTests
     // The committed demo vendor key (appsettings.json Secrets). It must reach the provider
     // stub (attached by CredProx) and must NEVER appear in the agent's output.
     // The stub vendor key the OFFLINE run attaches: appsettings.Development.json supplies it,
-    // the committed appsettings.json carries no value (security pass F-5 — a slot a reader
+    // the committed appsettings.json carries no value (security pass — a slot a reader
     // copies must never hold a live-shaped literal).
     private const string DemoVendorKey = "offline-stub-anthropic-key";
 
@@ -163,7 +163,7 @@ public sealed class AgentTokensAgentSmokeTests
     }
 }
 
-// M54 finding 1: the journal's header shape is shared by the vendor-key and version pins
+// finding 1: the journal's header shape is shared by the vendor-key and version pins
 // above, so the decision lives here, once, pinned offline by the cell below. The journal
 // serializes a header either as a plain string or as a {key, values[]} object; exactly one
 // value must equal the expected string, so a route change that APPENDS a second copy of a

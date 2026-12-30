@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §3.6 startup validation for <see cref="TokenExchangeOptions"/>: the validation source
+/// startup validation for <see cref="TokenExchangeOptions"/>: the validation source
 /// (Authority XOR Issuer+JwksUri — each direction fails at startup, never at runtime),
 /// the mandatory InboundAudience, and the exchange essentials.
 /// </summary>
@@ -156,7 +156,7 @@ public sealed class TokenExchangeOptionsValidatorTests
     [Fact]
     public void RejectsJwksUriWithoutIssuer()
     {
-        // M14 review observation 1: ValidIssuer=null would reject every token at
+        // review observation 1: ValidIssuer=null would reject every token at
         // runtime; the mirror rule fails it at startup.
         var options = Valid();
         options.Issuer = null;
@@ -195,14 +195,14 @@ public sealed class TokenExchangeOptionsValidatorTests
             new TokenExchangeOptionsValidator().Validate("c", options).Failures!));
     }
 
-    // --- M31 mutation triage. The source-combination gates survived because a Contains
+    // mutation triage. The source-combination gates survived because a Contains
     // over the joined failures lets an EXTRA failure ride along — exactly what the
-    // :217/:222 logical mutants add. The failure SET must be pinned. ---
+    // 217/:222 logical mutants add. The failure SET must be pinned. ---
 
     [Fact]
     public void AcceptsAuthorityConfig_EvenWithIssuerSet_IgnoringIt()
     {
-        // The :217 mutant ('!hasAuthority || ...') demands JwksUri here; with Authority
+        // The:217 mutant ('!hasAuthority ||...') demands JwksUri here; with Authority
         // the issuer is discovered, so an explicit Issuer is permitted and irrelevant.
         var options = Valid();
         options.Authority = "https://idp.example";
@@ -215,7 +215,7 @@ public sealed class TokenExchangeOptionsValidatorTests
     [Fact]
     public void RejectsBothSources_ExactlyOneFailure()
     {
-        // The :222 mutant ('hasJwks || ...') fires 'Issuer is required with JwksUri' on
+        // The:222 mutant ('hasJwks ||...') fires 'Issuer is required with JwksUri' on
         // top of the mutual-exclusion failure. The operator must be told to pick one —
         // and nothing else.
         var options = Valid();
@@ -233,7 +233,7 @@ public sealed class TokenExchangeOptionsValidatorTests
     [Fact]
     public void RejectsUndefinedModeValue_MessageCitesTheRemoval()
     {
-        // M27 review N1: the binder accepts a NUMBER for the removed enum member, so
+        // review N1: the binder accepts a NUMBER for the removed enum member, so
         // Mode: 1 binds silently; the guard's message is the operator's redirect, and
         // every fragment of it must survive (:201/:202 string survivors).
         var options = Valid();
@@ -244,14 +244,14 @@ public sealed class TokenExchangeOptionsValidatorTests
         Assert.False(result.Succeeded);
         Assert.Contains("Mode is not a defined TokenExchangeMode value: '1'",
             result.FailureMessage!, StringComparison.Ordinal);
-        Assert.Contains("removed in M27", result.FailureMessage!, StringComparison.Ordinal);
+        Assert.Contains("removed in 0.8.0", result.FailureMessage!, StringComparison.Ordinal);
         Assert.Contains("use Mode: Rfc8693 or omit the key", result.FailureMessage!, StringComparison.Ordinal);
     }
 
     [Fact]
     public void RejectsEmptySubjectClaim()
     {
-        // Empty SubjectClaim would exchange every token minted by the issuer (§3.6).
+        // Empty SubjectClaim would exchange every token minted by the issuer.
         var options = Valid();
         options.SubjectClaim = string.Empty;
 

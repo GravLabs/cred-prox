@@ -7,12 +7,12 @@ namespace CredProx;
 
 /// <summary>
 /// The built-in <see cref="Stage.ShapeHeaders"/> feature that removes a caller's
-/// query-parameter key from the outbound query (M61): a caller that presented its key in
+/// query-parameter key from the outbound query: a caller that presented its key in
 /// the parameter named by <c>QueryParameterName</c> must not have that key travel to the
 /// vendor. Segments are dropped by the name the request parser sees — a literal '+' is a
 /// space and percent escapes are decoded, as in the parser — while every other segment is
 /// forwarded verbatim, so the vendor sees the caller's query with exactly the key segment
-/// gone; the configured name itself is startup-restricted to URL-unreserved characters,
+/// gone; the configured name itself is startup-restricted to URL-unreserved characters
 /// so it never needs an encoding. Where the caller is
 /// not authenticated or never configured the option, the request is untouched. CredProx
 /// never writes the value to a log, and HMAC signing (a later stage) signs the stripped
@@ -58,7 +58,7 @@ internal sealed class QueryParameterKeyStripFeature : IRequestFeature
             // '+' is a space, then percent-decode, in that order (the same shape
             // CredentialAttachFeature's scanner uses) — so this strip and the handler's
             // Request.Query read can never disagree about which segment the key rode in
-            // on. The binder already refuses configured names that need any encoding;
+            // on. The binder already refuses configured names that need any encoding
             // this parity is the belt that holds even if that rule one day moves.
             var candidateName = Uri.UnescapeDataString(rawName.Replace('+', ' '));
             if (IsConfiguredQueryName(candidateName, name))

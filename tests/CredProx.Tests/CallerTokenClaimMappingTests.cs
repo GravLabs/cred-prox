@@ -20,10 +20,10 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 fold F3 (review verdict): the caller-token scheme turns OFF inbound claim mapping,
+/// fold F3 (review verdict): the caller-token scheme turns OFF inbound claim mapping,
 /// so the mapper and the host's <c>HttpContext.User</c> see Entra's raw claim names —
 /// <c>roles</c>, <c>scp</c>, <c>azp</c>, <c>appid</c>, <c>uti</c> — which is what makes
-/// ADR-0004's "claim names are met by configuration" true. With mapping off the handler's
+///'s "claim names are met by configuration" true. With mapping off the handler's
 /// role claim type is pinned to the raw <c>roles</c> so <see cref="ClaimsPrincipal.IsInRole(string)"/>
 /// keeps working for hosts. These facts run through the real JWT bearer scheme on the real
 /// request path (offline keys): the mapper alone cannot see the rename.

@@ -19,7 +19,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M61: the caller key from one named query parameter, opted into per caller.
+/// the caller key from one named query parameter, opted into per caller.
 /// Accepted only where enabled and validated exactly like the header path;
 /// removed from the outbound URL before the vendor sees it (also duplicate and
 /// encoded spellings); never logged and never echoed. With the option absent
@@ -358,7 +358,7 @@ public sealed class CallerAuthQueryParameterTests : IAsyncLifetime
     public void QueryParameterKey_EmptyValue_RefusedAtStartup()
     {
         // The registry binds at first use on the real host (host start), exactly as
-        // Bind() here: the option's empty form is refused, never treated as absent.
+        // Bind here: the option's empty form is refused, never treated as absent.
         var entries = CallerEntries();
         entries["CredProx:Callers:app-a:QueryParameterName"] = "";
         var config = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();

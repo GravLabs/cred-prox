@@ -16,7 +16,7 @@ public static class CredProxHttpClientNames
     /// <summary>The client used when a credential declares no <c>Connection</c>.</summary>
     public const string TokenClient = "credprox-token";
 
-    /// <summary>The suffix marking a per-connection token client.</summary>
+    /// <summary>The prefix marking a per-connection token client.</summary>
     public const string ConnectionPrefix = "credprox-token:";
 
     /// <summary>

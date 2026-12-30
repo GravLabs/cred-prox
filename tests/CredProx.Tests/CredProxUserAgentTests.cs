@@ -19,8 +19,8 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Product bug found by the M46 githubapp live run (2026-11-22, shipped in 0.15.0):
-/// .NET's HttpClient sends no User-Agent, and GitHub refuses UA-less API requests with
+/// Product bug found by the githubapp live run:
+/// NET's HttpClient sends no User-Agent, and GitHub refuses UA-less API requests with
 /// a 403 at the administrative edge, so every CredProx-origined token exchange failed
 /// against GitHub while every offline cell passed (the stand-ins did not check).
 /// Every token client CredProx originates — the plain <c>credprox-token</c> one and each
@@ -177,7 +177,7 @@ public sealed class CredProxUserAgentTests : IAsyncLifetime
         Assert.Equal("weird (raw", Assert.Single(passed.Headers.GetValues("User-Agent")));
     }
 
-    // ---- the opt-in replacement, for the transport CredProx builds for caller tokens ----
+    // - the opt-in replacement, for the transport CredProx builds for caller tokens ----
 
     [Fact]
     public async Task FrameworkBackchannelLabel_IsReplacedWhenOptedIn()

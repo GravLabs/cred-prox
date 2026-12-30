@@ -9,8 +9,8 @@
     <PackageReference Include="Yarp.ReverseProxy" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
-    <!-- Completeness hold: observes FileConfigurationProvider load failures (M56 slice 4b,
-         lead ruling 2026-11-27 18:03Z); justified by correctness, every AddJsonFile host
+    <!-- Completeness hold: observes FileConfigurationProvider load failures;
+         justified by correctness, every AddJsonFile host
          already carries it. Disclosed as a new package dependency. -->
     <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" />
   </ItemGroup>
@@ -22,12 +22,12 @@
     <InternalsVisibleTo Include="CredProx.SecurityTests" />
     <InternalsVisibleTo Include="CredProx.LoadTests" />
     <InternalsVisibleTo Include="CredProx.Benchmarks" />
-    <!-- M31 (plan 5.4): coverage-guided fuzz harnesses target internal gates directly. -->
+    <!-- Coverage-guided fuzz harnesses target internal gates directly. -->
     <InternalsVisibleTo Include="CredProx.Fuzz" />
     <!-- The conformance project dogfoods the shipped suites against the built-ins,
          which are internal since the 1.0 surface freeze. -->
     <InternalsVisibleTo Include="CredProx.ConformanceTests" />
-    <!-- M49 (ADR-0007): the companion packages ship in lockstep with the core and
+    <!-- The companion packages ship in lockstep with the core and
          wire through its internal registration primitives; the public setup surface
          is the entry, the builder chains and the With* seams. -->
     <InternalsVisibleTo Include="CredProx.Identity" />

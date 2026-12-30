@@ -18,7 +18,7 @@ public static class CredProxAuth
     internal const string CallerKeyScheme = "CredProxCallerKey";
 
     /// <summary>
-    /// The ASP.NET Core authentication scheme of the caller-token validation (ADR-0004) —
+    /// The ASP.NET Core authentication scheme of the caller-token validation —
     /// the scheme name the caller policy accepts for a caller token alongside
     /// <see cref="CallerKeyScheme"/>. Internal: the token layer itself lives in the
     /// CredProx.CallerTokens add-on, whose <c>CallerTokenOptions.Scheme</c> is the public

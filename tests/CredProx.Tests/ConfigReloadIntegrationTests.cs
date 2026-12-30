@@ -14,7 +14,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The config-reload story (M5, notes N1/N2) through the real YARP pipeline: a reload that
+/// The config-reload story through the real YARP pipeline: a reload that
 /// adds a destination and a route referencing it starts serving without a restart, and a
 /// reload that introduces an unknown <c>CredProx.Credential</c> reference is refused by the
 /// YARP validation hook — the previously applied configuration keeps serving.

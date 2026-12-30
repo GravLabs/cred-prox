@@ -8,7 +8,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// A real <see cref="HttpContext"/> carrying the features the M4 request features read —
+/// A real <see cref="HttpContext"/> carrying the features the request features read —
 /// built only from CredProx's public surface, so the security properties hold for what a
 /// consumer actually gets, not for test-internal shapes.
 /// </summary>

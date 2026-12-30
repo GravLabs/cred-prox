@@ -18,10 +18,10 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// ADR-0006 item 1: single services are replaced host-first — register your own before the
+/// item 1: single services are replaced host-first — register your own before the
 /// <c>AddCredProx…</c> call and it is the one used. One cell per documented replace path;
 /// together they make the contract executable. Pipeline stages are deliberately NOT here:
-/// extend-only is ADR-0006 item 2 and the stages' own cells pin their behaviour.
+/// extend-only is item 2 and the stages' own cells pin their behaviour.
 /// </summary>
 public sealed class HostFirstReplacementTests
 {
@@ -30,7 +30,7 @@ public sealed class HostFirstReplacementTests
             .AddInMemoryCollection(entries.ToDictionary(e => e.Key, e => e.Value)!)
             .Build();
 
-    // ---- the single services: host registers first, the host's instance resolves ----
+    // - the single services: host registers first, the host's instance resolves ----
 
     [Fact]
     public void ITokenCache_HostRegisteredBeforeAddCredProx_Resolves()
@@ -103,7 +103,7 @@ public sealed class HostFirstReplacementTests
         Assert.Single(provider.GetServices<ICallerTokenMapper>());
     }
 
-    // ---- the designed swap point: registerScheme hands the scheme to the host ----
+    // - the designed swap point: registerScheme hands the scheme to the host ----
 
     [Fact]
     public async Task CallerToken_RegisterScheme_HostHandlerOwnsTheScheme()
@@ -132,7 +132,7 @@ public sealed class HostFirstReplacementTests
         Assert.NotNull(provider.GetRequiredService<CallerTokenOptions>());
     }
 
-    // ---- the forwarder factory: subclass it, Replace after the call ----
+    // - the forwarder factory: subclass it, Replace after the call ----
 
     [Fact]
     public void ForwarderFactory_SubclassReplacedAfterAddCredProx_Resolves()
@@ -143,7 +143,7 @@ public sealed class HostFirstReplacementTests
         services.AddReverseProxy().AddCredProx(config);
 
         // CredProx registers its factory with Replace, so the host's hook is its own
-        // Replace afterwards (ADR-0006 item 1): the class is public and not sealed.
+        // Replace afterwards: the class is public and not sealed.
         services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory>(
             sp => new HostForwarderFactory(sp)));
 
@@ -151,7 +151,7 @@ public sealed class HostFirstReplacementTests
         Assert.IsType<HostForwarderFactory>(provider.GetRequiredService<IForwarderHttpClientFactory>());
     }
 
-    // ---- the AddCredProx factory descriptors: dedupe, host-factory entries, the hosted delegate ----
+    // - the AddCredProx factory descriptors: dedupe, host-factory entries, the hosted delegate ----
 
     [Fact]
     public void RepeatedAddCredProx_FactoryRegistrationsDedupe()
@@ -218,7 +218,7 @@ public sealed class HostFirstReplacementTests
             Assert.Single(provider.GetServices<IHostedService>().OfType<CredProxStartupValidator>()));
     }
 
-    // ---- stubs ----
+    // - stubs ----
 
     private sealed class HostConfigValidator : IConfigValidator
     {

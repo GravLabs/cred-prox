@@ -7,22 +7,22 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M56 slice 3 (internal security pass, review half): attack cells on the M50/M54 usage
+/// (internal security pass, review half): attack cells on the / usage
 /// readers and the usage peek, from the position that the upstream vendor is hostile or
 /// compromised. These cells pin the behaviour the pass measured so the findings in
 /// docs/evaluation/security-pass.md cite a run rather than an argument:
-/// (1) the F-1 ceiling: a single reported token field above
+/// (1) the ceiling: a single reported token field above
 /// <see cref="CredProxMeteringOptions.MaxReportedTokensPerField"/> (default 100,000,000)
 /// is refused — never clamped, because a clamp would still bill a fake number — and
 /// counted in <c>credprox.usage.rejected_reports</c> with the fixed reason tag; at or
-/// below the ceiling a report is metered verbatim (SEC-F-1, closed by F-1);
+/// below the ceiling a report is metered verbatim;
 /// (2) inflation is bounded to one report per response (last positive wins on the SSE pair,
 /// first <c>usage</c> object wins on the JSON pair), so the exposure per response is one
 /// report, not a sum;
 /// (3) a reader that throws costs the whole response its token count with no diagnostic of
 /// any kind — the peek's catch swallows and stops feeding, and the counters simply stay null
-/// (SEC-F-3);
-/// (4) the SEC-F-2 re-walk is closed by M56 F-2: the JSON readers are single-pass, so the
+///
+/// (4) the SEC- re-walk is closed by: the JSON readers are single-pass, so the
 /// cost of a drip-fed body is linear in bytes no matter where the upstream cuts the stream.
 /// The scaling cell asserts the ratio between two chunk sizes stays near one; the absolute
 /// cost at the configured window is measured once in the pass record, not asserted here,
@@ -34,7 +34,7 @@ public sealed class CredProxSecPassMeteringUsageTests
     private static byte[] B(string s) => Encoding.UTF8.GetBytes(s);
 
     // The explicit default pins the SHIPPED ceiling inside the cells: if the option
-    // default moves, the flipped SEC-F-1 cells fail here rather than silently testing a
+    // default moves, the flipped SEC- cells fail here rather than silently testing a
     // different bound than the released library enforces.
     private static IUsageReader NewReader(string kind, long ceiling = 100_000_000L) => kind switch
     {
@@ -44,7 +44,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         _ => (IUsageReader)new AnthropicSseUsageReader(new CredProxMeteringOptions { MaxReportedTokensPerField = ceiling }),
     };
 
-    // Records every credprox.usage.rejected_reports measurement emitted during feed().
+    // Records every credprox.usage.rejected_reports measurement emitted during feed.
     // The counter carries only credprox.reason, so a listener cannot attribute a
     // measurement to this cell by tag. The merge flake at 9bde94b (Assert.Single here
     // saw an extra above_ceiling measurement) has one candidate emitter:
@@ -83,7 +83,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         });
         listener.Start();
         feed();
-        // No explicit stop: the listener is a counter with no batching, every Add() has
+        // No explicit stop: the listener is a counter with no batching, every Add has
         // already fired its callback synchronously; the using-dispose closes it (the same
         // shape as CredProxMeteringInstrumentsTests).
         return seen;
@@ -100,7 +100,7 @@ public sealed class CredProxSecPassMeteringUsageTests
             + """data: {"type":"message_delta","usage":{"output_tokens":9223372036854775807}}""" + "\n\n",
     };
 
-    // F-1 closes SEC-F-1's open exposure: the largest value inside the long range is now
+    // closes SEC-'s open exposure: the largest value inside the long range is now
     // REFUSED — refused means refused, the fields stay as if never reported, the value is
     // not clamped into them, and credprox.usage.rejected_reports counts one per field
     // with the fixed reason tag.
@@ -122,7 +122,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.All(seen, s => Assert.Equal("above_ceiling", s.Reason));
     }
 
-    // F-1: the implausible is refused exactly like the extreme (10^15 input tokens is no
+    // the implausible is refused exactly like the extreme (10^15 input tokens is no
     // longer a report), while the ordinary sibling in the SAME object is still metered —
     // the refusal is per field, never a whole-report penalty.
     [Fact]
@@ -138,7 +138,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.Equal("above_ceiling", seen[0].Reason);
     }
 
-    // SEC-F-1 bound: the exposure is ONE report per response. The SSE pair keeps the last
+    // SEC- bound: the exposure is ONE report per response. The SSE pair keeps the last
     // positive value (it never adds reports up), the JSON pair stops at the first closed
     // usage object, so a second report behind it is not counted.
     [Theory]
@@ -146,9 +146,9 @@ public sealed class CredProxSecPassMeteringUsageTests
     [InlineData("anthropic-sse")]
     public void RepeatedUpstreamReports_LastPositiveWins_NeverSummed(string kind)
     {
-        // Ceiling lifted to long.MaxValue: this cell pins the never-summed stance F-1
+        // Ceiling lifted to long.MaxValue: this cell pins the never-summed stance
         // kept, not the ceiling (the ceiling's own cells are below and in the flipped
-        // SEC-F-1 pair above).
+        // SEC- pair above).
         var reader = NewReader(kind, long.MaxValue);
         var body = kind == "openai-sse"
             ? """data: {"id":"a","choices":[],"usage":{"prompt_tokens":1,"completion_tokens":1}}""" + "\n\n"
@@ -182,7 +182,7 @@ public sealed class CredProxSecPassMeteringUsageTests
             + $$"""data: {"type":"message_delta","usage":{"output_tokens":{{value}}}""" + "}\n\n",
     };
 
-    // F-1 boundary, both sides, all four readers: the ceiling is inclusive — exactly at
+    // boundary, both sides, all four readers: the ceiling is inclusive — exactly at
     // MaxReportedTokensPerField is metered verbatim; one token above is refused per field
     // and counted.
     [Theory]
@@ -215,7 +215,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.Equal(2, reader.RejectedReportedFields);
     }
 
-    // SEC-F-3 evidence, closed by M56 F-3: one throwing reader still costs the response its
+    // SEC- evidence, closed by: one throwing reader still costs the response its
     // whole token count and the caller's bytes stay byte-identical (fail-open, unchanged) —
     // but the swallow is no longer silent: each catch increments
     // credprox.usage.read_failures with a fixed arm tag, and the peek records the failure so
@@ -262,8 +262,8 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.Equal(new[] { (1L, "complete") }, failures);
     }
 
-    // Records every credprox.usage.read_failures measurement emitted during feed() — the
-    // F-3 sibling of CollectRejections, same one-instrument listener shape and the same
+    // Records every credprox.usage.read_failures measurement emitted during feed — the
+    // sibling of CollectRejections, same one-instrument listener shape and the same
     // isolation. CredProxMeteringStreamTests' throwing-peek cells emit both arms of this
     // counter from a parallel class while these cells assert exact arrays; nothing on the
     // counter itself separates them (no attribution tag), so the UsageMetricsIsolation
@@ -318,13 +318,13 @@ public sealed class CredProxSecPassMeteringUsageTests
         }
     }
 
-    // The SEC-F-2 era cell JsonReader_ParseCostTracksChunkCount_NotBodyBytes asserted
-    // ratio > 8 to pin the exposure; F-2 inverted it. The lead then ruled (2026-11-27)
+    // The SEC- era cell JsonReader_ParseCostTracksChunkCount_NotBodyBytes asserted
+    // ratio > 8 to pin the exposure; inverted it. The lead then ruled
     // that the WALL-time ratio is not CI-proof — it went red at x11.3 on a box loaded by
     // another rig's battery — so this cell now asserts the WORK: the walker's internal
     // scanned-byte count. Same 256 KiB body, same bytes, only the chunk size differs
     // (32x the Observe calls). A single-pass engine re-scans at most the parked token
-    // around each boundary, so the count barely moves with chunk size; the pre-F-2 engine
+    // around each boundary, so the count barely moves with chunk size; the pre- engine
     // re-walked the whole held prefix every pass and would measure x20-x32 HERE. The count
     // is deterministic — no load can breach the bound; wall-time numbers live in
     // docs/operations/metrics.md as measurements instead.
@@ -357,10 +357,10 @@ public sealed class CredProxSecPassMeteringUsageTests
         // a few percent; the re-walk engine's x20-x32 is unreachably far away.
         Assert.True(
             ratio < 1.5,
-            $"128-byte chunks scanned {fine} bytes against {coarse} for 4096-byte chunks (x{ratio:F2}); single-pass cost must not track chunk count (M56 F-2, lead load-proofing ruling).");
+            $"128-byte chunks scanned {fine} bytes against {coarse} for 4096-byte chunks (x{ratio:F2}); single-pass cost must not track chunk count.");
     }
 
-    // M56 F-2 behavior-preservation pins (they pass on the old re-walk engine too, which
+    // behavior-preservation pins (they pass on the old re-walk engine too, which
     // re-parses the whole prefix every pass): the chunk boundary may fall ANYWHERE,
     // including inside a token - the places where a naive resume breaks. Mid-number:
     // 1234 split after "123" must still meter 1234, not 123 plus garbage.
@@ -403,7 +403,7 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.Equal(7L, reader.OutputTokens);
     }
 
-    // F-2 carry-over grammar edges (each also the old re-walk engine's answer, which
+    // carry-over grammar edges (each also the old re-walk engine's answer, which
     // re-parses the whole prefix): the scoped mutation run showed the open-token arms and
     // the number-byte grammar were the new code's surviving mutants, so every token
     // class the carry-over scans gets its own boundary. Mid-literal: a bool where a
@@ -545,7 +545,7 @@ public sealed class CredProxSecPassMeteringUsageTests
     // at the wrong depth — nested one level deeper inside usage, or repeated at the top
     // level beside usage — and a walker gate that leaks either position would bill bytes
     // the response never reported in its usage object. Only the depth-2 name may meter;
-    // the sibling at the right depth proves the body parses (lead unit, 2026-11-27).
+    // the sibling at the right depth proves the body parses.
     [Theory]
     [InlineData("openai-json")]
     [InlineData("anthropic-json")]
@@ -567,7 +567,7 @@ public sealed class CredProxSecPassMeteringUsageTests
     // the parked token never completes, and usage behind the window stays unmetered —
     // while the CALLER still receives every byte, framing intact. The walker's scanned
     // count must equal exactly the window: every fed byte counted once across the carry,
-    // no re-scan of the held prefix (the M56 F-2 accounting, pinned against the cap).
+    // no re-scan of the held prefix.
     [Theory]
     [InlineData("openai-json")]
     [InlineData("anthropic-json")]
@@ -601,12 +601,12 @@ public sealed class CredProxSecPassMeteringUsageTests
     // A completed document with MORE bytes behind it is terminal: the walk never
     // continues past the document, whatever the trailing bytes claim. The first usage
     // object wins — here the trailing bytes are a whole second document reporting
-    // larger counts, which must not appear (lead unit, 2026-11-27; the terminal shape
+    // larger counts, which must not appear (lead unit, ; the terminal shape
     // the old engine reached by re-throwing forever). This pins FIRST-USAGE-WINS, not
     // a release at close: behind the closed-usage gate the walk meters nothing on any
     // follow-up observation whether or not the held prefix was dropped, so the close
-    // path's Release() removal mutants are memory-only equivalence, never metering
-    // behavior (lead ruling, 2026-11-27).
+    // path's Release removal mutants are memory-only equivalence, never metering
+    // behavior.
     [Theory]
     [InlineData("openai-json")]
     [InlineData("anthropic-json")]
@@ -629,15 +629,15 @@ public sealed class CredProxSecPassMeteringUsageTests
 
     // Three walker families whose single-term mutants move real metered values but that no
     // cell exercised (1,801-row reviewer corpus through both JSON readers). GREEN-first by
-    // ruling: every case passes
+    // every case passes
     // on the current code and kills its named single-term mutant.
 
-    // The root-document arms at :234/:239/:241 fire only on the ROOT document's closing
+    // The root-document arms at:234/:239/:241 fire only on the ROOT document's closing
     // token (CurrentDepth == 0). A value that merely ends mid-document — an array, true or
     // null sitting before the usage field — must not read as document end. On the widened
     // (!= 0) mutant the false match sets documentDone, the pass had consumed to _length so
-    // :275 takes the exact-edge RESET, the next chunk starts mid-document, the JsonException
-    // at :253 sets _malformedTail, and the usage behind it is lost (reviewer witness: clean
+    // 275 takes the exact-edge RESET, the next chunk starts mid-document, the JsonException
+    // at:253 sets _malformedTail, and the usage behind it is lost (reviewer witness: clean
     // IN=5 OUT=9, EndArray/True/Null mutants meter nothing; the arms are untested otherwise).
     [Theory]
     [InlineData("openai-json", "array")]
@@ -669,11 +669,11 @@ public sealed class CredProxSecPassMeteringUsageTests
     }
 
     // A root document ending exactly at the chunk edge with the stream still open is the
-    // :275 exact-edge case: the reset there lets the NEXT document parse from clean state.
-    // Reviewer witness: clean IN=8 OUT=7 across the two chunks; the :275 mutants (== widened
-    // and the arithmetic form) take the bytes-behind branch at :288 instead, set
+    // 275 exact-edge case: the reset there lets the NEXT document parse from clean state.
+    // Reviewer witness: clean IN=8 OUT=7 across the two chunks; the:275 mutants (== widened
+    // and the arithmetic form) take the bytes-behind branch at:288 instead, set
     // _malformedTail, and meter nothing. The scalar variant runs the same reset off a root
-    // True (:239) instead of a root object.
+    // True instead of a root object.
     [Theory]
     [InlineData("openai-json", "object")]
     [InlineData("openai-json", "scalar")]
@@ -694,15 +694,15 @@ public sealed class CredProxSecPassMeteringUsageTests
         Assert.Equal(7L, reader.OutputTokens);
     }
 
-    // :141/:155 carry accounting, pinned exactly (the family is counter-only: the reviewer's
+    // 141/:155 carry accounting, pinned exactly (the family is counter-only: the reviewer's
     // corpus showed the scanned counter move on 759/825/1,636 rows with no metered value,
     // so only an exact BytesScanned assertion on a multi-chunk carry body reaches it —
-    // :155 needs _resumePos > 0, :141 needs a carry that CLOSES across a boundary). Two
+    // 155 needs _resumePos > 0,:141 needs a carry that CLOSES across a boundary). Two
     // mid-number cuts park "123456" and then close it: every stream byte counts once, plus
     // the parked token's already-consumed bytes are re-read on each RESUME pass — its 2
-    // bytes at :129 on pass two, its 4 bytes at :155 on pass three, so the honest exact
+    // bytes at:129 on pass two, its 4 bytes at:155 on pass three, so the honest exact
     // total is body.Length + 2 + 4 = body.Length + 6. Bounded re-touch per boundary, never
-    // a whole-prefix re-walk (F-2). The clean :141 term is zero (_openPos stays at the
+    // a whole-prefix re-walk. The clean:141 term is zero (_openPos stays at the
     // parked token start); an arithmetic mutant makes it nonzero and dies on this exact.
     [Theory]
     [InlineData("openai-json")]
@@ -734,7 +734,7 @@ public sealed class CredProxSecPassMeteringUsageTests
     /// <summary>
     /// Feeds a body of <paramref name="totalBytes"/> in <paramref name="chunkSize"/> chunks.
     /// The body is one unterminated string value — the shape that re-scans an open token
-    /// under a naive resume and costs a full re-walk under the pre-F-2 final-pass-per-chunk
+    /// under a naive resume and costs a full re-walk under the pre- final-pass-per-chunk
     /// engine; the single-pass readers must carry the open string instead. Returns the wall
     /// time of the feed.
     /// </summary>
@@ -758,14 +758,14 @@ public sealed class CredProxSecPassMeteringUsageTests
         return Stopwatch.GetElapsedTime(started);
     }
 
-    // 3b review finding F-A (LOW, tests-only): the malformed-terminal survivors :104/:106/:259
+    // 3b review finding F-A (LOW, tests-only): the malformed-terminal survivors:104/:106/:259
     // are a coverage gap, not equivalence — a usage document behind a MALFORMED chunk must stay
-    // unmetered forever. The :246-:249 close gate already masks the usage-closed half of the
-    // :104 guard (pinned by BytesBehindCompletedUsageDocument), so the unpoliced half is the
+    // unmetered forever. The:246-:249 close gate already masks the usage-closed half of the
+    // 104 guard (pinned by BytesBehindCompletedUsageDocument), so the unpoliced half is the
     // malformed one: a first chunk whose parse throws marks the tail malformed and releases the
     // bytes; a later Observe carrying a usage document must then meter nothing at all.
     // GREEN-first: green at the clean tip (the fail-closed stance is shipped behavior today);
-    // the three hand-measured mutants — :104 ||-to-&&, :106 return-removal, :259
+    // the three hand-measured mutants —:104 ||-to-&&,:106 return-removal,:259
     // _malformedTail=false — each open the gate and turn this cell RED.
     [Theory]
     [InlineData("openai-json")]
@@ -784,10 +784,10 @@ public sealed class CredProxSecPassMeteringUsageTests
     }
 
     // 3b review finding F-A2 (INFO), resolved as UNREACHED-WITH-EVIDENCE, not a kill:
-    // the :290-:292 trailing-bytes arm stayed NoCoverage, and four shapes now prove it is
+    // the:290-:292 trailing-bytes arm stayed NoCoverage, and four shapes now prove it is
     // not reached through Observe — {"a":1}x and {"a":1}{ as FINAL blocks throw into the
-    // :259 catch first; this NON-final shape (completed document + open string behind it)
-    // measured GREEN under a :290 _malformedTail=false mutant AND stayed GREEN with the
+    // 259 catch first; this NON-final shape (completed document + open string behind it)
+    // measured GREEN under a:290 _malformedTail=false mutant AND stayed GREEN with the
     // whole arm body replaced by a named throw — the arm never executed; the observable
     // terminal for this shape is a different arm. Claim is exactly: unreached by every
     // shape tested through Observe — not "the arm is dead" (reviewer's caution kept).

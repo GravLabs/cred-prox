@@ -6,7 +6,7 @@ namespace CredProx.Testing;
 
 /// <summary>
 /// The conformance suite for <see cref="ITokenCache"/> implementations:
-/// single fetch under concurrency,
+/// single fetch under concurrency
 /// <c>Invalidate</c> forces a refetch, one key's failure does not affect other keys, and
 /// cancelling one waiter does not cancel the shared fetch. The built-in cache runs this
 /// same suite.

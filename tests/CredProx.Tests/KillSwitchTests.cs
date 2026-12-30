@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M18 (§8.4): the kill switch. <c>CredProx:KillSwitch</c> lists cluster and caller ids
+/// the kill switch. <c>CredProx:KillSwitch</c> lists cluster and caller ids
 /// that are out of service; the <see cref="Stage.ApplyKillSwitch"/> feature answers
 /// <c>503 credprox.vendor_disabled</c> / <c>503 credprox.caller_disabled</c> before any
 /// forwarding work, the lists flip live on reload, and the section is fail-closed like
@@ -19,7 +19,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class KillSwitchTests
 {
-    // ---- the binder: validation and binding ----
+    // - the binder: validation and binding ----
 
     private static KillSwitchRegistry Bind(params (string Key, string? Value)[] entries) =>
         new KillSwitchBinder(Root(entries)).Bind();
@@ -111,7 +111,7 @@ public sealed class KillSwitchTests
         Assert.Contains("empty 'Clusters' entry", ex.Message);
     }
 
-    // ---- the provider: live reload ----
+    // - the provider: live reload ----
 
     [Fact]
     public void FailedRebind_KeepsThePreviousSwitchState()
@@ -178,7 +178,7 @@ public sealed class KillSwitchTests
         Assert.Throws<OptionsValidationException>(() => provider.GetService<KillSwitchRegistry>());
     }
 
-    // ---- the feature: enforcement ----
+    // - the feature: enforcement ----
 
     [Fact]
     public async Task DisabledCaller_503CallerDisabled()
@@ -252,7 +252,7 @@ public sealed class KillSwitchTests
     [Fact]
     public void Stage_SitsAfterAuthentication_BeforeEverythingOutbound()
     {
-        // Ordering properties (§8.4, §3.4): a valid key was seen (no anonymous bypass) but
+        // Ordering properties: a valid key was seen (no anonymous bypass) but
         // nothing that could touch a partition source, token endpoint or upstream ran.
         Assert.True((int)Stage.ApplyKillSwitch > (int)Stage.AuthenticateCaller);
         Assert.True((int)Stage.ApplyKillSwitch < (int)Stage.AuthorizeOperation);
@@ -309,7 +309,7 @@ public sealed class KillSwitchTests
         Assert.Equal(("caller", "ks-meter-caller"), seen[0]);
     }
 
-    // ---- helpers ----
+    // - helpers ----
 
     private static KillSwitchRegistryProvider Provider(IConfiguration config) =>
         new(

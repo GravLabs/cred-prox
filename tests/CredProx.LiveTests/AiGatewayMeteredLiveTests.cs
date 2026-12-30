@@ -8,7 +8,7 @@ namespace CredProx.LiveTests;
 // A cell that spends one tiny BILLABLE Anthropic call, on top of the AiGateway env
 // gate: opt-in only via the CREDPROX_LIVE_METERED=1 process variable, skipped with a
 // loud reason by default (owner decision — spend happens when the owner says go,
-// the lead runs it). Proves the M50 promise end-to-end on the real provider:
+// the lead runs it). Proves the promise end-to-end on the real provider:
 // one metered request with non-zero token counts read from Anthropic's own usage
 // report, visible on the sample's console metric exporter, with the caller-side
 // checks (problem documents, secret hygiene) unchanged from the models cell. Like

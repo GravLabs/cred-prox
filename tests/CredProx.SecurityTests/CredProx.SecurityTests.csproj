@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- M63: property/security tests run on both shipped frameworks, like the unit tests. -->
+    <!-- Property/security tests run on both shipped frameworks, like the unit tests. -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

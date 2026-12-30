@@ -4,7 +4,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace CredProx;
 
 /// <summary>
-/// Fail-closed usage-format validation (M54, ADR-0009): a route whose
+/// Fail-closed usage-format validation: a route whose
 /// <see cref="CredProxMetering.UsageRouteMetadata"/> metadata names a format that no
 /// registered <see cref="IUsageReader"/> declares is refused at startup AND on every
 /// configuration reload. YARP runs every registered <see cref="IConfigValidator"/> when it
@@ -29,10 +29,10 @@ namespace CredProx;
 /// <see cref="IUsageReader.Format"/> throws — fails the load with the failure kind named
 /// rather than waving the value through: refusing a config load keeps the previous one
 /// serving, which is the fail-closed direction available here. The message names the route
-/// id and the offending value, as ADR-0009 promises.
+/// id and the offending value, as promises.
 /// </para>
 /// <para>
-/// Format uniqueness (M54, ADR-0009): <see cref="IUsageReader.Format"/> documents a name
+/// Format uniqueness: <see cref="IUsageReader.Format"/> documents a name
 /// unique to the body shape it parses, and selection takes the FIRST reader whose format
 /// and media type match — registration order would otherwise decide silently. The rule this
 /// gate enforces is per (Format, media type) over a bounded probe of the media types

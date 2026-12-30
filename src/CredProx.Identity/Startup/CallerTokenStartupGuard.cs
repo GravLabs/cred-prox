@@ -14,7 +14,7 @@ namespace CredProx;
 /// caller configured before any request is served. This guard warns — without
 /// refusing — about callers that list token client ids but name no operation rule: on
 /// the token path only named rules admit a request, so such a caller can never admit a
-/// token (ADR-0004); its key path is untouched, so startup continues. It also
+/// token; its key path is untouched, so startup continues. It also
 /// warns — once, without refusing — when a supplied <c>registerScheme</c> callback
 /// registered no handler under the caller-token scheme; only the swap marker
 /// (<see cref="CallerTokenSwapRequested"/>) tells that case apart from a host that
@@ -32,7 +32,7 @@ internal sealed class CallerTokenStartupGuard(
             .ConfigureAwait(false);
         if (scheme is null)
         {
-            // The scheme is absent for exactly two reasons (M39, ADR-0004): the host
+            // The scheme is absent for exactly two reasons: the host
             // supplied a registerScheme callback that registered no handler under the
             // caller-token scheme — then every token request is refused with no other
             // clue, so say so once, in the same advisory style — or the token layer was
@@ -55,15 +55,15 @@ internal sealed class CallerTokenStartupGuard(
         }
 
         // The token extension registers this guard and the caller pipeline through the
-        // authenticator seam in the same call, so the provider is always registered here;
+        // authenticator seam in the same call, so the provider is always registered here
         // a pipeline with no caller configured is already refused by the startup validator
         // before its hosted services start.
         var registry = services.GetRequiredService<CallerRegistryProvider>().Current;
 
-        // Advisory, once per caller, at startup (M39, ADR-0004): a caller
+        // Advisory, once per caller, at startup: a caller
         // that lists token client ids but names no operation rule can never admit a
         // token — named rules are what a token's roles match — so every token request
-        // for it would answer 403 with no local clue why. The key path is unaffected,
+        // for it would answer 403 with no local clue why. The key path is unaffected
         // so this warns and the host starts. The client-id lists are read from
         // configuration — this package owns that key; the core registry only names callers.
         var configuration = services.GetRequiredService<IConfiguration>();
@@ -92,7 +92,7 @@ internal sealed class CallerTokenStartupGuard(
 /// <summary>
 /// Registration marker: the host called
 /// <see cref="CredProxCallerTokenServiceCollectionExtensions.AddCredProxCallerTokenAuthentication"/>
-/// with a <c>registerScheme</c> callback (ADR-0004). The startup guard resolves it
+/// with a <c>registerScheme</c> callback. The startup guard resolves it
 /// optionally to tell a no-handler swap (warn) from a host that never registered the
 /// token layer (silent). Internal: no public surface.
 /// </summary>

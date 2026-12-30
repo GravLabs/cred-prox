@@ -14,7 +14,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M49 unit 3 (ADR-0007): <c>services.AddCredProx(configuration)</c> is the one place the
+/// unit 3: <c>services.AddCredProx(configuration)</c> is the one place the
 /// host passes its configuration and it hands back a <see cref="CredProxBuilder"/>. Each
 /// add-on package contributes one chained call; the reverse-proxy leg takes no
 /// configuration and refuses to run before the entry. Plugin authors extend the builder.
@@ -31,7 +31,7 @@ public class CredProxBuilderTests
             .Where(d => d.ServiceType == typeof(CredentialTypeRegistration))
             .Select(d => (CredentialTypeRegistration)d.ImplementationInstance!);
 
-    // ---- the entry hands back the builder ----
+    // - the entry hands back the builder ----
 
     [Fact]
     public void Entry_ReturnsBuilder_CarryingServicesAndConfiguration()
@@ -61,7 +61,7 @@ public class CredProxBuilderTests
     [Fact]
     public void Entry_MakesItsConfigurationResolvable()
     {
-        // The reverse-proxy leg reads the one configuration pass from DI (ADR-0007 item 5),
+        // The reverse-proxy leg reads the one configuration pass from DI,
         // so the entry must leave it resolvable.
         var services = new ServiceCollection();
         var config = Config();
@@ -76,7 +76,7 @@ public class CredProxBuilderTests
     public void Entry_MarkerCarriesThePassedConfiguration()
     {
         // The reverse-proxy leg's read-back path: the marker instance, not a collection
-        // scan for an IConfiguration instance, carries the exact pass (ADR-0007 item 5).
+        // scan for an IConfiguration instance, carries the exact pass.
         var services = new ServiceCollection();
         var config = Config();
 
@@ -93,7 +93,7 @@ public class CredProxBuilderTests
         // The web host shape: WebApplication.CreateBuilder registers IConfiguration by
         // factory, so the entry's TryAdd keeps that registration and no instance
         // descriptor exists. The leg must still get the entry's configuration pass —
-        // every web consumer hits this shape (M49 consumer-compat witness).
+        // every web consumer hits this shape.
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(_ => Config(("CredProx:Host", "host")));
         var config = Config(("CredProx:Destinations:echo:Template", "http://localhost:8088"));
@@ -114,7 +114,7 @@ public class CredProxBuilderTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             services.AddReverseProxy().LoadFromConfig(config.GetSection("ReverseProxy")).AddCredProx());
-        // F-5 (4c) full-message pin: the tail fragment ("on the reverse-proxy builder.")
+        // (4c) full-message pin: the tail fragment ("on the reverse-proxy builder.")
         // is user-facing instruction; a Contains on the head stays green while it empties.
         Assert.Equal(
             "The reverse-proxy CredProx leg requires the services entry first (ADR-0007): "
@@ -123,7 +123,7 @@ public class CredProxBuilderTests
             ex.Message);
     }
 
-    // ---- plugin seams on the builder ----
+    // - plugin seams on the builder ----
 
     private sealed class StubAuthenticator : ICallerAuthenticator
     {
@@ -233,7 +233,7 @@ public class CredProxBuilderTests
         Assert.Equal(typeof(StubOptions), registered.OptionsType);
     }
 
-    // ---- .AddIdentity() (CredProx.Identity) ----
+    // -.AddIdentity (CredProx.Identity) ----
 
     private static IConfiguration CallerTokenConfig() => Config(
         ("CredProx:CallerToken:Authority", "https://issuer.invalid"),
@@ -294,7 +294,7 @@ public class CredProxBuilderTests
     [Fact]
     public async Task AddIdentity_SwapKeepsTheHostFirstScheme_WithoutAuthority()
     {
-        // The M39 host-first swap survives unchanged: with a delegate the stock
+        // The host-first swap survives unchanged: with a delegate the stock
         // Authority/Audience requirement does not apply and the host's scheme stands.
         var services = new ServiceCollection();
         var builder = services.AddCredProx(Config(("CredProx:CallerToken:Audience", "credprox")));
@@ -323,7 +323,7 @@ public class CredProxBuilderTests
         Assert.Contains("CredProx:CallerToken", ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- .AddOperations() (CredProx.Operations) ----
+    // -.AddOperations (CredProx.Operations) ----
 
     [Fact]
     public void AddOperations_NoSections_RegistersNoLeg()
@@ -385,7 +385,7 @@ public class CredProxBuilderTests
             d.ImplementationType?.FullName == "CredProx.CredProxThrottleFeature");
     }
 
-    // ---- .AddAzure(credential) (CredProx.Azure) ----
+    // -.AddAzure(credential) (CredProx.Azure) ----
 
     private sealed class StubTokenCredential : TokenCredential
     {
@@ -410,7 +410,7 @@ public class CredProxBuilderTests
         Assert.Same(credential, provider.GetRequiredService<TokenCredential>());
     }
 
-    // ---- the reverse-proxy leg: no configuration, entry first ----
+    // - the reverse-proxy leg: no configuration, entry first ----
 
     [Fact]
     public void ReverseProxy_AddCredProx_WithoutTheEntry_RefusesNamingTheEntry()

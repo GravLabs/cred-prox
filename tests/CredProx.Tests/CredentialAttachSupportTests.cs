@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for the credential attach support types: the registry provider's
+/// mutation triage for the credential attach support types: the registry provider's
 /// constructor guards and rebind-success log line, the registry's name ordering and
 /// lookup guard, and the token-client name rule. Each survivor was a statement or
 /// boundary no existing assertion could see.

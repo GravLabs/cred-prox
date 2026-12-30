@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M49 (ADR-0007): the audit log is a core feature driven by configuration — a host that
+/// the audit log is a core feature driven by configuration — a host that
 /// writes a <c>CredProx:Audit</c> section gets the built-in sink from the core entry with
 /// no setup call, and a section the entry never saw is still validated. The absence of the
 /// section stays absence of audit: the entry registers no sink when there is nothing to

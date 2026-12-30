@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="ClusterThrottleRegistry"/>: per-cluster override
+/// mutation triage of <see cref="ClusterThrottleRegistry"/>: per-cluster override
 /// merging across every effective field, and the pause state's expiry clamp and
 /// extend-only semantics.
 /// </summary>

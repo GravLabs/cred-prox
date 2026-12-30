@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Primitives;
 
 namespace CredProx;
 
@@ -25,7 +24,7 @@ namespace CredProx;
 [Experimental("CREDPROX001")]
 public sealed class CredentialRegistryProvider
 {
-    private volatile CredentialRegistry _current;
+    private readonly ReloadingRegistry<CredentialRegistry> _registry;
 
     /// <summary>Creates the provider and performs the initial bind.</summary>
     /// <param name="binder">The credential binder.</param>
@@ -43,38 +42,20 @@ public sealed class CredentialRegistryProvider
         ArgumentNullException.ThrowIfNull(secretSource);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _current = binder.Bind();
-
-        // ChangeToken.OnChange re-arms, so this keeps firing across reloads; the
-        // registration lives as long as this singleton.
-        ChangeToken.OnChange(secretSource.GetChangeToken, () =>
-        {
-            // Completeness hold (lead ruling 2026-11-27 18:03Z): while a watched config file
-            // failed to load, this trigger comes from some OTHER provider's successful reload -
-            // binding now would rebuild the registry without everything the broken file defines.
-            // The hold's own Warning/Error lines name the episode; the previous registry serves.
-            if (secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
-            {
-                return;
-            }
-
-            try
-            {
-                _current = binder.Bind();
-                logger.LogInformation("CredProx credentials rebound after a configuration change.");
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // M45 security finding F-5: a binding failure can surface a provider or
-                // secret-source message; the log carries the registry-failure kind only —
-                // no exception object (its text lands in the log entry), no message.
-                logger.LogError(
-                    "CredProx credentials failed to rebind after a configuration change ({ErrorType}); keeping the previous registry.",
-                    ex.GetType().Name);
-            }
-        });
+        _registry = new ReloadingRegistry<CredentialRegistry>(
+            binder.Bind(),
+            _ => binder.Bind(),
+            secretSource,
+            configuration: null,
+            _ => logger.LogInformation("CredProx credentials rebound after a configuration change."),
+            // A binding failure can surface a provider or secret-source message, so the log
+            // carries the failure kind only: no exception object (its text lands in the log
+            // entry) and no message.
+            ex => logger.LogError(
+                "CredProx credentials failed to rebind after a configuration change ({ErrorType}); keeping the previous registry.",
+                ex.GetType().Name));
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>
-    public CredentialRegistry Current => _current;
+    public CredentialRegistry Current => _registry.Current;
 }

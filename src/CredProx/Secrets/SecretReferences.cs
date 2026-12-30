@@ -7,7 +7,7 @@ namespace CredProx;
 /// a whole value that is a reference
 /// (<c>"ClientId": "secret:adp-client-id"</c>) and a reference embedded in a template
 /// (<c>"...?tenant_id={secret:cayuse-{partition}-tenantid}"</c>). A reference name may itself
-/// contain <c>{placeholder}</c> segments, so the templated form is matched by brace depth,
+/// contain <c>{placeholder}</c> segments, so the templated form is matched by brace depth
 /// not a flat pattern: <c>{secret:cayuse-{partition}-tenantid}</c> yields the name
 /// <c>cayuse-{partition}-tenantid</c>.
 /// </summary>
@@ -71,7 +71,7 @@ internal static class SecretReferences
     }
 
     /// <summary>
-    /// The distinct reference names used anywhere under <paramref name="section"/>,
+    /// The distinct reference names used anywhere under <paramref name="section"/>
     /// recursively.
     /// </summary>
     public static IReadOnlySet<string> FindInSection(IConfigurationSection section)

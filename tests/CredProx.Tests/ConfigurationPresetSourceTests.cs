@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="ConfigurationPresetSource"/>: the name guard, the
+/// mutation triage of <see cref="ConfigurationPresetSource"/>: the name guard, the
 /// present/absent detection on both section shapes (scalar value versus children), and
 /// the array-shape rebuild (all-numeric child keys, index order, per-item recursion).
 /// </summary>

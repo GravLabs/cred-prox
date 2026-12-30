@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace CredProx.LiveTests;
 
-// The M46 unit-1 proof against the real GitHub: the shipped sample host, launched
+// The unit-1 proof against the real GitHub: the shipped sample host, launched
 // with only the machine-local credential env, mints the app JWT, exchanges it once
 // for an installation token, forwards a read-only API call GitHub answers 200, and
 // serves a second call from the cache without a second exchange. The exchange count

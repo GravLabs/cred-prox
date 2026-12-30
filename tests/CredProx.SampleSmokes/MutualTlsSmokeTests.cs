@@ -43,7 +43,7 @@ public sealed class MutualTlsSmokeTests
         // rewriting the key-per-file bundle must reach new connections on its own.
         // This cell is RED against a Program.cs whose AddKeyPerFile lacks
         // reloadOnChange — the provider then never fires the change and the old
-        // certificate is served forever (the F-11 regression guard).
+        // certificate is served forever.
         var (firstStatus, firstBody) = await _stub.GetRootAsync();
         Assert.Equal(200, firstStatus);
         Assert.Contains(MutualTlsFixture.ClientSubject, firstBody, StringComparison.Ordinal);

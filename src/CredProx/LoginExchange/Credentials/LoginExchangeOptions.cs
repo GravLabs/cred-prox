@@ -111,7 +111,7 @@ public sealed class LoginExchangeCredentials
 }
 
 /// <summary>
-/// Where the login exchange reads the token from the login response: raw body, JSON path,
+/// Where the login exchange reads the token from the login response: raw body, JSON path
 /// response header, or cookie.
 /// </summary>
 [Experimental("CREDPROX001")]

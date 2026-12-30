@@ -187,7 +187,7 @@ public sealed class GraphAppScriptTests : IDisposable
     [Fact]
     public void Create_NeverRequestsGrantsOrConsent()
     {
-        // The no-consent contract (owner decision 2026-11-22): the script must
+        // The no-consent contract: the script must
         // never PATCH requiredResourceAccess and never call admin-consent. The
         // stub refuses both loudly (exit 9), so a regressed script cannot even
         // reach its read-backs; the log assertions pin the claim in the other

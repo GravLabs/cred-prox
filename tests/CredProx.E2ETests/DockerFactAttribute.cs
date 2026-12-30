@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.E2ETests;
 
 /// <summary>
-/// A fact that runs only where Docker is reachable (plan §5.1: container end-to-end tests
+/// A fact that runs only where Docker is reachable (plan: container end-to-end tests
 /// run on Linux with Docker and are skipped elsewhere). The probe runs once per discovery:
 /// <c>docker version</c> with a short timeout; a missing or unresponsive daemon skips the
 /// test instead of failing it.

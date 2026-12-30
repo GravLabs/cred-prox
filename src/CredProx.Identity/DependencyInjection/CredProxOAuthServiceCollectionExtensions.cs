@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Registration extensions of the OAuth credential types (ADR-0005), shipped by
+/// Registration extensions of the OAuth credential types, shipped by
 /// CredProx.Identity from 0.15.
 /// </summary>
 [Experimental("CREDPROX001")]
@@ -18,8 +18,7 @@ internal static class CredProxOAuthServiceCollectionExtensions
     /// <item><c>OAuthClientCredentials</c> — the client-credentials grant against a token
     /// endpoint, with basic or request-body client authentication;</item>
     /// <item><c>TokenExchange</c> — the RFC 8693 token exchange, validating the inbound
-    /// bearer token against Authority or Issuer+JwksUri over https
-    /// (docs/adr/0002, docs/adr/0003);</item>
+    /// bearer token against Authority or Issuer+JwksUri over https;</item>
     /// <item><c>JwtAssertion</c> — a signed client-assertion grant (HS256/RS256, key or
     /// certificate).</item>
     /// </list>
@@ -38,16 +37,7 @@ internal static class CredProxOAuthServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // Credential acquisition never follows redirects (M45 security finding F-1): the
-        // default transport refuses 3xx outright, and the guard refuses the response of a
-        // followed redirect even when a host supplies its own redirecting primary handler.
-        services.AddHttpClient(OAuthClientCredentialsProvider.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            })
-            .AddHttpMessageHandler(static () => new IdentityRedirectGuard());
+        services.AddCredProxTokenClient();
 
         services
             .AddCredProxCredentialType<OAuthClientCredentialsProvider, OAuthClientCredentialsOptions>("OAuthClientCredentials")

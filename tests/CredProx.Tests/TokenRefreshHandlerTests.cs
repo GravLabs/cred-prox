@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Refresh on 401" row: invalidate → refetch → retry once; a second 401 is returned,
+/// "Refresh on 401" row: invalidate → refetch → retry once; a second 401 is returned,
 /// never looped; non-idempotent requests are not retried by default, and only within the
 /// buffer limit when enabled.
 /// </summary>
@@ -128,6 +128,55 @@ public sealed class TokenRefreshHandlerTests
     }
 
     [Fact]
+    public async Task Post_StreamedBody_IsBufferedBeforeFirstSend_AndReplayedOn401()
+    {
+        var tokens = new Queue<string>(["token-1", "token-2"]);
+        var inner = new StubHttpHandler((_, index) =>
+            new HttpResponseMessage(index == 0 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK));
+        var handler = new TokenRefreshHandler(
+            Acquire(tokens), Invalidate, AttachWithToken,
+            new RefreshOn401Options { RetryNonIdempotent = true })
+        {
+            InnerHandler = inner,
+        };
+        var client = new HttpClient(handler);
+
+        var response = await client.PostAsync(
+            "https://vendor.example/api",
+            new SingleReadContent("payload"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, inner.Requests.Count);
+        Assert.Equal("payload", inner.Body(1));
+    }
+
+    /// <summary>A body that can be read once, like YARP's live streaming content.</summary>
+    private sealed class SingleReadContent : HttpContent
+    {
+        private readonly byte[] _bytes;
+        private bool _read;
+
+        internal SingleReadContent(string value) => _bytes = Encoding.UTF8.GetBytes(value);
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            if (_read)
+            {
+                throw new InvalidOperationException("the content was already sent");
+            }
+
+            _read = true;
+            await stream.WriteAsync(_bytes).ConfigureAwait(false);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _bytes.Length;
+            return true;
+        }
+    }
+
+    [Fact]
     public async Task Post_BodyOverLimit_IsNotRetried()
     {
         var tokens = new Queue<string>(["token-1"]);
@@ -150,7 +199,7 @@ public sealed class TokenRefreshHandlerTests
     [Fact]
     public async Task Post_StreamedBodyWithoutLength_IsNeverBufferedOrRetried()
     {
-        // §5.2: a non-idempotent request with an unbuffered body is not retried — even
+        // a non-idempotent request with an unbuffered body is not retried — even
         // with RetryNonIdempotent on, an unknown ContentLength is treated as over-cap
         // and the stream is never read into memory.
         var tokens = new Queue<string>(["token-1"]);
@@ -183,7 +232,7 @@ public sealed class TokenRefreshHandlerTests
         Assert.Throws<ArgumentNullException>(() => new TokenRefreshHandler(_ => default, () => { }, (r, t) => { }, null!));
     }
 
-    // ---- M19 consent signalling during refresh (§8.3) ----
+    // - consent signalling during refresh ----
 
     [Fact]
     public async Task ConsentDuringRefresh_ReturnsUpstreamUnauthorized_NoRetryNoThrow()

@@ -2,7 +2,7 @@ using Xunit;
 
 namespace CredProx.LiveTests;
 
-// The M53 opt-in gate for cells that make BILLABLE Anthropic calls on the owner's API
+// The opt-in gate for cells that make BILLABLE Anthropic calls on the owner's API
 // credits. Conditions, all named without values: the Entra leg (AgentTokensEnv); the
 // shared runner gate (the run-created app handoff this cell reads, plus scripts/
 // live-run.sh's marker naming the agenttokens leg — leftover scratch from any

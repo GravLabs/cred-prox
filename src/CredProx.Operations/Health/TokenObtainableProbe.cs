@@ -16,7 +16,7 @@ namespace CredProx;
 /// <remarks>
 /// Failure descriptions name the credential and the exception type. A provider's own
 /// message is never relayed: a third-party provider's catch-all reports the type, not
-/// the text (M45 security finding F-5).
+/// the text.
 /// </remarks>
 [Experimental("CREDPROX001")]
 internal sealed class TokenObtainableProbe(
@@ -54,7 +54,7 @@ internal sealed class TokenObtainableProbe(
                 }
                 catch (Exception ex)
                 {
-                    // M45 security finding F-5: the provider here may be a third party,
+                    // security finding: the provider here may be a third party
                     // and its message is its own — the health report names the exception
                     // type, never the text.
                     var target = partition is null ? $"'{name}'" : $"'{name}' (partition '{partition}')";

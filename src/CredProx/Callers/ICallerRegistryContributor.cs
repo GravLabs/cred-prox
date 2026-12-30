@@ -18,7 +18,7 @@ namespace CredProx;
 /// <para>
 /// A contributor sees only the accepted <see cref="CallerRegistry"/> — configuration the
 /// validators refused never reaches it. Register through
-/// <c>WithCallerRegistryContributor&lt;TContributor&gt;()</c> (or the plain singleton
+/// <c>WithCallerRegistryContributor&lt;TContributor&gt;</c> (or the plain singleton
 /// registration), the same way validators are contributed.
 /// </para>
 /// <para>
@@ -33,7 +33,7 @@ public interface ICallerRegistryContributor
 {
     /// <summary>
     /// Builds this contributor's data for the accepted registry, inside the bind that
-    /// accepted it. The build is plainly synchronous: the core runs it inside the bind,
+    /// accepted it. The build is plainly synchronous: the core runs it inside the bind
     /// which itself runs inside a configuration-change callback — there is nothing to
     /// cancel there, so the contract carries no cancellation token.
     /// </summary>

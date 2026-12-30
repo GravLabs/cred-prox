@@ -16,10 +16,10 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §5.2 "Audit" as properties: redacted header and JSON-field names never carry their
+/// "Audit" as properties: redacted header and JSON-field names never carry their
 /// value to a sink whatever that value was, unredacted names are not over-masked, and the
 /// caller key value never reaches a sink even when the key header is explicitly captured
-/// (§5.2:367).
+///
 /// </summary>
 public sealed class AuditRedactionProperties
 {

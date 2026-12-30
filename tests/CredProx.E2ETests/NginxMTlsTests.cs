@@ -17,7 +17,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.E2ETests;
 
 /// <summary>
-/// The plan §5.2 Connections row over a real socket: nginx with
+/// The plan Connections row over a real socket: nginx with
 /// <c>ssl_verify_client on</c> presents the client certificate subject, so CredProx's
 /// per-cluster client certificate and the rotation path (rotated secret + config reload →
 /// next connection presents the new certificate) are verified from the server's side, not

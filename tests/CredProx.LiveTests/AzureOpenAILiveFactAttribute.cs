@@ -6,7 +6,7 @@ namespace CredProx.LiveTests;
 // THIS run creates (the creation is the billable action, and the lead's run destroys
 // it again). Three gates, each skipping loudly, in the order that refuses cheapest
 // first: the machine-local env file (same discipline as the other vendors' attributes
-// — the four NAMES the resource is created from), then the shared runner gate — the
+// the four NAMES the resource is created from), then the shared runner gate — the
 // process must carry scripts/live-run.sh's marker naming the azureopenai leg
 // (marker-only: the run's endpoint and deployment arrive as runner-exported env,
 // not as a scratch file this attribute reads) — and last the explicit
@@ -35,7 +35,7 @@ public sealed class AzureOpenAILiveFactAttribute : FactAttribute, ILiveFactAttri
 
         if (Environment.GetEnvironmentVariable("CREDPROX_M52_BILLABLE") != "1")
         {
-            Skip = "billable by design: set CREDPROX_M52_BILLABLE=1 to create one Azure OpenAI resource, spend one tiny chat through it, and destroy it again (owner-approved for M52, the lead runs it)";
+            Skip = "billable by design: set CREDPROX_M52_BILLABLE=1 to create one Azure OpenAI resource, spend one tiny chat through it, and destroy it again (the lead runs it)";
         }
     }
 }

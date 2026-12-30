@@ -4,12 +4,12 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Audit lead 12 (NEEDS-VALIDATION §6): the SSE usage readers frame events out of a
+/// Audit lead 12: the SSE usage readers frame events out of a
 /// 64 KiB buffer, and a vendor burst of tiny events fills one delivered chunk with
 /// thousands of whole terminators. The old drain copied the entire remainder down for
 /// every consumed event — quadratic work per chunk, on the response copy path that also
 /// serves the caller. The bound is pinned on the readers' own frame-copy counters, the
-/// witness shape UsageJsonWalker.BytesScanned established for the JSON path (M56 F-2):
+/// witness shape UsageJsonWalker.BytesScanned established for the JSON path:
 /// byte counts do not flake on a shared host, timing budgets do. The frame is
 /// observation-only (metering never changes caller bytes), so the bound and the reader
 /// state are what this cell pins.

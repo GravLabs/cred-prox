@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Registration extensions of the <c>LoginExchange</c> credential layer (ADR-0005);
+/// Registration extensions of the <c>LoginExchange</c> credential layer
 /// the type ships in the core from 0.15.
 /// </summary>
 [Experimental("CREDPROX001")]
@@ -25,7 +25,7 @@ internal static class CredProxLoginExchangeServiceCollectionExtensions
     /// </list>
     /// Configuration is unchanged from the core era: a credential section with
     /// <c>Type: LoginExchange</c> under <c>CredProx:Credentials</c>. From 0.15 the type
-    /// ships in the core and <c>AddCredProxBuiltInCredentials()</c> registers it — this
+    /// ships in the core and <c>AddCredProxBuiltInCredentials</c> registers it — this
     /// call is kept for hosts that still carry it and is idempotent. The route metadata
     /// stays <c>CredProx.Credential</c> as for any other type.
     /// </summary>
@@ -35,25 +35,7 @@ internal static class CredProxLoginExchangeServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // The provider creates the shared "credprox-token" clients through
-        // IHttpClientFactory. Since M49 the built-in batch calls this registration, so
-        // the named client's handler chain is configured exactly once per collection —
-        // a second pass must not stack a second primary handler on the same client.
-        // Credential acquisition never follows redirects (M45 security finding F-1): the
-        // default transport refuses 3xx outright, and the guard refuses the response of a
-        // followed redirect even when a host supplies its own redirecting primary handler.
-        if (!services.Any(d => d.ServiceType == typeof(TokenClientConfigured)))
-        {
-            services.AddSingleton<TokenClientConfigured>();
-            services.AddHttpClient(CredProxHttpClientNames.TokenClient)
-                .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
-                {
-                    AllowAutoRedirect = false,
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-                })
-                .AddHttpMessageHandler(static () => new CredProxRedirectGuard());
-        }
-
+        services.AddCredProxTokenClient();
         services.AddCredProxCredentialType<LoginExchangeProvider, LoginExchangeOptions>("LoginExchange");
         services.TryAddSingleton<IValidateOptions<LoginExchangeOptions>, LoginExchangeOptionsValidator>();
         services.TryAddSingleton(TimeProvider.System);

@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.LoadTests;
 
 /// <summary>
-/// §5.2 "Throttling" under load: a burst of concurrent callers never pushes the upstream
+/// "Throttling" under load: a burst of concurrent callers never pushes the upstream
 /// past the configured rate. Real clock, real threads — the nightly layer's job is to
 /// catch what the deterministic unit tests cannot: races in the limiter under contention.
 /// </summary>

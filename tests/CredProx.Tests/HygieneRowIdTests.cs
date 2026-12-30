@@ -13,10 +13,10 @@ namespace CredProx.Tests;
 /// followed by a uuid). The one-character class is right because the first
 /// character after the prefix is always a lowercase letter or a digit; the
 /// planted check proves the pattern on every planted shape. The hygiene
-/// work of 2026-11-21 removed 23 such mentions across 15 files; these two
+/// work of removed 23 such mentions across 15 files; these two
 /// checks are the pin that keeps them out. The scan covers exactly the text
 /// files git reports for the checkout — tracked plus untracked, with
-/// gitignore, .git/info/exclude and the global excludes honored — so a
+/// gitignore,.git/info/exclude and the global excludes honored — so a
 /// seat's scratch under an ignored path cannot redden another checkout's
 /// suite, while an id in any file the repo would carry still fails it.
 /// Paths git lists that are absent from disk — removed without staging,
@@ -82,7 +82,7 @@ public class HygieneRowIdTests
 
     /// <summary>
     /// Asks git which files belong to the checkout: tracked plus untracked,
-    /// with gitignore, .git/info/exclude and the global excludes honored.
+    /// with gitignore,.git/info/exclude and the global excludes honored.
     /// Git owns the scope decision so the test never re-implements it.
     /// </summary>
     private static List<string> GitReportedRepoFiles(string root)

@@ -18,7 +18,7 @@ namespace CredProx;
 /// any name matching the declared shape, where each placeholder matches any brace-free
 /// text; the plugin's scope is the shape it declares, so placeholders should stay narrow
 /// (a declaration of <c>secret:{partition}</c> would admit every name). Caller-controlled
-/// partition values are additionally bounded by the destination partition allow-list,
+/// partition values are additionally bounded by the destination partition allow-list
 /// so the effective set stays config-bounded.
 /// </para>
 /// <para>

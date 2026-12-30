@@ -17,7 +17,7 @@ public sealed class CallerRegistry
     private readonly Dictionary<string, IReadOnlyList<string>> _tokenClientIds;
 
     /// <summary>
-    /// Creates the registry with no token-to-caller listing: it maps no caller token,
+    /// Creates the registry with no token-to-caller listing: it maps no caller token
     /// so every caller in the set has empty listings and admits no caller token —
     /// only the caller-id lookup works. A registry that answers tokens uses the
     /// overload that also takes the bound client-id listings.
@@ -31,7 +31,7 @@ public sealed class CallerRegistry
     /// <summary>Creates the registry.</summary>
     /// <param name="callers">The bound callers, keyed by caller id.</param>
     /// <param name="tokenClientIds">
-    /// The accepted token client ids per caller, frozen into this generation;
+    /// The accepted token client ids per caller, frozen into this generation
     /// <see langword="null"/> reports empty listings for every caller.
     /// </param>
     public CallerRegistry(

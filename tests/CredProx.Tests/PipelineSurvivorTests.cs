@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the pipeline helpers: the text-type registry behind every body
+/// mutation triage of the pipeline helpers: the text-type registry behind every body
 /// rewrite decision, the content-encoding classification's guard, and the request cloner's
 /// typed-options re-keying. The missing-separator and null-encoding-entry branches are
 /// unreachable under BCL header validation (MediaTypeHeaderValue requires a non-empty type

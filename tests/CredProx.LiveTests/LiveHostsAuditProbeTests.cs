@@ -4,7 +4,7 @@ namespace CredProx.LiveTests;
 
 /// <summary>
 /// Non-vacuity witness for LiveHosts.ContainsOnOneLine, the audit-first probe the
-/// metered live cells use (NANO-1, from the checker's M50 live verdict). The probe
+/// metered live cells use. The probe
 /// that preceded it was two Contains calls over the WHOLE stdout, which two unrelated
 /// audit lines can satisfy: the caller marker rides that caller's GET line too, and
 /// a method=POST from another caller completes the pair. The split fixture below is
@@ -35,7 +35,7 @@ public sealed class LiveHostsAuditProbeTests
         Assert.True(
             SplitAudits.Contains(CallerMarker, StringComparison.Ordinal)
             && SplitAudits.Contains(MethodMarker, StringComparison.Ordinal));
-        // ...and the one-line helper is not
+        //.and the one-line helper is not
         Assert.False(LiveHosts.ContainsOnOneLine(SplitAudits, CallerMarker, MethodMarker));
     }
 

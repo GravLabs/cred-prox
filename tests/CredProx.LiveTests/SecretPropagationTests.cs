@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CredProx.LiveTests;
 
-// Live finding 2026-11-22: after live-graph-app.sh create, the live cell started
+// Live finding: after live-graph-app.sh create, the live cell started
 // against a brand-new Entra client secret that had not propagated yet, the token
 // endpoint answered 401, CredProx could only answer 502 credential_unavailable,
 // and the run failed on propagation rather than on the code. live-run.sh now
@@ -18,12 +18,12 @@ internal static class SecretPropagationStubs
 {
     // Fake curl: appends its argv (never its stdin - the secret arrives on
     // stdin and is drained here). Code-mode probes (wait_secret_usable sends
-    // -o /dev/null) print the n-th scripted http code, repeating the last one
+    // o /dev/null) print the n-th scripted http code, repeating the last one
     // forever. Body-mode probes (wait_roles_in_token reads the token) print a
     // canned token response whose claims carry docs-read + model-call, or with
     // STUB_CURL_ROLES=docs only docs-read. The payload segments are the exact
     // base64url of {"roles":["docs-read","model-call"]} and
-    // {"roles":["docs-read"]} (computed and decoded back live, 2026-11-23).
+    // {"roles":["docs-read"]}.
     // Both access_token literals are FAKES and say so in their own bytes: the
     // third segment is the marker canary-not-a-secret — never a signature, never
     // decoded by the runner or any cell — and only the claims segment is shape-
@@ -295,7 +295,7 @@ public sealed class SecretPropagationClientTests : ExecutesLiveRunner, IDisposab
         Assert.Contains("token carries both app roles", run.Out, StringComparison.Ordinal);
         var pollLines = run.AzLog.Split('\n').Count(l => l.StartsWith("curl ", StringComparison.Ordinal));
         Assert.Equal(3, pollLines);
-        // the scope is the resource app's own id with .default - the bare form
+        // the scope is the resource app's own id with.default - the bare form
         // the live cell itself mints with - not the api:// form and not the
         // graph scope (the create's own az rest PATCH may legitimately reach
         // the graph management API; that az traffic is not a token poll):
@@ -313,7 +313,7 @@ public sealed class SecretPropagationClientTests : ExecutesLiveRunner, IDisposab
         // budget the shape guard admits, the runner must abort before the dotnet
         // live cell ever runs (the destroy trap still cleans up), and the FAIL
         // must name both roles it waited for — this is live run 2's 403 shape
-        // caught pre-cell. The budget is 1, not 0: post-release item 2 gave this
+        // caught pre-cell. The budget is 1, not 0: gave this
         // budget a positive-whole-number guard (measured: the old "0" here then
         // exits 2 REFUSED, and the cell is about the ABORT shape, not about a
         // zero budget) - one poll finds no model role, one sleep passes the

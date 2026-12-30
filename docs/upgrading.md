@@ -173,6 +173,47 @@ Azure.Identity pair moved together. Package metadata now names GravLabs as autho
 company and copyright holder. No configuration key, no public API and no behavior
 changed; nothing is required to upgrade.
 
+## 0.19 → 0.20: behaviour fixes, one encoding you cannot opt out of
+
+A release of edge-case fixes. Nothing is removed and nothing is retargeted; the
+behaviour notes below are what a working setup can notice.
+
+- **Basic client authentication now form-encodes its halves** (RFC 6749 §2.3.1): the
+  client id and the client secret are form-encoded before the colon and the base64.
+  A secret carrying `:`, `+` or `%` reaches a strict token endpoint intact; before,
+  those characters went through raw. There is no option to keep the old encoding —
+  if your secret contains one of those characters and your vendor accepted the raw
+  form, the vendor now sees the encoded form and you may need to re-register it.
+- **`DefaultLifetime` must be positive.** A zero or negative lifetime is refused at
+  bind instead of minting an already-expired token. Check any programmatic options
+  that set it to zero to mean "unset".
+- **Caller and cluster `Limits:Interval` are capped at 366 days.** An interval above
+  that is refused at bind; the window arithmetic no longer overflows.
+- **A repeated partition header gives no partition.** If your host sends the same
+  partition header twice, the request now runs unpartitioned instead of picking one.
+- **HMAC signs the encoded outbound path.** If you verify the signature yourself off
+  the decoded path, verify it off the encoded path instead.
+- **The token cache keys on a bound-options fingerprint.** A reload that changes the
+  endpoint, client or scope now refetches instead of serving the old token; expect
+  one extra fetch per reload that changes those options.
+- **Control characters in a fetched token are rejected** and the next call refetches;
+  a vendor that echoes control characters now sees a 502 instead of a broken header.
+- **Clock skew moves `iat` back without lengthening `exp`.** Assertions are shorter
+  under a large skew than in 0.19; if you relied on the skew extending expiry, you
+  no longer can.
+- **A deleted login cookie (`Max-Age=0`) no longer wins its slot.**
+- **Credential requests are disposed after sending.** If you held a credential
+  request open expecting the connection to live, it no longer does.
+- **The scrubber recognises short JSON escapes** (`\/`, `\"`, `\\`, the letter
+  escapes) and catches a secret ending in a backslash; echoes that walked through
+  undecoded in 0.19 are redacted now.
+- **A token-endpoint timeout maps to 502** (`credprox.credential_unavailable`)
+  instead of a bare 400.
+- **The throttle window jumps a long idle spell** and **CR-only event streams are
+  framed per event**; both are fixes to stalls, with no configuration.
+- **Performance:** every caller-key route allocates 40 B less per request than the
+  0.19.0 baseline; the bench gate prices that delta.
+
 ## 0.18 → 0.19: three new limits, on by default
 
 A dependency-and-bounds release. Three new limits are on by default and each answers

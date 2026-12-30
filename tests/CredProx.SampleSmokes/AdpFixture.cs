@@ -9,7 +9,7 @@ namespace CredProx.SampleSmokes;
 // The offline world of the ADP sample: the docker stack (nginx enforcing mTLS in front of
 // a WireMock stub of ADP, plus the loopback Key Vault stub), the generated sample PKI, and
 // the sample host started per cell — several cells prove startup-time behavior, so each
-// drives its own process on :5086 sequentially. The helpers mirror what the old smoke
+// drives its own process on:5086 sequentially. The helpers mirror what the old smoke
 // script did: journal access, nginx log access, the KV stub secret install/rotate.
 [CollectionDefinition("ADP")]
 public sealed class AdpCollection : ICollectionFixture<AdpFixture>

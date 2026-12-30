@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.LoadTests;
 
 /// <summary>
-/// §5.2 "Caller budgets" (M15, §3.7) under load: a burst of concurrent requests against a
+/// "Caller budgets" under load: a burst of concurrent requests against a
 /// per-caller budget admits exactly <c>PermitsPerInterval</c> — never one more, never one
 /// fewer — and refills exactly on the window boundary. Real clock, real threads: the races
 /// the deterministic unit tests cannot reach.

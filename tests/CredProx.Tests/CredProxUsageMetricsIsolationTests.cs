@@ -6,7 +6,7 @@ using CredProx;
 using Xunit;
 
 /// <summary>
-/// M56 4d guards for the runs-alone usage-counter collection. This class counts the
+/// 4d guards for the runs-alone usage-counter collection. This class counts the
 /// counter itself (the shape pin below), so it is itself a member of the isolation.
 /// </summary>
 [Collection(UsageMetricsIsolation.Name)]

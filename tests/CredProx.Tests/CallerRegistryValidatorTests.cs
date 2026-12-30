@@ -25,7 +25,7 @@ namespace CredProx.Tests;
 /// <remarks>
 /// The two startup cells witness TIMING: the same configuration was already refused
 /// before the split, at the <c>AddCredProxCallerTokenAuthentication</c> call itself
-/// (during <c>Build()</c>); now it is refused at host start instead. The rebind cells
+/// (during <c>Build</c>); now it is refused at host start instead. The rebind cells
 /// carry the guarantee a registration-time check never had: the configuration can drift
 /// into a refused shape after the host started, and the drift must not take effect.
 /// </remarks>
@@ -111,14 +111,14 @@ public sealed class CallerRegistryValidatorTests
         return builder;
     }
 
-    // ---------------------------------------------------------------- startup timing
+    // ------------------------------------------------------------- startup timing
 
     [Fact]
     public async Task PaddedTokenClientId_TokenPackageRegistered_RefusedAtHostStart()
     {
         // The padding rule runs at host start now, not inside the registration call:
-        // Build() must stay clean and StartAsync must refuse, naming the padded entry.
-        // (Before the split this exact config threw at Build() instead.)
+        // Build must stay clean and StartAsync must refuse, naming the padded entry.
+        // (Before the split this exact config threw at Build instead.)
         var entries = BaseEntries();
         entries["CredProx:Callers:agent-1:TokenClientIds:0"] = " client-abc ";
         var config = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
@@ -145,7 +145,7 @@ public sealed class CallerRegistryValidatorTests
         Assert.Contains("is listed by more than one caller ('agent-1' and 'agent-2')", ex.Message);
     }
 
-    // ---------------------------------------------------------------- live rebind
+    // ------------------------------------------------------------- live rebind
 
     [Fact]
     public async Task LiveEdit_AddsSecondOwnerAndNewCaller_RebindRefused_PreviousRegistryKeepsServing()
@@ -220,7 +220,7 @@ public sealed class CallerRegistryValidatorTests
         await host.StopAsync();
     }
 
-    // ---------------------------------------------------------------- seam, generic
+    // ------------------------------------------------------------- seam, generic
 
     private sealed class RefusesBadCaller : ICallerRegistryValidator
     {
@@ -280,7 +280,7 @@ public sealed class CallerRegistryValidatorTests
         await host.StopAsync();
     }
 
-    // ---------------------------------------------------------------- ruled limit
+    // ------------------------------------------------------------- ruled limit
 
     [Fact]
     public async Task TokenClientIds_WithoutTokenPackage_StartClean_AndClientCannotAuthenticate()

@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.SecurityTests;
 
 /// <summary>
-/// §5.2 "Validation" / §3.2 as a property: a failing client-certificate load names the
+/// "Validation" / as a property: a failing client-certificate load names the
 /// reference and the failure kind — the secret value never appears in the startup failure,
 /// whatever the value was.
 /// </summary>

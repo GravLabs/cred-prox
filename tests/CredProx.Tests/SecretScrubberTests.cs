@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="SecretScrubber">: the batch contract no
+/// mutation triage for <see cref="SecretScrubber">: the batch contract no
 /// stream test reaches — the emit boundary is exclusive, a confirmed straddling
 /// match consumes its tail, and both growth paths (mid-batch resize, tail resize)
 /// keep every replacement. These paths only fire at arithmetic corners of the
@@ -31,7 +31,7 @@ public sealed class SecretScrubberTests
         return result;
     }
 
-    // --- pattern compilation -------------------------------------------------------------
+    // pattern compilation -------------------------------------------------------------
 
     [Fact]
     public void CompilePatterns_SkipsNullOrEmpty_OrdersLongestFirst()
@@ -53,7 +53,7 @@ public sealed class SecretScrubberTests
         Assert.Equal(4, consumed);
     }
 
-    // --- emit boundary ---------------------------------------------------------------
+    // emit boundary ---------------------------------------------------------------
 
     // A match that STARTS at the boundary belongs to the next batch: the loop is
     // exclusive of emitLength. (An empty-batch overflow flush relies on this.)
@@ -79,7 +79,7 @@ public sealed class SecretScrubberTests
         Assert.Equal(5, consumed); // match a-b-c ends at 5, one byte past the boundary
     }
 
-    // --- growth paths -------------------------------------------------------------------
+    // growth paths -------------------------------------------------------------------
 
     // Two replacements plus literals exceed the initial capacity (emitLength + one
     // replacement): the mid-batch resize must fire and keep every replacement.
@@ -117,8 +117,7 @@ public sealed class SecretScrubberTests
         Assert.Equal(5, consumed);
     }
 
-    // --- growth paths, proven with exact-size rents --------------------------------------
-    //
+    // growth paths, proven with exact-size rents --------------------------------------
     // ArrayPool.Shared rounds every rent up to the next power-of-two bucket, so the
     // geometry above never actually resized. An exact-size pool makes each resize
     // observable: the requested-size sequence pins WHICH branch fired (the mid-batch

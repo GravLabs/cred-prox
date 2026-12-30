@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage for <see cref="ScrubbingStream">: the byte-stream hold-back
+/// mutation triage for <see cref="ScrubbingStream">: the byte-stream hold-back
 /// buffer's growth paths (the sweep's resize mutants survived because no existing
 /// payload ever exceeded the initial 32 KiB pending buffer), zero-length probe,
 /// dispose wiring, ctor guards, and the capability surface — the stream-level
@@ -16,11 +16,11 @@ public sealed class ScrubbingStreamFramingTests
     private const string Secret = "tok-abc";
     private const string Redacted = "[redacted]";
 
-    // Deterministic framing payload (M56 follow-up): the payload needs a local seeded
+    // Deterministic framing payload: the payload needs a local seeded
     // Random because Random.Shared is process-wide and unseedable, and the decoded
     // marker check below is ordinal because Assert.Contains(string, string) collates
     // under the current culture — a U+FFFD run left by decoding random bytes can make
-    // a literally-present marker go unfound (merge-battery flake, 2026-11-28).
+    // a literally-present marker go unfound.
     private const int FramingPayloadSeed = 42;
 
     [Fact]
@@ -192,8 +192,8 @@ public sealed class ScrubbingStreamFramingTests
         }
     }
 
-    // ---- M31 batch-4b survivors: probe consumption, async dispose, the hold-back and
-    // ---- resize laws at their exact boundaries ----------------------------------------------
+    // - batch-4b survivors: probe consumption, async dispose, the hold-back and
+    // - resize laws at their exact boundaries ----------------------------------------------
 
     private sealed class CountingStream(byte[] data) : MemoryStream(data)
     {
@@ -228,7 +228,7 @@ public sealed class ScrubbingStreamFramingTests
     {
         // The probe must not even ask the inner for bytes — a consumed fill that
         // returns 0 through the output path keeps the content but burns a round trip
-        // the forwarder never sees (M31 triage).
+        // the forwarder never sees.
         var inner = new CountingStream("hello"u8.ToArray());
         await using var stream = new ScrubbingStream(inner, [Secret]);
 
@@ -256,7 +256,7 @@ public sealed class ScrubbingStreamFramingTests
         // "prefix tok-abc": the emit boundary (14 - 6 = 8) starts a scan that completes
         // the straddling match inside the first batch — 17 bytes out at once. A two-byte
         // larger hold-back pushes the match start past the scan limit and delays the
-        // redaction a full round trip (M31 :142 triage).
+        // redaction a full round trip.
         using var stream = new ScrubbingStream(
             new MemoryStream("prefix tok-abc"u8.ToArray()), [Secret]);
         var buffer = new byte[64];
@@ -274,7 +274,7 @@ public sealed class ScrubbingStreamFramingTests
     public void SteadyStateBatches_KeepTheHeldTailOutOfReadSizes()
     {
         // Steady law on an unpaced body: each read hands over one full destination
-        // minus the held tail — never a resized-larger batch (M31 :160 family).
+        // minus the held tail — never a resized-larger batch.
         var body = new string('x', 200000);
         using var stream = new ScrubbingStream(
             new MemoryStream(Encoding.UTF8.GetBytes(body)), [Secret]);
@@ -292,7 +292,7 @@ public sealed class ScrubbingStreamFramingTests
     {
         // A secret of exactly 16,385 bytes leaves the steady free space at exactly one
         // chunk: the fill must read 16,384 into the existing buffer, not resize for
-        // 32,768 (M31 :160 '<=' triage). The straddling secret still redacts.
+        // 32,768. The straddling secret still redacts.
         var secret = new string('S', 16385);
         var body = new string('x', 30000) + secret + new string('y', 30000);
         var inner = new DestinationRecordingStream(Encoding.UTF8.GetBytes(body));
@@ -313,7 +313,7 @@ public sealed class ScrubbingStreamFramingTests
     {
         // With the hold-back past a full chunk the pending buffer exhausts and resizes:
         // the resized destination is the old buffer's free law — one chunk (32,768),
-        // not the old array length's worth (65,536) (M31 :160 '+ _pendingLength' triage).
+        // not the old array length's worth (65,536).
         var secret = new string('S', 50000);
         var body = new string('x', 150000);
         using var stream = new ScrubbingStream(

@@ -1,6 +1,6 @@
 namespace CredProx.LiveTests;
 
-// The AiGateway vendor's machine-local contract (plan M46 unit 2): one variable,
+// The AiGateway vendor's machine-local contract: one variable,
 // ANTHROPIC_API_KEY, in the central ~/.config/credprox-live/live.env at mode
 // exactly 600.
 // The value is a provider API key used verbatim as the x-api-key header value — no

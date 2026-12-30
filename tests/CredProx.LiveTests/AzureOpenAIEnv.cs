@@ -1,6 +1,6 @@
 namespace CredProx.LiveTests;
 
-// The azureopenai vendor's machine-local contract (M52 part B): the five NAMES a run
+// The azureopenai vendor's machine-local contract: the five NAMES a run
 // creates its own resource from - location, model, model version, account SKU and
 // deployment SKU - in the central ~/.config/credprox-live/live.env at mode exactly 600. Nothing is
 // remembered by the scripts: the run creates the resource group, account and

@@ -9,9 +9,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Secrets" row: <c>secret:</c> references resolve. Resolved values come from the
-/// snapshot the secret source keeps current itself (lead rulings 2026-11-27 17:32Z, 17:46Z,
-/// 17:53Z): a completely-loaded reload advances it - registries do not drive it - and a
+/// "Secrets" row: <c>secret:</c> references resolve. Resolved values come from the
+/// snapshot the secret source keeps current itself (lead,,
+/// a completely-loaded reload advances it - registries do not drive it - and a
 /// registry whose rebind fails is kept while the kept registry resolves the new values
 /// (generalized 4b); on a failed load nothing fires and nothing advances - the previous
 /// registry AND its secrets are kept (4a).
@@ -57,7 +57,7 @@ public sealed class ConfigurationSecretSourceTests
         provider.Set("CredProx:Secrets:contoso-client-id", "v2");
         provider.Reload();
 
-        // The source owns the capture (lead ruling 2026-11-27 17:53Z): a completely-loaded
+        // The source owns the capture: a completely-loaded
         // reload advances the snapshot - reads recapture from the pairing token - with no
         // registry wired at all here. Registries follow the values, not the other way round.
         Assert.Equal("v2", await source.GetSecretAsync("contoso-client-id", default));
@@ -102,7 +102,7 @@ public sealed class ConfigurationSecretSourceTests
         Assert.True(secondFired);
     }
 
-    // Lead ruling 17:32Z, cell 1 (d6 lever 2): a file reload that fails to parse clears
+    // Lead, cell 1 (d6 lever 2): a file reload that fails to parse clears
     // the provider's data and fires no signal at all (FailReload mirrors the shape
     // JsonConfigurationProvider leaves behind). The credential registry is kept; the
     // config secret must still resolve - old secret with old registry, so minting lives.
@@ -121,7 +121,7 @@ public sealed class ConfigurationSecretSourceTests
         Assert.Same(before, registry.Current);
     }
 
-    // Lead ruling 17:32Z, cell 2: rotation through a good reload takes effect at its
+    // Lead, cell 2: rotation through a good reload takes effect at its
     // rebind - the snapshot must not fossilize.
     [Fact]
     public async Task Rotation_ThroughGoodReload_TakesEffectAtRebind()
@@ -140,7 +140,7 @@ public sealed class ConfigurationSecretSourceTests
             && e.Message.Contains("credentials rebound", StringComparison.Ordinal));
     }
 
-    // Lead ruling 17:32Z, cell 3: a key REMOVED by a good reload is gone after its
+    // Lead, cell 3: a key REMOVED by a good reload is gone after its
     // rebind - deliberate removal still takes effect.
     [Fact]
     public async Task RemovedSecret_ThroughGoodReload_IsGoneAfterRebind()
@@ -157,8 +157,8 @@ public sealed class ConfigurationSecretSourceTests
         Assert.Null(await secrets.GetSecretAsync("extra-key", default));
     }
 
-    // Lead ruling 17:32Z cell 4, rewritten to the generalized-4b reading the 17:46Z ruling
-    // opened and the 17:53Z ruling confirmed: a reload that LOADS completely advances the
+    // Lead cell 4, rewritten to the generalized-4b reading the
+    // opened and the confirmed: a reload that LOADS completely advances the
     // snapshot even when every registry's rebind fails - the kept registry resolves the new
     // values, exactly what live reads did before the snapshot existed (rotation-ready: the
     // old secret may be revoked). A failed LOAD is what stays frozen (4a).
@@ -182,10 +182,10 @@ public sealed class ConfigurationSecretSourceTests
         Assert.Equal("v2", await secrets.GetSecretAsync("contoso-key", default)); // generalized 4b
     }
 
-    // Lead ruling 17:46Z, cell 4b - INTENDED behavior, pinned deliberately: a mixed rebind
+    // Lead, cell 4b - INTENDED behavior, pinned deliberately: a mixed rebind
     // (credentials fail while the connection registry rebinds cleanly) leaves the kept
     // credential registry resolving the NEW secret, because the complete load advanced the
-    // snapshot - registries do not gate it (17:53Z). Why intended: the configuration loaded
+    // snapshot - registries do not gate it. Why intended: the configuration loaded
     // completely (the invariant the snapshot keeps), the old secret may already be revoked
     // at the vendor, and this is exactly what live reads did before the snapshot existed -
     // no regression. What stays forbidden (4a) is a load that never completes.
@@ -222,7 +222,7 @@ public sealed class ConfigurationSecretSourceTests
         reloadable.Reload();
 
         Assert.Same(before, registry.Current); // the credential registry is kept...
-        Assert.NotNull(connections.Current);   // ...and the connections rebind succeeded
+        Assert.NotNull(connections.Current);   //.and the connections rebind succeeded
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error
             && e.Message.Contains("credentials failed to rebind", StringComparison.Ordinal));
         Assert.Contains(logs.Entries, e => e.Message.Contains("connections rebound", StringComparison.Ordinal));
@@ -230,7 +230,7 @@ public sealed class ConfigurationSecretSourceTests
         Assert.Equal("v2", await secrets.GetSecretAsync("contoso-key", default));
     }
 
-    // Lead ruling 17:53Z condition 1: CancellationTokenSource runs change callbacks in
+    // Lead condition 1: CancellationTokenSource runs change callbacks in
     // REVERSE registration order, so the source's own eager refresh runs AFTER watchers
     // registered after it - and BEFORE them if registered first. What a read resolves must
     // not depend on that: the read-time recapture covers both. The probe registered before
@@ -273,10 +273,10 @@ public sealed class ConfigurationSecretSourceTests
         Assert.Equal("v2", await source.GetSecretAsync("k", default));
     }
 
-    // The 17:53Z condition-2 reproduction witness ran here as a characterization cell and
+    // The condition-2 reproduction witness ran here as a characterization cell and
     // reported the gutting - secret null, registry replaced, no signal (log
-    // s4b-u8b-focus2); the STOP on that report drew the fix ruling. The cell said it would
-    // be replaced, not adjusted, when the fix lands: the completeness hold (ruling 18:03Z
+    // s4b-u8b-focus2); the STOP on that report drew the fix. The cell said it would
+    // be replaced, not adjusted, when the fix lands: the completeness hold (
     // with its additions) is asserted in ConfigurationCompletenessHoldTests.
 
     private static Dictionary<string, string?> CredentialEntries() => new()

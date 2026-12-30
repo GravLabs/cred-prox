@@ -34,7 +34,7 @@ internal sealed class ConfigurationSecretSource : ISecretSource, IConfigurationB
     private volatile ImmutableDictionary<string, string?> _captured =
         ImmutableDictionary<string, string?>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
 
-    // The token the current snapshot was captured WITH (lead ruling 2026-11-27 17:53Z): a read
+    // The token the current snapshot was captured WITH: a read
     // that finds it fired recaptures before answering, so correctness never depends on which
     // change-token callback ran first - CancellationTokenSource runs them in REVERSE
     // registration order, which puts this source's own callback after every watcher.
@@ -76,7 +76,7 @@ internal sealed class ConfigurationSecretSource : ISecretSource, IConfigurationB
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        // Order-independent freshness (lead ruling 2026-11-27 17:53Z): if the configuration
+        // Order-independent freshness: if the configuration
         // reloaded since this snapshot was captured, recapture before answering. A fired
         // pairing token is the proof the configuration reloaded - the failed-parse shape
         // fires nothing, so a failed load keeps serving the previous values with the
@@ -100,7 +100,7 @@ internal sealed class ConfigurationSecretSource : ISecretSource, IConfigurationB
     /// <inheritdoc />
     public void CaptureConfigurationValues()
     {
-        // Completeness hold (lead ruling 2026-11-27 18:03Z): while a watched configuration
+        // Completeness hold: while a watched configuration
         // file failed to load, the live configuration is partial - capturing it would push
         // gutted values into the snapshot the kept registries resolve. The previous snapshot
         // stands until the file loads cleanly again.
@@ -180,7 +180,7 @@ internal interface IConfigurationBackedSecretSource
     /// <summary>
     /// The completeness hold over that root: registries ask it before rebinding and this
     /// source asks it before capturing, so a failed file load freezes both the registries
-    /// and the snapshot until it loads cleanly again (lead ruling 2026-11-27 18:03Z).
+    /// and the snapshot until it loads cleanly again.
     /// </summary>
     ConfigurationCompleteness Completeness { get; }
 

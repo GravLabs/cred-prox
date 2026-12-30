@@ -11,7 +11,6 @@ namespace CredProx;
 /// keep their registration order, with one pinned exception: the secret scrubber always
 /// runs first inside its stage, so no host-registered response feature — including a
 /// pre-registered error normaliser — can observe or embed unscrubbed bytes
-/// (M45 security finding F-7).
 /// </summary>
 [Experimental("CREDPROX001")]
 internal sealed class CredProxPipeline
@@ -53,7 +52,7 @@ internal sealed class CredProxPipeline
         // OrderBy is a stable sort, so features with the same stage keep registration order.
         _requestFeatures = requestFeatures.OrderBy(feature => feature.Stage).ToArray();
         _pipelineFeatures = pipelineFeatures.OrderBy(feature => feature.Stage).ToArray();
-        // The scrubber is pinned to the front of its stage (M45 security finding F-7): a
+        // The scrubber is pinned to the front of its stage: a
         // host that registers ErrorNormalisationFeature before AddCredProx deduplicates the
         // built-in away, and that host instance would otherwise sort ahead of the scrubber
         // in a stable stage sort — embedding unscrubbed bytes in vendor_detail. Every other
@@ -88,7 +87,7 @@ internal sealed class CredProxPipeline
 
             // A feature that short-circuited the request (CredProxRequestState.AbortAsync)
             // stops the pipeline; later stages — credential attachment above all — must not
-            // run for a request that will not be forwarded (§3.4).
+            // run for a request that will not be forwarded.
             if (context.Features.Get<CredProxRequestState>()?.IsAborted == true)
             {
                 break;
@@ -98,7 +97,7 @@ internal sealed class CredProxPipeline
 
     /// <summary>
     /// Runs the response features in stage order against <paramref name="context"/>
-    /// , while the upstream response is still pre-copy: features can
+    /// while the upstream response is still pre-copy: features can
     /// reshape headers and wrap the body stream before any byte reaches the caller.
     /// Unlike the request direction there is no short-circuit — the response is
     /// fail-closed: a feature failure propagates and the raw upstream bytes are never

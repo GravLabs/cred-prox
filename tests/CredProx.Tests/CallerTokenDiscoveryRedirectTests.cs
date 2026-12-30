@@ -19,7 +19,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The caller-token half of M45 security finding F-1: inbound validation fetches OIDC
+/// The caller-token half of security finding: inbound validation fetches OIDC
 /// metadata and keys through the JwtBearer backchannel, which CredProx did not configure.
 /// An authority that answers discovery (or the JWKS fetch) with a redirect to another
 /// host hands the validation path that host's key set — a token the real issuer never

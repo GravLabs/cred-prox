@@ -18,7 +18,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The M6 request path end to end (§4 Phase B, §5.2 caller rows): caller API-key
+/// The request path end to end: caller API-key
 /// authentication, per-caller credentials through the <c>caller:</c> partition (separate
 /// token-cache entries per caller), and per-caller operation allow-lists — each asserted
 /// against the real YARP pipeline, including that a rejected request never reaches the
@@ -231,7 +231,7 @@ public sealed class CallerAuthIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task CallerBudget_Exceeded_429_RetryAfter_NoForwardNoToken()
     {
-        // M15 (§3.7) end to end: the budget rejects before credential attachment — the
+        // end to end: the budget rejects before credential attachment — the
         // upstream sees exactly the admitted requests and the token endpoint is hit once
         // (the cached token), never for a rejected request.
         ResetUpstream();
@@ -414,12 +414,12 @@ public sealed class CallerAuthIntegrationTests : IAsyncLifetime
             new Dictionary<string, string?>
             {
                 // A rule broad enough to match the resolved shape — the encoded traversal
-                // must still be refused on shape alone (§5.2 traversal variants).
+                // must still be refused on shape alone.
                 ["CredProx:Callers:app-a:Operations:0:Route"] = "acme",
                 ["CredProx:Callers:app-a:Operations:0:Paths:0"] = "/api/**",
             });
 
-        // RequestUri.ToString() would unescape %2F back to '/', so build the target from
+        // RequestUri.ToString would unescape %2F back to '/', so build the target from
         // raw bytes to keep the escape on the wire.
         var request = new HttpRequestMessage(
             HttpMethod.Get, new Uri(new Uri("http://proxy"), new Uri(path, UriKind.Relative)));

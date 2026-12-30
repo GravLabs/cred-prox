@@ -15,7 +15,7 @@ public interface IAuditSink
     /// </summary>
     /// <param name="eventName">The record type, for example <c>credprox.proxied_call</c>.</param>
     /// <param name="fields">
-    /// The record fields: caller, route, vendor, method, path template, status, latency,
+    /// The record fields: caller, route, vendor, method, path template, status, latency
     /// bytes and credential name — never a credential or secret value.
     /// </param>
     /// <param name="cancellationToken">Cancels the write.</param>

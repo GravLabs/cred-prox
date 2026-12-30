@@ -178,7 +178,7 @@ public sealed class FoundryLocalLiveTests
         Assert.Equal(adminBefore, _fixture.AdminRequestCount);
         Assert.Empty(SecretLeakScanner.FindLeaks(host.Stdout + host.Stderr + adminBody, secrets));
         // Numbers only for the runner's PASS line. The tail aggregates every
-        // OBSERVED line since post-release item 3, so this cell carries its own
+        // OBSERVED line, so this cell carries its own
         // instead of riding the first cell's — the old no-line note belonged to
         // the first-match-only grep, when a second line could hide the fuller
         // picture.

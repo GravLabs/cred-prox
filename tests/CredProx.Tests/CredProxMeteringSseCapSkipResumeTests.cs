@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M56 slice 1c cluster 2 (both SSE readers): the oversized-event skip-and-resume cap
+/// cluster 2 (both SSE readers): the oversized-event skip-and-resume cap
 /// family — the survivors of the Part 4 run that the CRLF cluster left open. The pin
 /// that makes this family killable is a skipped event whose bytes ARE valid metered
 /// JSON (a usage event padded with a large whitespace string value): correctly the

@@ -6,7 +6,7 @@ namespace CredProx;
 /// <summary>
 /// The instruments of the CredProx.Operations package, on their own <see cref="Meter"/>
 /// whose name and version are identical to the core's — readers key meters by name and
-/// version, so a host sees one <c>CredProx</c> scope, and every instrument name,
+/// version, so a host sees one <c>CredProx</c> scope, and every instrument name
 /// description and tag is byte-identical to the core era.
 /// Throttle rejections and vendor pauses, resilience retries and circuit opens, and the
 /// health gauges. Tags carry names only — never a secret value.

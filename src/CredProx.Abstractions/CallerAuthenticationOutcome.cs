@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// The three outcomes one <see cref="ICallerAuthenticator"/> pass can report (ADR-0005).
+/// The three outcomes one <see cref="ICallerAuthenticator"/> pass can report.
 /// </summary>
 [Experimental("CREDPROX001")]
 public enum CallerAuthenticationOutcome

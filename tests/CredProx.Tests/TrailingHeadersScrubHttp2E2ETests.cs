@@ -180,7 +180,7 @@ public sealed class TrailingHeadersScrubHttp2E2ETests : IAsyncLifetime
         }
         catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
         {
-            // Teardown: Stop() on the listener races the pending accept.
+            // Teardown: Stop on the listener races the pending accept.
         }
     }
 

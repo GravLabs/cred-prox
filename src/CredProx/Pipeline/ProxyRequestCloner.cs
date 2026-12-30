@@ -39,14 +39,40 @@ public static class ProxyRequestCloner
         if (body is not null)
         {
             clone.Content = new ByteArrayContent(body);
-            foreach (var header in request.Content!.Headers)
-            {
-                clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
-            }
+            clone.Content.Headers.CopyHeadersFrom(request.Content!.Headers);
         }
 
         CopyOptions(request, clone);
         return clone;
+    }
+
+    /// <summary>
+    /// Buffers <paramref name="content"/> so a retry can resend it, when it is re-sendable:
+    /// its declared length is known and at most <paramref name="maxBytes"/>. The declared
+    /// length can be wrong, so the size actually read is checked again.
+    /// </summary>
+    /// <param name="content">The request content to buffer.</param>
+    /// <param name="maxBytes">The largest body that may be buffered.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>
+    /// The body bytes, or <see langword="null"/> when the length is unknown or over
+    /// <paramref name="maxBytes"/>. An unknown or over-cap declared length is refused
+    /// without reading; a body that reads longer than declared has been consumed.
+    /// </returns>
+    public static async Task<byte[]?> TryBufferForReplayAsync(
+        HttpContent content,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        if (content.Headers.ContentLength is not { } declared || declared > maxBytes)
+        {
+            return null;
+        }
+
+        var body = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        return body.LongLength > maxBytes ? null : body;
     }
 
     private static void CopyOptions(HttpRequestMessage from, HttpRequestMessage to)

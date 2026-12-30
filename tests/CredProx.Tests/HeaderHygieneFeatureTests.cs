@@ -5,10 +5,10 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.ShapeHeaders"/> feature (§3.2, §5.2 "Header hygiene"): the inbound
+/// The <see cref="Stage.ShapeHeaders"/> feature: the inbound
 /// caller key never reaches the upstream, the caller's own <c>Authorization</c> and
 /// <c>Cookie</c> are stripped on every route unless the route opts out with
-/// <c>CredProx.CallerHeaderStrip = "off"</c> (M45 F-4), and the partition header is
+/// <c>CredProx.CallerHeaderStrip = "off"</c>, and the partition header is
 /// stripped only when the resolved destination declares <c>StripHeader: true</c>.
 /// </summary>
 public sealed class HeaderHygieneFeatureTests
@@ -71,7 +71,7 @@ public sealed class HeaderHygieneFeatureTests
     [Fact]
     public async Task CallerAuthorizationAndCookie_AreStrippedByDefault()
     {
-        // M47 finding F-4: the caller's own credentials no longer ride to the vendor.
+        // finding: the caller's own credentials no longer ride to the vendor.
         var context = M4Contexts.Create(out var proxyRequest);
         proxyRequest.Headers.Add("Authorization", "Bearer caller-own");
         proxyRequest.Headers.Add("Cookie", "sess=caller");
@@ -131,8 +131,8 @@ public sealed class HeaderHygieneFeatureTests
     [Fact]
     public async Task ConfiguredCallerAuthHeaderName_IsStripped_DefaultNameStays()
     {
-        // 1c smalls C — kills HeaderHygieneFeature.cs:56 String (config key literal -> ""), :57
-        // Conditional (IsNullOrEmpty forced true) and :57 String (the "X-CredProx-Key" default ->
+        // 1c smalls C — kills HeaderHygieneFeature.cs:56 String (config key literal -> ""),:57
+        // Conditional (IsNullOrEmpty forced true) and:57 String (the "X-CredProx-Key" default ->
         // ""): every one of them ends in the feature stripping the DEFAULT name, so only a request
         // carrying BOTH names distinguishes them. Distinct from CustomInboundKeyHeader_IsHonored,
         // which drives the CredProxCoreOptions.InboundKeyHeader knob, not the CallerAuth config key.

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// DI entry point of the caller-token layer in CredProx.Identity (ADR-0004). The caller-token
+/// DI entry point of the caller-token layer in CredProx.Identity. The caller-token
 /// validation layer registers here — the JWT bearer handler and its options live in this
 /// package, and the core carries no token validation: a host gets the token path by
 /// referencing this package and chaining
@@ -23,7 +23,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 internal static class CredProxCallerTokenServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the caller-token validation layer (ADR-0004): the stock ASP.NET Core JWT
+    /// Registers the caller-token validation layer: the stock ASP.NET Core JWT
     /// bearer handler under <see cref="CallerTokenOptions.Scheme"/>, configured from
     /// <c>CredProx:CallerToken</c> (<c>Authority</c> and <c>Audience</c> required — like
     /// <c>CredProx:CallerAuth</c>, unknown keys and a missing issuer or audience fail
@@ -40,7 +40,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="registerScheme">
-    /// Optional swap point for the validation handler (ADR-0004). When supplied, this
+    /// Optional swap point for the validation handler. When supplied, this
     /// extension calls it <b>instead of</b> adding the stock JWT bearer handler; the host
     /// registers its own handler under <see cref="CallerTokenOptions.Scheme"/>
     /// (<c>Microsoft.Identity.Web</c>, another OIDC issuer, an introspection handler).
@@ -73,7 +73,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         var callerTokenSection = configuration.GetSection("CredProx:CallerToken");
         callerTokenSection.Bind(callerTokenOptions);
 
-        // Fail closed (the M14a CallerAuth rule): a typo here would silently validate
+        // Fail closed: a typo here would silently validate
         // against the wrong issuer or audience — every token in the tenant would pass.
         // Array keys legitimately nest, so only unknown parents are rejected; a nested
         // scalar (Authority:Foo) binds null and is caught by the required-value checks.
@@ -102,7 +102,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // nothing pins who signs, and without an audience a token minted for any other
         // API passes. Refuse registration naming what is missing. These are checks on the
         // DEFAULT handler only: with registerScheme the host validates, so pinning who
-        // signs and for which API is the host's own decision (M39, ADR-0004 swap point).
+        // signs and for which API is the host's own decision.
         if (registerScheme is null)
         {
             if (string.IsNullOrWhiteSpace(callerTokenOptions.Authority))
@@ -123,7 +123,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
                         + "a caller token minted for any other API would otherwise pass."]);
             }
 
-            // The offline opt-out must not survive the copy (slice 5b): false is accepted
+            // The offline opt-out must not survive the copy: false is accepted
             // only for an http Authority on a loopback host — the local issuer stub this
             // key exists for. Any other Authority keeps the https requirement, so a dev
             // setting left in a production config refuses startup instead of quietly
@@ -144,7 +144,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // binder reads a bare "15" as 15 DAYS (~1440x the intended minutes), a zero or
         // negative limit 401s every caller token forever behind a generic detail, and a
         // day-scale limit is not the short-lived bound this knob exists to enforce
-        // (M39, ADR-0004). Refused at startup like the unknown-key family above.
+        // Refused at startup like the unknown-key family above.
         if (callerTokenOptions.MaxTokenAge is { } maxAge
             && (maxAge <= TimeSpan.Zero || maxAge >= TimeSpan.FromDays(1)))
         {
@@ -158,7 +158,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
 
         // This package matches client ids verbatim, so the entry-shape rules that keep a
         // silent no-match impossible are owned here, with the key. The rules ride the
-        // core's registry validation: host start AND every live rebind (ADR-0004), so a
+        // core's registry validation: host start AND every live rebind, so a
         // configuration that drifts into a refused shape after start cannot take effect
         // either. The core accepts TokenClientIds as a caller key (a 0.11.0 config must
         // bind) and freezes each generation's accepted listing into the registry, so the
@@ -169,11 +169,11 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // AddSingleton, not TryAddSingleton: the config-bound options are what the token
         // path fail-closes on (GetRequiredService), and the last registration wins — a
         // host that registered its own CallerTokenOptions earlier must not silently drop
-        // the configured MaxTokenAge bound (M39).
+        // the configured MaxTokenAge bound.
         services.AddSingleton(callerTokenOptions);
 
-        // M45 security finding R-4: the validation backchannel is decided once, after
-        // every options callback — the host's handler runs, wrapped in the F-1 refusal;
+        // security finding: the validation backchannel is decided once, after
+        // every options callback — the host's handler runs, wrapped in the refusal
         // CredProx's closed default ships when the host supplied none. The registration
         // MUST precede every AddJwtBearer call below: post-configures run in registration
         // order, and JwtBearer's own builds options.Backchannel from the handler property
@@ -194,23 +194,23 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
                     options.Authority = callerTokenOptions.Authority;
                     options.Audience = callerTokenOptions.Audience;
 
-                    // Offline-stub knob (slice 5b): true by default — production authorities
+                    // Offline-stub knob: true by default — production authorities
                     // are https and http metadata is a forged-key door. The stock handler
                     // applies it exactly as it would natively; a swap-point host owns this
                     // on its own handler.
                     options.RequireHttpsMetadata = callerTokenOptions.RequireHttpsMetadata;
 
-                    // M39: no inbound claim renaming on this scheme. Entra's raw
+                    // no inbound claim renaming on this scheme. Entra's raw
                     // claim names (roles, scp, azp, appid, uti) reach the mapper and the
                     // host's HttpContext.User unchanged — "claim names are met by
-                    // configuration" (ADR-0004) is only true when nothing maps them, and
+                    // configuration" is only true when nothing maps them, and
                     // the stock rename would silently empty CallerTokenMapping.Scopes.
                     options.MapInboundClaims = false;
 
                     // With mapping off the handler's role claim type must name the raw
                     // claim, or ClaimsPrincipal.IsInRole stops seeing app roles.
                     options.TokenValidationParameters.RoleClaimType = "roles";
-                    // M45 security findings F-1 and R-4: this backchannel carries OIDC
+                    // security findings and: this backchannel carries OIDC
                     // discovery and the JWKS fetch. It is decided after every Configure
                     // callback by CallerTokenBackchannelPostConfigure — a host handler is
                     // kept and wrapped, never replaced; ours ships when none is supplied.
@@ -220,9 +220,9 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         }
         else
         {
-            // The swap point (M39, ADR-0004): the host registers its own validation
+            // The swap point: the host registers its own validation
             // handler under the caller-token scheme — Microsoft.Identity.Web, another
-            // OIDC issuer, an introspection handler. Nothing above or below changes,
+            // OIDC issuer, an introspection handler. Nothing above or below changes
             // and the stage still enforces MaxTokenAge from the options registered
             // by this extension, so the bound survives the swap.
             registerScheme(callerTokenBuilder);
@@ -244,7 +244,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // presenting both credentials keeps the key (registration order decides).
         services.AddCredProxCallerAuthenticator<CallerTokenAuthenticator>(configuration);
 
-        // M39: startup advice — callers that can never admit a token, and a swap that
+        // startup advice — callers that can never admit a token, and a swap that
         // registered no handler. Evaluated at startup, not here (registration order is
         // the host's).
         services.TryAddEnumerable(
@@ -254,7 +254,7 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
     }
 
     // The only Authority shape the RequireHttpsMetadata opt-out serves: an explicit http
-    // URL whose host is loopback — localhost, any 127/8 address, or ::1. A relative or
+    // URL whose host is loopback — localhost, any 127/8 address, or::1. A relative or
     // unparseable Authority is not that shape, so it refuses under the opt-out too.
     private static bool IsLoopbackHttpAuthority(string? authority)
     {

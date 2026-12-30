@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Slice-7 item 0 (the slice-5 follow-up gate's F-A): the typed-value guard in
+/// Slice-7 item 0: the typed-value guard in
 /// live-credentials.sh protects the prompt, but a value that was already stored
 /// garbled sits in the file forever and nothing says so. <c>status</c> must flag
 /// it by name — never by value — so a garbled file is visible without ever

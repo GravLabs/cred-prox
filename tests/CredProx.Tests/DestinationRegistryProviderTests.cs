@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The reload-aware destination registry (the config-reload story, M5): a reload that adds
+/// The reload-aware destination registry: a reload that adds
 /// or removes a destination takes effect without a restart; a bad reload keeps the
 /// previous registry.
 /// </summary>

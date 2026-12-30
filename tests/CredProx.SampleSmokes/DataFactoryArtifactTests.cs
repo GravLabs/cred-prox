@@ -88,7 +88,7 @@ public class DataFactoryArtifactTests
             case JsonValueKind.Object:
                 foreach (var property in element.EnumerateObject())
                 {
-                    // "//", "//2", ... are documentation keys, not config.
+                    // "//", "//2",... are documentation keys, not config.
                     if (System.Text.RegularExpressions.Regex
                             .IsMatch(property.Name, @"^//\d*$"))
                     {

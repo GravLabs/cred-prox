@@ -1,7 +1,7 @@
 namespace CredProx.LiveTests;
 
-// The machine-local secret contract shared by every live vendor (plan M46, owner
-// decision 2026-11-22): ONE central file ~/.config/credprox-live/live.env,
+// The machine-local secret contract shared by every live vendor (plan, owner
+// decision ): ONE central file ~/.config/credprox-live/live.env,
 // owner-only mode (exactly 600), holding every vendor's variables. Single-line
 // KEY=VALUE entries; # lines are comments. A vendor's probe returns ONLY its own
 // variables — another vendor's line in the central file never enters its values.

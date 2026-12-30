@@ -87,7 +87,7 @@ public static class LiveHosts
 
     // Liveness-honest variant: the failure text is assembled when the wait ACTUALLY
     // fails (the plain overload's string was interpolated at call time, so a failed
-    // wait dumped the stdout as it looked BEFORE the wait — the M50 live failure),
+    // wait dumped the stdout as it looked BEFORE the wait — the live failure),
     // names the host's exit state (a dead host takes audit, metering records and the
     // exporter loop down together, and must never look like missing counts), stops
     // early once the host exited — after a short drain grace and one final probe, so
@@ -158,11 +158,11 @@ public static class LiveHosts
     // Read the latest console-exporter value of a counter instrument. The pinned
     // exporter (OpenTelemetry.Exporter.Console 1.15.3) prints one line per metric
     // starting "Metric Name: <instrument>" whose value line is the FIRST "Value:"
-    // after it: "Value: <n>" for LongSum counters; histograms print "Value: Sum: ..."
+    // after it: "Value: <n>" for LongSum counters; histograms print "Value: Sum:..."
     // there, so they return -1 instead of reading a later block. The pre-1.12
     // spelling ("Metric name:", "Metric value:") never matches 1.15.3 output at all —
     // a wait built on it is blind even on a fully healthy pipeline, which is how the
-    // M50 live cell failed while the product recorded fine.
+    // live cell failed while the product recorded fine.
     public static long CounterValue(string stdout, string instrument)
     {
         var marker = "Metric Name: " + instrument;
@@ -190,10 +190,10 @@ public static class LiveHosts
     // this, never from the first non-zero batch: the console exporter prints on
     // a cadence and a batch can still carry a finished run's remaining turns,
     // so a first-non-zero snapshot is stale the moment the next batch lands
-    // (live finding 2026-11-23: baseline 484, late batch 1283, wrong cell
+    // (live finding: baseline 484, late batch 1283, wrong cell
     // blamed). Two consecutive equal reads that span less than one export
     // window are the SAME printed batch read twice, not a settled meter: that
-    // mid-window latch is the 7-versus-14 failure (2026-11-29), where the
+    // mid-window latch is the 7-versus-14 failure, where the
     // first call's counts settled before the second call's usage was exported.
     // A pair containing -1 (no batch) or a zero never counts as settled; on
     // timeout the caller's named diagnostic is thrown.

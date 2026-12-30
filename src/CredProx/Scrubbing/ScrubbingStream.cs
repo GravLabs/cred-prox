@@ -140,7 +140,7 @@ internal sealed class ScrubbingStream : Stream
     }
 
     /// <summary>
-    /// Returns the live buffers — the never-fully-drained batch (abort, cancellation,
+    /// Returns the live buffers — the never-fully-drained batch (abort, cancellation
     /// early dispose) and the pending buffer — to the pool. Exchange guards make the
     /// returns happen exactly once even if both Dispose overloads run; a drained batch
     /// is already gone via <see cref="CopyOutput"/>. Both clear on return: either may
@@ -163,7 +163,7 @@ internal sealed class ScrubbingStream : Stream
     }
 
     /// <summary>
-    /// R1: the batch slot gets the same ownership transfer as the pending buffer.
+    /// the batch slot gets the same ownership transfer as the pending buffer.
     /// A reader inside <see cref="CopyOutput"/> holds a reservation and is indexing
     /// the live batch; returning it now would let a re-rent hand this request's
     /// (redacted) bytes to another owner mid-copy. Dispose takes the batch only
@@ -206,7 +206,7 @@ internal sealed class ScrubbingStream : Stream
         // pair with ReturnLiveBatch excludes the interleaving where this read is
         // issued into _pending after dispose already returned it. A read after
         // dispose must not touch the buffers: they are back in a pool that may
-        // already hand them to another request. Fail as the base Stream does,
+        // already hand them to another request. Fail as the base Stream does
         // before any probe or pass-through semantics.
         Interlocked.Increment(ref _readersInFlight);
         try
@@ -272,7 +272,7 @@ internal sealed class ScrubbingStream : Stream
         finally
         {
             // Last reader out after dispose performs the deferred, single, cleared
-            // returns (ownership transfer — hazard 2 and R1). Both buffers are
+            // returns. Both buffers are
             // cleared on the way out, which is the discard.
             if (Interlocked.Decrement(ref _readersInFlight) == 0
                 && Interlocked.CompareExchange(ref _disposed, 0, 0) != 0)
@@ -346,7 +346,9 @@ internal sealed class ScrubbingStream : Stream
     private void BuildOutputBatch(int emitLength)
     {
         // Escaped mode engages the view matcher only when the window actually holds a
-        // \uXXXX escape: plain JSON and every other body pay a single scan, not a copy.
+        // JSON escape: plain JSON and every other body pay a single scan, not a copy.
+        // The view matcher still tries the raw window at every byte, so it finds every
+        // literal secret the plain matcher would.
         var window = _pending.AsSpan(0, _pendingLength);
         var (batch, batchLength, consumedThrough) =
             _escapedEcho && SecretScrubber.ContainsJsonEscape(window)
@@ -369,7 +371,7 @@ internal sealed class ScrubbingStream : Stream
 
     private int CopyOutput(Span<byte> destination)
     {
-        // R1: snapshot the slot under this reader's reservation. Dispose may land
+        // snapshot the slot under this reader's reservation. Dispose may land
         // mid-call and reset position/length while deferring the batch return to
         // us — the copy must never index with values reset under it, and a reader
         // resuming into a disposed stream copies nothing.

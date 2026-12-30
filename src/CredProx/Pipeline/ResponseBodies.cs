@@ -83,7 +83,7 @@ internal static class ResponseBodies
     /// <summary>
     /// Whether the media type is a JSON shape: <c>json</c> as the subtype or its
     /// suffix (<c>+json</c>, ndjson and the vendor variants). Only these bodies open
-    /// the scrubber's escaped-echo matcher — the <c>\uXXXX</c> rendering is JSON's,
+    /// the scrubber's escaped-echo matcher — the <c>\uXXXX</c> rendering is JSON's
     /// and every other text body keeps the plain byte path untouched.
     /// </summary>
     internal static bool IsJsonLike(MediaTypeHeaderValue? contentType)
@@ -108,7 +108,7 @@ internal static class ResponseBodies
     /// <summary>
     /// Whether a declared charset is one a UTF-8 reader decodes without loss: absent
     /// (the media-type default), or <c>utf-8</c> / <c>utf8</c> / <c>us-ascii</c> /
-    /// <c>ascii</c> by name. Any other declared charset (<c>iso-8859-*</c>,
+    /// <c>ascii</c> by name. Any other declared charset (<c>iso-8859-*</c>
     /// <c>windows-*</c>, <c>utf-16</c>, …) is refused for callers that decode the body
     /// to text — reading those bytes as UTF-8 would replace them with U+FFFD or
     /// interleave NULs and destroy them. Byte-level rewriters do not need this gate:

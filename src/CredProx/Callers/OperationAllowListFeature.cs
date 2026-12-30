@@ -15,14 +15,14 @@ namespace CredProx;
 /// request answers <c>403 credprox.operation_not_allowed</c> before destination resolution
 /// and credential attachment — nothing reaches the token endpoint or the upstream. When
 /// the request carries a <see cref="CallerRequestScopes"/> feature (the caller-token
-/// path, ADR-0004) only entries NAMED in the token's scope set apply: a token gets
+/// path) only entries NAMED in the token's scope set apply: a token gets
 /// exactly the operations its roles name, an unnamed entry admits no token, and a caller
 /// that declares no operations is denied for tokens too (fail closed). On the caller-key
 /// path the feature is absent: an empty allow-list is opt-out and matching is
 /// byte-for-byte as it has always been.
 /// </summary>
 /// <remarks>
-/// Path safety comes first: a path carrying dot segments,
+/// Path safety comes first: a path carrying dot segments
 /// backslashes, control characters, or percent-escapes of <c>/</c>, <c>\</c>, <c>.</c> or
 /// <c>%</c> in the raw target is refused before any pattern is consulted; matching on the
 /// decoded path is ordinal and case-sensitive.
@@ -59,7 +59,7 @@ public sealed class OperationAllowListFeature(CallerRegistryProvider registryPro
             return AbortAsync(state);
         }
 
-        // M39 (ADR-0004): the scope feature is published ONLY by the
+        // the scope feature is published ONLY by the
         // caller-token path — an empty set is still present — so its presence, not
         // its content, is the discriminator. It is read before anything else.
         var scopes = context.Features.Get<CallerRequestScopes>()?.Scopes;
@@ -109,7 +109,7 @@ public sealed class OperationAllowListFeature(CallerRegistryProvider registryPro
         return ValueTask.CompletedTask;
     }
 
-    // Diagnosability (M39): a refused caller token names its reason
+    // Diagnosability: a refused caller token names its reason
     // server-side; the problem+json body stays the generic 403 detail. Client ids are
     // log-safe (audit records them); the token itself is never read here.
     private static void LogTokenRefusal(HttpContext context, CallerIdentity identity, string reason) =>
@@ -123,13 +123,9 @@ public sealed class OperationAllowListFeature(CallerRegistryProvider registryPro
 
     private static string DecodedPathWithoutBase(HttpContext context)
     {
-        var path = context.Request.Path;
-        var pathBase = context.Request.PathBase;
-
-        var remaining = pathBase.HasValue && path.StartsWithSegments(pathBase)
-            ? path.Value![pathBase.Value!.Length..]
-            : path.Value;
-
+        // ASP.NET Core keeps Request.Path relative to PathBase, so the base is never
+        // inside the path here; stripping it again would eat a real segment.
+        var remaining = context.Request.Path.Value;
         return string.IsNullOrEmpty(remaining) ? "/" : remaining;
     }
 

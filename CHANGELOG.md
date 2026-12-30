@@ -7,6 +7,95 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [0.20.0] - 2026-12-30
+
+### Changed
+
+- **Basic client authentication form-encodes its halves.** The client id and the client
+  secret are form-encoded before the colon and the base64, per RFC 6749 §2.3.1. A secret
+  carrying `:`, `+` or `%` now reaches a strict token endpoint intact; before, those
+  characters went through raw and the server could reject the pair. There is no option to
+  keep the old encoding.
+- **`DefaultLifetime` must be positive.** A zero or negative lifetime is refused where the
+  credential is bound, instead of producing a token that is already expired.
+- **Caller and cluster `Limits:Interval` are capped at 366 days.** An interval near
+  `TimeSpan.MaxValue` used to be accepted and then overflowed the window arithmetic.
+- **A repeated partition header gives no partition.** Two values for one partition header
+  are refused rather than resolved by picking one.
+- **HMAC signs the encoded outbound path.** The signature covers the path as it leaves the
+  proxy, percent-escapes and all, instead of the decoded path.
+- **The token cache keys on a bound-options fingerprint.** A configuration reload that
+  changes the endpoint, client or scope lands on a different cache key, so the old token is
+  never served under the new options.
+- **Control characters in a fetched token are rejected.** A token carrying CR, LF or other
+  control characters fails as malformed, like any other bad token response, instead of
+  being cached as a value that breaks every header it lands in.
+- **Clock skew moves `iat` back without lengthening `exp`.** A long skew no longer pushes a
+  JWT assertion past the provider's own expiry cap.
+- **A deleted login cookie no longer wins its slot.** A `Set-Cookie` with `Max-Age=0` is
+  skipped when the login exchange looks for its cookie.
+- **Credential requests are disposed after sending.** The deduplication pass releases each
+  credential request once it has been sent, instead of holding it for the connection's life.
+
+### Security
+
+- **Roles keep their spaces.** The caller-token mapper splits only the scope claim on
+  spaces, so a role named `Billing Admin` no longer grants the `Admin` operation.
+- **The query credential drops case-variant copies and encodes `;`.** A caller key
+  spelled in another case is stripped like its exact match, and a raw segment carrying
+  a semicolon is encoded instead of passed through.
+- **The token-cache fingerprint covers every token-deciding option**, length-prefixed so
+  no value boundary can collide; literal secrets stay out of the digest.
+- **The scrubber's escaped path redacts a secret right after a backslash.** A match that
+  begins at the byte following an escape is caught, not skipped.
+- **Malformed token responses are negatively cached again.** A rejected body occupies the
+  negative-cache slot, so a failing endpoint is not retried on every request.
+
+### Fixed
+
+- **The query-placed credential rebuild keeps the raw query.** Caller segments travel in
+  order, with duplicates and letter case kept; only the credential's own segments are
+  dropped before the credential segment is appended.
+- **A space-separated `scp` is split into scopes.** Delegated tokens whose scope is a
+  space-separated list are accepted instead of refused as one unknown scope.
+- **Metering works on retried attempts.** The usage peek is re-installed on the winning
+  response of a retry, so a success on retry still carries its token counts.
+- **A long vendor `Retry-After` passes through instead of being slept on.** A delay past
+  the attempt timeout answers immediately rather than holding the throttle permit.
+- **The direct JWKS is re-read on an unknown key id.** A rotated signing key no longer
+  waits out the cache for a token exchange to succeed.
+- **Refresh-on-401 replays the body and covers PUT and DELETE.** The replay buffer holds
+  within `MaxRetriedBodyBytes`, and the refresh applies to every idempotent method, not
+  only POST.
+- **The scrubber recognises short JSON escapes and raw matches.** `\/`, `\"`, `\\` and the
+  letter escapes decode in the echo view, and a secret ending in a backslash is caught even
+  when the view decodes the following quote away.
+- **A token-endpoint timeout maps to 502.** An escaped cancellation from token acquisition
+  answers `credprox.credential_unavailable`, not a bare 400.
+- **No double PathBase strip.** The operation allow-list matches the path as ASP.NET Core
+  leaves it, relative to the base.
+- **A BOM before a JSON error is handled.** A byte-order mark no longer keeps the vendor's
+  JSON error detail a string instead of an object.
+- **The throttle window jumps a long idle spell.** A short interval followed by a long idle
+  period rolls the window in one step instead of one interval at a time.
+- **CR-only event streams are framed per event.** A stream separated by lone CR pairs is
+  scrubbed and metered event by event instead of stalling to the buffer.
+
+### Performance
+
+- **The 0.19.0 caller-budget allocation is removed.** Every caller-key route allocates
+  40 B less per request than the 0.19.0 baseline.
+
+### Added (Experimental)
+
+- `TokenValidationException`, the rejection a malformed fetched token raises.
+- `ITokenCache` fingerprint overloads, as default interface methods: a custom cache written
+  against the older shape keeps working and simply ignores the fingerprint.
+- `InMemoryTokenCache` fingerprint overloads.
+- `CredProxProblemResponses.CreateResponse(int, string, string, TimeSpan)`.
+- `ProxyRequestCloner.TryBufferForReplayAsync`, the shared replay buffer behind
+  refresh-on-401.
+
 ## [0.19.0] - 2026-12-29
 
 ### Changed

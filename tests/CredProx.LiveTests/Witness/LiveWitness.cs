@@ -1,15 +1,13 @@
 using System.Diagnostics.Metrics;
 
-// A DOTNET_STARTUP_HOOKS assembly: the .NET runtime calls Initialize() when the host process
+// A DOTNET_STARTUP_HOOKS assembly: the.NET runtime calls Initialize when the host process
 // starts, before its entry point runs. This observer attaches a MeterListener to the
 // library's own "CredProx" meter and appends one token-cache observation per line to
 // the file named by CREDPROX_LIVE_WITNESS_FILE:
-//
-//   miss          a token acquisition was needed and started (one per exchange)
-//   hit           a cached token was served without touching the vendor
-//   fetch-success a vendor token fetch completed successfully
-//   fetch-failure a vendor token fetch failed
-//
+// miss a token acquisition was needed and started (one per exchange)
+// hit a cached token was served without touching the vendor
+// fetch-success a vendor token fetch completed successfully
+// fetch-failure a vendor token fetch failed
 // It observes meters only: it never proxies, mutates, or logs request data, and it
 // records no values — the counts carry no secret. When CREDPROX_LIVE_WITNESS_FILE is
 // unset it installs nothing, so a stray load of this assembly is inert.

@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using System.Collections.Concurrent;
 using System.Text.Json;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -27,22 +26,17 @@ namespace CredProx;
 [Experimental("CREDPROX001")]
 public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptions>
 {
-    // M38 C: the upper cap on any vendor-stated lifetime (same fixed rule as the OAuth and
-    // TokenExchange providers). It rides AFTER the M37 precedence: the
-    // expires_in seconds AND the expires_at-derived lifetime are both capped at 24 h.
-    private static readonly TimeSpan MaxLifetime = TimeSpan.FromHours(24);
-
     private readonly ITokenCache _cache;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly TimeProvider _time;
     private readonly ILogger<JwtAssertionProvider>? _logger;
 
-    // M38 B: an empty 'expires_in' means "no stated expiry" (absent), but the credential deserves
+    // B: an empty 'expires_in' means "no stated expiry" (absent), but the credential deserves
     // one loud notice — the OAuth zero-lifetime rule (LogZeroLifetime) mirrored. One dictionary
     // per notice kind, so two different notices on one credential both land.
-    private readonly ConcurrentDictionary<string, byte> _emptyExpiresInLogged = new();
-    private readonly ConcurrentDictionary<string, byte> _cappedLifetimeLogged = new();
-    private readonly ConcurrentDictionary<string, byte> _unparseableExpiresAtLogged = new();
+    private readonly OnceGate _emptyExpiresInLogged = new();
+    private readonly OnceGate _cappedLifetimeLogged = new();
+    private readonly OnceGate _unparseableExpiresAtLogged = new();
 
     /// <summary>Creates the provider.</summary>
     /// <param name="cache">The token cache keyed by <c>(credential, partition)</c>.</param>
@@ -94,7 +88,8 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             context.CredentialName,
             context.Partition,
             ct => FetchAsync(context.CredentialName, context.Partition, options, secrets, ct),
-            cancellationToken);
+            cancellationToken,
+            OptionsFingerprint.ForBound(options, static o => Fingerprint(o)));
     }
 
     private async ValueTask<(string Value, DateTimeOffset ExpiresAt)> FetchAsync(
@@ -172,33 +167,9 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
         }
 
         var client = _httpClientFactory.CreateClient(CredProxHttpClientNames.ForConnection(options.Connection));
-        var configured = request.RequestUri;
-        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-
-        if ((int)response.StatusCode is >= 300 and < 400 || IdentityRedirectGuard.WasRedirected(request, configured))
-        {
-            // M45 security finding F-1: a redirect off the configured exchange endpoint is
-            // a refusal — the status is named, never a target URL or the response body.
-            throw new InvalidOperationException(
-                $"The JWT assertion exchange endpoint for credential '{credentialName}' answered with a redirect "
-                + $"(HTTP {(int)response.StatusCode}); CredProx never follows redirects for credential acquisition.");
-        }
-
-        if (IdentityRedirectGuard.EndsElsewhere(response, configured))
-        {
-            // M45 security finding R-1: the response stamps an effective request URI
-            // at another address than the configured endpoint — the status is named,
-            // never a target URL or body.
-            throw new InvalidOperationException(
-                $"The JWT assertion exchange endpoint for credential '{credentialName}' did not end at its configured address "
-                + $"(HTTP {(int)response.StatusCode}); CredProx never accepts a credential response from another address.");
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException(
-                $"The JWT assertion exchange endpoint for credential '{credentialName}' failed with HTTP {(int)response.StatusCode}.");
-        }
+        using var response = await CredentialEndpoint.SendAsync(
+                client, request, $"The JWT assertion exchange endpoint for credential '{credentialName}'", cancellationToken)
+            .ConfigureAwait(false);
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         string accessToken;
@@ -215,7 +186,7 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             // to a valid expires_at, and only rejects - nothing cached - when nothing
             // usable remains, because the only path left would cache on DefaultLifetime
             // with nothing in the response supporting that lifetime. The same
-            // defer-then-reject treatment covers every unusable expires_in: non-finite,
+            // defer-then-reject treatment covers every unusable expires_in: non-finite
             // thousands-grouped, and any other non-empty non-numeric string
             // (InvalidExpiresInRejectedException).
             // Zero and the empty string are the two branches that never reject: zero falls to a
@@ -229,18 +200,20 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             if (options.ExpiresInField is { } expiresInField &&
                 root.TryGetProperty(expiresInField, out var expiresIn))
             {
-                emptyExpiresIn = expiresIn.ValueKind == JsonValueKind.String
-                    && expiresIn.GetString() is { Length: 0 };
-                if (TryReadSeconds(expiresIn, out var seconds, out negativeExpiresIn, out invalidExpiresIn))
+                // Every unusable kind defers to expires_at; none rejects here. Grouped
+                // strings count as invalid, not as their own case.
+                var (kind, seconds) = VendorLifetime.Classify(expiresIn);
+                emptyExpiresIn = kind == LifetimeKind.Empty;
+                negativeExpiresIn = kind == LifetimeKind.Negative;
+                invalidExpiresIn = kind is LifetimeKind.NonFinite or LifetimeKind.Grouped or LifetimeKind.Invalid;
+                if (kind == LifetimeKind.Positive)
                 {
-                    // positive by contract; M38 C caps the seconds before FromSeconds (so the
-                    // 1e12/1e300 overflow values clamp instead of throwing into the re-wrap).
                     expiresAt = _time.GetUtcNow() + CapLifetime(seconds, credentialName);
                     resolvedExpiry = true;
                 }
             }
 
-            // The M37 precedence: expires_at is consulted whenever expires_in did not resolve -
+            // The precedence: expires_at is consulted whenever expires_in did not resolve -
             // absent OR unusable - so this arm must stay flat against the outer if: nesting it
             // would let a present-but-unusable expires_in steal the precedence from a valid
             // expires_at (the three KeepsPrecedence/UsesAbsoluteExpiry pins here are the guard).
@@ -248,8 +221,8 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                 options.ExpiresAtField is { } expiresAtField &&
                 root.TryGetProperty(expiresAtField, out var expiresAtElement))
             {
-                // M38 D: the absolute expiry is read culture-invariantly with AssumeUniversal -
-                // an offset-less value is UTC, never host-local (the base read it in CurrentCulture,
+                // D: the absolute expiry is read culture-invariantly with AssumeUniversal -
+                // an offset-less value is UTC, never host-local (the base read it in CurrentCulture
                 // so a de-DE host parsed "15.11.2026" and an EST host read "07:00:00" as noon).
                 // A JSON number is epoch seconds (some GitHub-App-style stubs emit it). Present
                 // but unparseable falls back WITH one notice per credential; JSON null and other
@@ -282,17 +255,17 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                     if (absolute <= now)
                     {
                         // An absolute expiry already at or before now is UNUSABLE
-                        // — the same class as a negative expires_in: never act on a
+                        // the same class as a negative expires_in: never act on a
                         // token whose stated expiry is already dead. Defer like the unusable
-                        // expires_in values: a usable one upstream already won the precedence,
+                        // expires_in values: a usable one upstream already won the precedence
                         // and if nothing else resolves below this faults the response.
                         pastExpiresAt = true;
                     }
                     else
                     {
-                        // M38 C: the cap rides after the precedence, so a far-future absolute
+                        // C: the cap rides after the precedence, so a far-future absolute
                         // expiry is clamped to now + 24 h too (one notice, same as the seconds cap).
-                        expiresAt = absolute - now > MaxLifetime ? CapAbsolute(now, credentialName) : absolute;
+                        expiresAt = absolute - now > VendorLifetime.MaxLifetime ? CapAbsolute(now, credentialName) : absolute;
                         resolvedExpiry = true;
                     }
                 }
@@ -303,7 +276,7 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             }
             if (!resolvedExpiry && negativeExpiresIn)
             {
-                throw new OAuthClientCredentialsProvider.NegativeExpiresInRejectedException(
+                throw new NegativeExpiresInRejectedException(
                     $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a negative 'expires_in' value; the token response was rejected.");
             }
             if (!resolvedExpiry && invalidExpiresIn)
@@ -311,17 +284,17 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                 // A non-finite, thousands-grouped or non-numeric
                 // expires_in is a protocol violation like the negative case, but the
                 // precedence above stands - it only rejects once no usable expires_at resolved the
-                // expiry. Nothing cached; the message names the field and the credential id,
+                // expiry. Nothing cached; the message names the field and the credential id
                 // never the value or the token.
-                throw new OAuthClientCredentialsProvider.InvalidExpiresInRejectedException(
+                throw new InvalidExpiresInRejectedException(
                     $"The JWT assertion exchange endpoint for credential '{credentialName}' returned an invalid 'expires_in' value; the token response was rejected.");
             }
             if (!resolvedExpiry && pastExpiresAt)
             {
-                // M38: the response's only remaining stated expiry was already dead —
+                // the response's only remaining stated expiry was already dead —
                 // reject exactly like the unusable expires_in cases. Nothing cached; the
                 // message names the field and the credential id, never the value.
-                throw new OAuthClientCredentialsProvider.InvalidExpiresInRejectedException(
+                throw new InvalidExpiresInRejectedException(
                     $"The JWT assertion exchange endpoint for credential '{credentialName}' returned an 'expires_at' that is already past; the token response was rejected.");
             }
             if (!resolvedExpiry)
@@ -335,11 +308,12 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             }
         }
         catch (Exception ex) when (ex is (JsonException or InvalidOperationException or FormatException or OverflowException)
-            and not OAuthClientCredentialsProvider.NegativeExpiresInRejectedException
-            and not OAuthClientCredentialsProvider.InvalidExpiresInRejectedException)
+            and not NegativeExpiresInRejectedException
+            and not InvalidExpiresInRejectedException
+            and not TokenValidationException)
         {
             // The body may echo request fragments; never include it in the error.
-            throw new InvalidOperationException(
+            throw new TokenValidationException(
                 $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a malformed response.", ex);
         }
 
@@ -372,7 +346,9 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             ["iss"] = issuer,
             ["aud"] = audience,
             ["iat"] = now.ToUnixTimeSeconds() - (long)options.ClockSkew.TotalSeconds,
-            ["exp"] = now.ToUnixTimeSeconds() + (long)options.Lifetime.TotalSeconds + (long)options.ClockSkew.TotalSeconds,
+            // The skew buys clock tolerance by moving iat back, never by lengthening
+            // exp: a long skew must not push the assertion past the provider's cap.
+            ["exp"] = now.ToUnixTimeSeconds() + (long)options.Lifetime.TotalSeconds,
             ["jti"] = Guid.NewGuid().ToString("N"),
         };
         if (subject is not null)
@@ -398,8 +374,7 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             options.Algorithm,
             keyMaterial,
             useCertificate: options.SigningKey is null,
-            payload,
-            _time);
+            payload);
     }
 
     private static async Task<string> ExpandRequiredAsync(
@@ -417,6 +392,29 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             .ConfigureAwait(false);
     }
 
+    // Every option that decides which token the vendor issues, or to whom. The signing
+    // key and certificate enter only through SecretField: a reference by name, a literal
+    // as a marker, since the fingerprint is stored and a literal could be recovered from
+    // it. Left out: Lifetime and ClockSkew (the assertion's
+    // own validity window), ExpiresInField, ExpiresAtField and DefaultLifetime (cache
+    // lifetime), Partition (the partition value is already part of the cache key) and
+    // TokenTypeName (attachment only).
+    internal static string Fingerprint(JwtAssertionOptions options) =>
+        OptionsFingerprint.Compute(
+            options.Algorithm.ToString(),
+            OptionsFingerprint.SecretField(options.SigningKey),
+            OptionsFingerprint.SecretField(options.SigningCertificate),
+            options.Issuer,
+            options.Subject,
+            options.Audience,
+            options.Exchange.ToString(),
+            options.TokenEndpoint,
+            options.ClientId,
+            options.Scope,
+            options.ScopeInAssertion ? "1" : "0",
+            options.TokenField,
+            options.Connection);
+
     private static string ReadRequiredString(JsonElement root, string property)
     {
         if (!root.TryGetProperty(property, out var element) ||
@@ -425,49 +423,21 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
         {
             throw new InvalidOperationException($"The exchange response is missing the '{property}' value.");
         }
+        if (value.Any(c => c < 0x21 || c == 0x7f))
+        {
+            throw new TokenValidationException(
+                $"The token response's '{property}' value carries a control character; it is rejected as malformed.");
+        }
 
         return value;
-    }
-
-    /// <summary>
-    /// Reads a vendor lifetime in seconds with the canonical JSON-number grammar - invariant
-    /// culture, no thousands grouping (the old overload was CurrentCulture +
-    /// AllowThousands, so a de-DE host read "3600.9" as 36 009 s and "1,000" as 1 s).
-    /// Returns true only for a finite POSITIVE value. A parseable NEGATIVE value sets
-    /// <paramref name="negative"/>, and a non-finite value or ANY non-empty string outside the
-    /// JSON-number grammar - grouped or not ("1,000", "abc", "0x10", non-ASCII digits) - sets
-    /// <paramref name="invalid"/> (OAuth's rejection rule: expires_at first, rejection only
-    /// when nothing usable remains; both flags reject when they
-    /// win). JSON null and other non-number kinds set neither and stay the documented silent
-    /// fallback; so does the EMPTY string, which the caller treats as absent-with-one-warning,
-    /// not as invalid.
-    /// </summary>
-    private static bool TryReadSeconds(JsonElement element, out double seconds, out bool negative, out bool invalid)
-    {
-        var text = element.ValueKind == JsonValueKind.String ? element.GetString() : null;
-        double? value = element.ValueKind switch
-        {
-            JsonValueKind.Number => element.GetDouble(),
-            JsonValueKind.String when double.TryParse(
-                text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) => parsed,
-            _ => null,
-        };
-
-        // A String kind whose invariant parse failed has value == null and non-null text; the only
-        // string exempt from invalid is the empty one (absent-with-warning, handled by the caller).
-        negative = value is double v && double.IsFinite(v) && v < 0;
-        invalid = value is double n && !double.IsFinite(n)
-            || (value is null && text is { Length: > 0 });
-        seconds = value ?? double.NaN;
-        return value is double p && double.IsFinite(p) && p > 0;
     }
 
     private void LogEmptyExpiresIn(string credentialName)
     {
         // Some vendors send "" to mean "no stated expiry" - serving the fallback is intended
-        // (M38 B: "" is absent), but an empty lifetime field deserves one loud notice per
+        // but an empty lifetime field deserves one loud notice per
         // credential, exactly like the OAuth zero-lifetime rule it mirrors.
-        if (_logger is null || !_emptyExpiresInLogged.TryAdd(credentialName, 0))
+        if (_logger is null || !_emptyExpiresInLogged.First(credentialName))
         {
             return;
         }
@@ -479,30 +449,26 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
 
     private TimeSpan CapLifetime(double seconds, string credentialName)
     {
-        // M38 C: the comparison is on the SECONDS so TimeSpan-overflow values (1e12 s = 1e19
-        // ticks > MaxTicks, 1e300) are capped before FromSeconds instead of throwing into the
-        // generic malformed-response re-wrap. Early refresh only re-mints, so caching below the
-        // vendor's request is safe.
-        if (seconds <= MaxLifetime.TotalSeconds)
+        var lifetime = VendorLifetime.Cap(seconds, out var capped);
+        if (capped)
         {
-            return TimeSpan.FromSeconds(seconds);
+            LogLifetimeCapped(credentialName);
         }
 
-        LogLifetimeCapped(credentialName);
-        return MaxLifetime;
+        return lifetime;
     }
 
     private DateTimeOffset CapAbsolute(DateTimeOffset now, string credentialName)
     {
-        // M38 C: a far-future absolute expiry capped to now + 24 h (early refresh re-mints).
+        // C: a far-future absolute expiry capped to now + 24 h (early refresh re-mints).
         LogLifetimeCapped(credentialName);
-        return now + MaxLifetime;
+        return now + VendorLifetime.MaxLifetime;
     }
 
     private void LogLifetimeCapped(string credentialName)
     {
         // One loud notice per credential for either cap path (seconds or absolute).
-        if (_logger is not null && _cappedLifetimeLogged.TryAdd(credentialName, 0))
+        if (_logger is not null && _cappedLifetimeLogged.First(credentialName))
         {
             _logger.LogWarning(
                 "The JWT assertion exchange endpoint for credential '{Credential}' returned an expiry more than 24 hours out; the token is cached for 24 hours.",
@@ -512,10 +478,10 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
 
     private void LogUnparseableExpiresAt(string credentialName)
     {
-        // M38 D: a present-but-unreadable absolute expiry falls back to the configured
+        // D: a present-but-unreadable absolute expiry falls back to the configured
         // default with one notice per credential - the message never quotes the vendor's
         // value (it may echo request fragments, same hygiene as every other notice here).
-        if (_logger is not null && _unparseableExpiresAtLogged.TryAdd(credentialName, 0))
+        if (_logger is not null && _unparseableExpiresAtLogged.First(credentialName))
         {
             _logger.LogWarning(
                 "The JWT assertion exchange endpoint for credential '{Credential}' returned an unparseable 'expires_at' value; the token expiry fell back to the configured default.",
@@ -536,13 +502,17 @@ internal static class JwtSigner
         JwtAssertionAlgorithm algorithm,
         string keyMaterial,
         bool useCertificate,
-        IReadOnlyDictionary<string, object> payload,
-        TimeProvider time)
+        IReadOnlyDictionary<string, object> payload)
     {
+        // Entra certificate assertions want a key id in the header; the SHA-256
+        // thumbprint of the key material serves both slots deterministically.
+        var thumbprint = ConvertToBase64Url(SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial)));
         var header = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string>
         {
             ["alg"] = algorithm.ToString(),
             ["typ"] = "JWT",
+            ["x5t#S256"] = thumbprint,
+            ["kid"] = thumbprint,
         });
 
         var claims = JsonSerializer.SerializeToUtf8Bytes(payload);
@@ -566,8 +536,11 @@ internal static class JwtSigner
         byte[] input,
         RSASignaturePadding padding)
     {
+        // The certificate is disposed here; on Linux the extracted key is an
+        // independent handle and stays usable after disposal, which the mint test pins.
+        using var cert = useCertificate ? LoadCertificate(keyMaterial) : null;
         using var rsa = useCertificate
-            ? LoadCertificate(keyMaterial).GetRSAPrivateKey() ?? throw new InvalidOperationException(
+            ? cert!.GetRSAPrivateKey() ?? throw new InvalidOperationException(
                 "The signing certificate has no RSA private key.")
             : ImportRsa(keyMaterial);
         return rsa.SignData(input, HashAlgorithmName.SHA256, padding);
@@ -575,8 +548,9 @@ internal static class JwtSigner
 
     private static byte[] SignEcdsa(string keyMaterial, bool useCertificate, byte[] input)
     {
+        using var cert = useCertificate ? LoadCertificate(keyMaterial) : null;
         using var ecdsa = useCertificate
-            ? LoadCertificate(keyMaterial).GetECDsaPrivateKey() ?? throw new InvalidOperationException(
+            ? cert!.GetECDsaPrivateKey() ?? throw new InvalidOperationException(
                 "The signing certificate has no ECDSA private key.")
             : ImportEcdsa(keyMaterial);
         return ecdsa.SignData(input, HashAlgorithmName.SHA256);
@@ -605,7 +579,7 @@ internal static class JwtSigner
         catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
             // FormatException (material is not Base-64 at all) must not reach the
-            // operator raw while a loadable-shape failure is wrapped (M31 triage):
+            // operator raw while a loadable-shape failure is wrapped:
             // both mean 'the configured certificate material cannot be used'.
             throw new InvalidOperationException("The signing certificate could not be loaded.", ex);
         }

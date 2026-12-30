@@ -4,7 +4,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Response scrubbing (M20, §8.2)": the streaming matcher must find and replace
+/// "Response scrubbing ": the streaming matcher must find and replace
 /// every injected value wherever it lands — one write, many writes, split at any byte,
 /// split inside a UTF-8 sequence — while everything else flows through untouched.
 /// </summary>
@@ -182,7 +182,7 @@ public sealed class ScrubbingStreamTests
         Assert.Equal("echo [redacted] end", Encoding.UTF8.GetString(result.ToArray()));
     }
 
-    // ---- the registry (§8.2 design): raw and encoded forms, per request ----
+    // - the registry: raw and encoded forms, per request ----
 
     [Fact]
     public void Registry_GetOrCreate_IsOncePerContext()

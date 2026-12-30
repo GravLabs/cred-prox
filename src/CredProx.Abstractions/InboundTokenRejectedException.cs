@@ -11,8 +11,8 @@ namespace CredProx.Abstractions;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="Reason"/> names only the failure kind (<c>malformed</c>, <c>signature</c>,
-/// <c>issuer</c>, <c>audience</c>, <c>expired</c>, <c>not-yet-valid</c>,
+/// <see cref="Reason"/> names only the failure kind (<c>malformed</c>, <c>signature</c>
+/// <c>issuer</c>, <c>audience</c>, <c>expired</c>, <c>not-yet-valid</c>
 /// <c>missing-subject</c>) — never the token value or its claims. The core logs and returns
 /// it verbatim.
 /// </para>

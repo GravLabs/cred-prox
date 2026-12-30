@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CredProx.LiveTests;
 
-// Cells for the runner gates the 2026-11-22 check asked to pin (the check findings
+// Cells for the runner gates the check asked to pin (the check findings
 // are the row's; these cells are the proofs). All exec the REAL live-run.sh under
 // a sandbox HOME against the canned az + fake curl + fake dotnet — no az, no
 // network, the real ~/.config/credprox-live is never created or read. Class names
@@ -250,7 +250,7 @@ public sealed class RunnerLoadedSecretScanTests : ExecutesLiveRunner, IDisposabl
     [InlineData("99999999999999999999")]
     public void SecretWaitBudget_NotAPositiveWholeNumber_RefusedBeforeAnythingIsCreated(string budget)
     {
-        // review LOW-2 (2026-11-22): "10s" made the wait's numeric test error out
+        // review LOW-2: "10s" made the wait's numeric test error out
         // and the loop never end while a run-created app registration was held
         var run = Run(new() { ["CREDPROX_M46_SECRET_WAIT_SECONDS"] = budget });
         Assert.Equal(2, run.Exit);
@@ -392,8 +392,8 @@ public sealed class RunnerLoadedSecretScanTests : ExecutesLiveRunner, IDisposabl
     }
 }
 
-// The owner decided (2026-11-22): a TENANT_ID in the run log is NOT secret material
-// — it names a tenant, not a credential. The scan must WARN by kind, never print
+// The owner decided: a TENANT_ID in the run log is NOT secret material
+// it names a tenant, not a credential. The scan must WARN by kind, never print
 // the value, and the run must still PASS. This cell plants the tenant id through
 // the destroy door on an otherwise happy run: WARN present, PASS intact.
 [Trait("Layer", "Offline")]
@@ -733,7 +733,7 @@ public sealed class RunnerStaleVendorNoteTests : ExecutesLiveRunner, IDisposable
     }
 }
 
-// Post-release item 3 (2026-11-25): the PASS tail read only the FIRST "OBSERVED "
+// the PASS tail read only the FIRST "OBSERVED "
 // line of the run log (grep -m1), so when a vendor's live cells each write their
 // own line the run passed while the PASS record silently carried only the first
 // cell's result. The tail now aggregates: every OBSERVED payload joins into the
@@ -873,7 +873,7 @@ public sealed class RunnerObservedTailTests : ExecutesLiveRunner, IDisposable
     }
 }
 
-// Post-release item 4 (2026-11-25): run logs accumulated forever - every run
+// run logs accumulated forever - every run
 // printed its path and removed nothing (961 orphans observed in /tmp). The log
 // name now carries the vendor, and each run sweeps its OWN pattern, plain files
 // only, older than 24h. Logs stay kept as evidence - the leak-scan witnesses

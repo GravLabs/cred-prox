@@ -13,9 +13,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <see cref="Stage.AuthenticateCaller"/> feature (§3.5 rule 3, §4 Phase B): once
+/// The <see cref="Stage.AuthenticateCaller"/> feature: once
 /// caller authentication is registered every proxied route requires an authenticated
-/// caller unless the route opts out; a rejected request aborts with the §3.4 401 problem
+/// caller unless the route opts out; a rejected request aborts with the 401 problem
 /// document before any later stage runs, and the key value never appears in the response.
 /// </summary>
 public sealed class CallerAuthenticationFeatureTests
@@ -104,7 +104,7 @@ public sealed class CallerAuthenticationFeatureTests
     {
         // The scheme is product-registered for host integration; the success arm —
         // match found, caller identity carried — had no direct witness: every existing
-        // test exercises the feature path or the refusals (M31 :52 triage).
+        // test exercises the feature path or the refusals.
         var context = Context(Key);
 
         var result = await context.RequestServices
@@ -185,7 +185,7 @@ public sealed class CallerAuthenticationFeatureTests
         var callerClaimCount = context.User
             .Claims.Count(claim => claim.Type == CallerIdentity.CallerClaimType);
         Assert.Equal(1, callerClaimCount);
-        // The credential's own raw claims stay visible to host middleware (M39).
+        // The credential's own raw claims stay visible to host middleware.
         Assert.Equal("raw-credential-user", context.User.FindFirst("sub")?.Value);
     }
 

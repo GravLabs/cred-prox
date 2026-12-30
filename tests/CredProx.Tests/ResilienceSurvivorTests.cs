@@ -9,7 +9,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the resilience startup validator: every accepted range is
+/// mutation triage of the resilience startup validator: every accepted range is
 /// proven from BOTH sides (the boundary value itself must pass, the first step past it
 /// must fail), and each message keeps its exact config path and guidance text — the
 /// per-cluster overlays carry the same rules with the cluster's own path.
@@ -133,13 +133,13 @@ public sealed class ResilienceSurvivorTests
             result.Failures!);
     }
 
-    // ---- per-cluster merge ----
+    // - per-cluster merge ----
 
     [Fact]
     public void GetEffective_UnknownCluster_TakesEveryDefault()
     {
         var options = new ResilienceOptions();
-        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
 
         var effective = registry.GetEffective("no-such-cluster");
 
@@ -173,7 +173,7 @@ public sealed class ResilienceSurvivorTests
             SamplingDuration = TimeSpan.FromSeconds(21),
             BreakDuration = TimeSpan.FromSeconds(31),
         };
-        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
 
         var effective = registry.GetEffective("ACME"); // cluster keys are case-insensitive
 
@@ -192,10 +192,10 @@ public sealed class ResilienceSurvivorTests
         // A different cluster keeps every default — the overlay never leaks sideways.
         Assert.Equal(
             options.BreakDuration,
-            new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance).GetEffective("other").BreakDuration);
+            new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System).GetEffective("other").BreakDuration);
     }
 
-    // ---- transient classification, witnessed through the pipeline the operator gets ----
+    // - transient classification, witnessed through the pipeline the operator gets ----
     // Outcome<HttpResponseMessage> is Polly-internal, so classification is proven from
     // the outside: transient shapes are retried, everything else surfaces untouched.
 
@@ -314,7 +314,7 @@ public sealed class ResilienceSurvivorTests
         Assert.Single(inner.Requests);
     }
 
-    // ---- handler driving ----
+    // - handler driving ----
 
     private sealed class TailHandler(HttpMessageHandler inner) : DelegatingHandler
     {
@@ -346,7 +346,7 @@ public sealed class ResilienceSurvivorTests
         HttpMessageHandler tail,
         string clusterId = "cluster-a")
     {
-        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
         return new HttpClient(new CredProxResilienceHandler(new TailHandler(tail), registry.GetOrCreate(clusterId)));
     }
 
@@ -427,7 +427,7 @@ public sealed class ResilienceSurvivorTests
                 o.MaxRetries = 0;
                 o.MinimumThroughput = 2;
                 o.FailureRatio = 1.0;
-                // The Fast() durations stay: a 500ms sampling/break pair turns this test
+                // The Fast durations stay: a 500ms sampling/break pair turns this test
                 // into a real-clock race under suite load — a scheduling gap past 500ms
                 // splits the sampling window or half-opens the breaker mid-test, and the
                 // open count drifts. Nothing here exercises recovery timing.
@@ -512,11 +512,11 @@ public sealed class ResilienceSurvivorTests
         {
         }
 
-        // ...the break elapses (Task.Delay never fires early, so the probe only ever
+        //.the break elapses (Task.Delay never fires early, so the probe only ever
         // runs after the 1 s break)...
         await Task.Delay(TimeSpan.FromSeconds(1.5));
 
-        // ...and the successful probe half-opens and closes it.
+        //.and the successful probe half-opens and closes it.
         using (await client.GetAsync("https://vendor.example/api"))
         {
         }
@@ -651,7 +651,7 @@ public sealed class ResilienceSurvivorTests
     [Fact]
     public void Feature_PlainCreateHandler_RefusesWithTheClusterScopeText()
     {
-        var feature = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance));
+        var feature = new CredProxResilienceFeature(new ClusterResilienceRegistry(new ResilienceOptions(), NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System));
 
         var ex = Assert.Throws<InvalidOperationException>(
             () => feature.CreateHandler(new TailHandler(new StubHttpHandler(HttpStatusCode.OK, "x"))));

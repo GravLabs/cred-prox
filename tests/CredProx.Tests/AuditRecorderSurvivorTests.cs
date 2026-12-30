@@ -14,7 +14,7 @@ using Yarp.ReverseProxy.Model;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="CredProxAuditRecorder"/>: constructor and Begin
+/// mutation triage of <see cref="CredProxAuditRecorder"/>: constructor and Begin
 /// guards, the headers that must never reach a record regardless of configuration, the
 /// headers field's presence rule, the live-destination preference over route metadata,
 /// trace-id sourcing, and every sink-failure log path (fault, cancel, abandon, and the
@@ -308,7 +308,7 @@ public sealed class AuditRecorderSurvivorTests
             StringComparison.Ordinal);
     }
 
-    // ---- feature helpers ----
+    // - feature helpers ----
 
     private static void SetRouteMetadata(HttpContext context, string vendor)
     {
@@ -357,7 +357,7 @@ public sealed class AuditRecorderSurvivorTests
         public DestinationState? ProxiedDestination { get; set; }
     }
 
-    // ---- sinks exercising each failure path ----
+    // - sinks exercising each failure path ----
 
     private sealed class FaultySink(Func<Exception> fault) : IAuditSink
     {
@@ -390,7 +390,7 @@ public sealed class AuditRecorderSurvivorTests
     {
         // The built-by-DI recorder must carry the options the audit module registered:
         // a silent fallback to the shipped 5 s defaults when 123 ms was configured is
-        // config loss the host cannot see (M31 triage: the factory's options fallback
+        // config loss the host cannot see (triage: the factory's options fallback
         // was unobserved — a 2 s slow sink abandons at the configured bound but
         // completes under the default).
         var config = new ConfigurationBuilder()
@@ -418,7 +418,7 @@ public sealed class AuditRecorderSurvivorTests
     [Fact]
     public async Task ConfiguredJsonFields_MaskTheirEntriesInRecordMaps()
     {
-        // §5.2 "redacted JSON fields never reach the sink": names added through the
+        // "redacted JSON fields never reach the sink": names added through the
         // options join the walker's set (defaults aside) and mask every entry of that
         // name in a captured map — blank entries add no name.
         var sink = new CapturingSink();

@@ -1,98 +1,59 @@
-// M56 slice 1b unit 2 part C.
-// WHY: the probe's 9 CallerTokenRedirectGuard survivors have one root cause (checker pre-read
-// 23:10Z, guard-survivors pre-read note): every existing live
-// driver fires BOTH guard terms at once (a real redirect rewrites the request AND moves the
-// stamp — guard doc :11-13). No stamp-only driver exists for CallerTokenRedirectGuard.
-// Row spec: "each address component of both redirect guards gets its own cell".
-// Term->cell kill map (checker grading contract, pre-declared 23:14Z; ids never used, keys are
-// file+start-line+mutator+replacement): the WasRedirected null-term (:30/:29) is killed by the
-// rewrite-only static + SendAsync_RewriteOnly_Refused; the EndsElsewhere null-term (:42/:41) by
-// the static stamp cells + SendAsync_StampOnly_Refused; each SameAddress component term (:47/:48)
-// by its own True row AND the False rows (query/case-only); the wrap ||->&& (:59/:58) by BOTH
-// SendAsync cells; per copy. Reflection shape mirrors
-// CredentialRedirectForwardingTests.cs:170-176 (verified same-turn).
+// Every existing live driver fires BOTH guard terms at once (a real redirect rewrites the
+// request AND moves the stamp), so these cells drive each term alone: stamp-only responses
+// varying one address component, and a rewrite-only send.
 using System.Net;
-using System.Reflection;
 using CredProx;
 using Xunit;
 
 namespace CredProx.Tests;
 
 /// <summary>
-/// Per-component cells for the two row-named redirect guards (probe survivors + coverage
-/// partials :31 2/4, :43/:48 3/6): stamp-only responses (request NOT rewritten) varying ONE
-/// URI component, and a rewrite-only SendAsync shape (URI rewritten in place, response stamped
-/// with the ORIGINAL configured URI). The guards are internal to their assemblies — reached by
-/// reflection exactly like the Identity copy's existing cells.
+/// Per-component cells for the redirect-refusing handler, once per refusal wording:
+/// stamp-only responses (request NOT rewritten) varying ONE URI component, and a
+/// rewrite-only SendAsync shape (URI rewritten in place, response stamped with the
+/// ORIGINAL configured URI).
 /// </summary>
 public sealed class RedirectGuardComponentCellsTests
 {
-    public sealed class GuardCopy(Type guardType, string name, string refusalPhrase)
+    public sealed class GuardCopy(string name, string refusalMessage, string refusalPhrase)
     {
         // xUnit MemberData rows are non-serializable; the name keeps theory display names readable.
         public override string ToString() => name;
 
-        // Refusal-message text is deliberately NOT shared across copies (checker rule: no shared text pin;
-        // the caller-token copy words its refusal differently). Per-copy fragment for the throw-region
-        // text mutants: caller :63 "answered from another address", credential copies "credential endpoint redirected".
+        // Per-handler fragment of the refusal text: the caller-token handler words its refusal
+        // differently from the credential clients.
         public string RefusalPhrase { get; } = refusalPhrase;
 
-        private readonly MethodInfo _endsElsewhere =
-            guardType.GetMethod("EndsElsewhere", BindingFlags.Static | BindingFlags.NonPublic)!;
-        private readonly MethodInfo _wasRedirected =
-            guardType.GetMethod("WasRedirected", BindingFlags.Static | BindingFlags.NonPublic)!;
-
         public bool EndsElsewhere(HttpResponseMessage response, Uri configured) =>
-            (bool)_endsElsewhere.Invoke(null, [response, configured])!;
+            RedirectGuardRules.EndsElsewhere(response, configured);
 
         public bool WasRedirected(HttpRequestMessage request, Uri configured) =>
-            (bool)_wasRedirected.Invoke(null, [request, configured])!;
+            RedirectGuardRules.WasRedirected(request, configured);
 
-        public HttpMessageHandler NewWrappedInner(HttpMessageHandler inner)
-        {
-            // every copy is a DelegatingHandler — InnerHandler is its public property, no reflection needed
-            var guard = (DelegatingHandler)Activator.CreateInstance(guardType, nonPublic: true)!;
-            guard.InnerHandler = inner;
-            return guard;
-        }
+        public HttpMessageHandler NewWrappedInner(HttpMessageHandler inner) =>
+            new RedirectRefusingHandler(refusalMessage) { InnerHandler = inner };
     }
 
     private static readonly GuardCopy CallerGuard = new(
-        typeof(OAuthClientCredentialsProvider).Assembly.GetType("CredProx.CallerTokenRedirectGuard", throwOnError: true)!,
-        "CallerTokenRedirectGuard",
+        "CallerTokenBackchannel",
+        CallerTokenBackchannelPostConfigure.RedirectRefusal,
         "answered from another address");
 
-    private static readonly GuardCopy CoreGuard = new(
-        typeof(LoginExchangeProvider).Assembly.GetType("CredProx.CredProxRedirectGuard", throwOnError: true)!,
-        "CredProxRedirectGuard",
-        "credential endpoint redirected");
-
-    // Third copy (checker 23:12Z free widening; class verified: CredProx.IdentityRedirectGuard,
-    // internal static WasRedirected :29 / EndsElsewhere :41, same assembly as CallerGuard).
-    // BEHAVIORAL protection for the mint-path copy; the IdentityRedirectGuard Stryker leg
-    // mutated this copy (tested=6 of 8 mutants; survivors :43 ConfigureAwait flip, :46
-    // Dispose() removal, :49 second refusal literal), so these cells pin behavior that leg
-    // leaves alive.
-    private static readonly GuardCopy IdentityGuard = new(
-        typeof(OAuthClientCredentialsProvider).Assembly.GetType("CredProx.IdentityRedirectGuard", throwOnError: true)!,
-        "IdentityRedirectGuard",
+    private static readonly GuardCopy CredentialGuard = new(
+        "CredentialClient",
+        RedirectRefusingHandler.CredentialRefusal,
         "credential endpoint redirected");
 
     private static HttpResponseMessage EndedAt(string finalUri) =>
         new(HttpStatusCode.OK) { RequestMessage = new HttpRequestMessage(HttpMethod.Get, finalUri) };
 
-    // ---- stamp-only per-component cells, CallerTokenRedirectGuard (probe file) ----
+    // - stamp-only per-component cells ----
     // Configured base: http://127.0.0.1:9/t — vary exactly ONE component per cell.
 
-    public static TheoryData<GuardCopy> BothGuards => new() { CallerGuard, CoreGuard, IdentityGuard };
-
-    // 1c smalls B — only the two copies that carry the null-configured Equality survivor keys
-    // (CallerTokenRedirectGuard.cs:31, CredProxRedirectGuard.cs:30); the IdentityRedirectGuard copy
-    // is safe-mode-dropped (never mutated), so it gets no graded row here.
-    public static TheoryData<GuardCopy> KeyedGuardCopies => new() { CallerGuard, CoreGuard };
+    public static TheoryData<GuardCopy> BothGuards => new() { CallerGuard, CredentialGuard };
 
     [Theory]
-    [MemberData(nameof(KeyedGuardCopies))]
+    [MemberData(nameof(BothGuards))]
     public void WasRedirected_NullConfigured_IsFalse(GuardCopy guard)
     {
         // kills the Equality mutant 'configured is not null' -> 'configured is null': with the flip
@@ -140,7 +101,7 @@ public sealed class RedirectGuardComponentCellsTests
     public void NoStamp_IsAcceptedOnThatTermAlone(GuardCopy guard) =>
         Assert.False(guard.EndsElsewhere(new HttpResponseMessage(HttpStatusCode.OK), new Uri("http://127.0.0.1:9/t")));
 
-    // ---- rewrite-only term, statics ----
+    // - rewrite-only term, statics ----
 
     [Theory]
     [MemberData(nameof(BothGuards))]
@@ -151,7 +112,7 @@ public sealed class RedirectGuardComponentCellsTests
         Assert.True(guard.WasRedirected(request, configured));
     }
 
-    // ---- SendAsync wrapper shapes: fire EXACTLY ONE term (kills the ||-vs-&& survivor) ----
+    // - SendAsync wrapper shapes: fire EXACTLY ONE term (kills the ||-vs-&& survivor) ----
 
     private sealed class StampOnlyInner(string finalUri) : HttpMessageHandler
     {
@@ -207,7 +168,7 @@ public sealed class RedirectGuardComponentCellsTests
         Assert.Contains(guard.RefusalPhrase, ex.Message, StringComparison.Ordinal);
     }
 
-    // ---- M56 security pass slice 3b: disposal at refusal + per-copy message tail bytes ----
+    // - security pass: disposal at refusal + per-copy message tail bytes ----
 
     private sealed class DisposalTrackingInner(string finalUri) : HttpMessageHandler
     {
@@ -236,9 +197,7 @@ public sealed class RedirectGuardComponentCellsTests
         }
     }
 
-    // Security pass 3b, three-site Theory: the response.Dispose() before the refusal throw is
-    // per-copy code (the rules hoist shared the terms, not the throw region), so every copy
-    // gets its own witness that a refused response is released, not leaked.
+    // A refused response is released before the refusal is thrown, not leaked.
     [Theory]
     [MemberData(nameof(BothGuards))]
     public async Task SendAsync_Refused_DisposesTheResponseBeforeThrowing(GuardCopy guard)
@@ -253,15 +212,12 @@ public sealed class RedirectGuardComponentCellsTests
             $"{guard} threw the refusal without disposing the refused response");
     }
 
-    // Per-copy tail bytes of each refusal message (IdentityRedirectGuard.cs:49 and siblings):
-    // the two credential copies end on the same tail, the caller-token copy on its own. The
-    // throw-region tail mutants survived the guard mutation legs; EndsWith on the exact final
-    // literal is what a shared-text pin could not do (checker rule: no shared text pin).
+    // Tail bytes of each refusal wording: EndsWith on the exact final literal pins the whole
+    // message, which a Contains on a phrase cannot.
     public static TheoryData<GuardCopy, string> CopyMessageTails => new()
     {
         { CallerGuard, "follows redirects for caller-token validation." },
-        { CoreGuard, "redirects for credential acquisition." },
-        { IdentityGuard, "redirects for credential acquisition." },
+        { CredentialGuard, "redirects for credential acquisition." },
     };
 
     [Theory]

@@ -15,8 +15,8 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The TLS shape of M45 security finding F-1: an https endpoint that redirects to another
-/// https host is followed by the BCL default (measured over TLS in the M45 evidence), and
+/// The TLS shape of security finding: an https endpoint that redirects to another
+/// https host is followed by the BCL default, and
 /// the redirect target's key set or token response is then believed. Over TLS the shipped
 /// clients themselves are pinned by the plain-HTTP suite plus the handler property pins —
 /// a test cannot install a trust root for them — so this file pins the case a test can

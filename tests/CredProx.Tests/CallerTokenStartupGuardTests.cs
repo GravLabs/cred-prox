@@ -19,7 +19,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M39 fold F4 (review verdict): a host that registers the caller-token scheme without
+/// fold F4 (review verdict): a host that registers the caller-token scheme without
 /// caller authentication is a silent fail-open proxy — no caller auth runs and hygiene
 /// never marks the request, so the caller's raw JWT is forwarded upstream. The refusal
 /// belongs at startup (the two extensions may be registered in any order), and it names
@@ -157,7 +157,7 @@ public sealed class CallerTokenStartupGuardTests
         Assert.Contains("A valid caller API key or caller token is required.", body);
     }
 
-    // M39 fold 2 (architect ruling 00:47Z): startup ADVICE, not refusal. A caller that
+    // fold 2: startup ADVICE, not refusal. A caller that
     // lists token client ids but names no operation rule can never admit a token — named
     // rules are what a token's roles match — so the guard says so once at startup instead
     // of letting every token request discover it as a bare 403. The caller's key path is
@@ -240,7 +240,7 @@ public sealed class CallerTokenStartupGuardTests
     [Fact]
     public async Task TokenClientIdsWithOnlyUnnamedRule_WarnsOnce_AndStillStarts_KeyPath200()
     {
-        // Reviewer label W1: an unnamed rule admits keys but never a token (F3 ruling),
+        // Reviewer label W1: an unnamed rule admits keys but never a token,
         // which is the same dead end as declaring none — the warning covers both shapes.
         using var upstream = StartEchoUpstream();
         var entries = KeysFor("agent-w2");
@@ -293,7 +293,7 @@ public sealed class CallerTokenStartupGuardTests
         await host.StopAsync();
     }
 
-    // M39 swap-point observability (ADR-0004): a supplied registerScheme callback that
+    // swap-point observability: a supplied registerScheme callback that
     // registers no handler under the caller-token scheme leaves the scheme absent, so the
     // caller feature refuses every token with no startup clue. One advisory warning names
     // it — and ONLY when the callback was supplied: the guard's scheme-absent path is also

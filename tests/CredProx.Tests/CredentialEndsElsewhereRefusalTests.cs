@@ -1,5 +1,5 @@
-// M56 slice 1b unit 2 part A. Tests-only addition; each cell names the Stryker mutant it kills.
-// Drives the R-1 ends-elsewhere THROW itself (the IdentityRedirectGuard/CredProxRedirectGuard
+// unit 2 part A. Tests-only addition; each cell names the Stryker mutant it kills.
+// Drives the ends-elsewhere THROW itself (the RedirectGuardRules
 // EndsElsewhere term) at provider level. Provenance: throw literals read at source
 // (JwtAssertionProvider.cs:187-195 verified; OAuth/LoginExchange literals per ledger).
 // Stub shape PROVEN reachable: StubHttpHandler.SendAsync keeps a deliberate stamp (TestSupport.cs:61
@@ -16,7 +16,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M45 finding R-1, ends-elsewhere term: a 200 response whose stamped effective request URI
+/// finding, ends-elsewhere term: a 200 response whose stamped effective request URI
 /// differs from the configured endpoint must be REFUSED at every credential-acquisition site,
 /// naming the status but never the foreign address or body. Distinct from the 3xx refusal
 /// (CredentialRedirectRefusalTests) — here no redirect happens; the transport itself stamps elsewhere.

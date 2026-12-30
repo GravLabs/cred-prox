@@ -4,14 +4,14 @@ using Microsoft.AspNetCore.Http;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// Authenticates the caller of an inbound request and reports <em>who</em> it is (ADR-0005):
+/// Authenticates the caller of an inbound request and reports <em>who</em> it is:
 /// a <see cref="CallerIdentity"/>, plus — on a credential type that carries scopes — the scope
 /// set the presented credential holds. An authenticator never decides what a caller may do:
 /// the operation allow-list and the scope intersection stay in the core.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Register through <c>WithCallerAuthenticator&lt;T&gt;()</c> — the one public
+/// Register through <c>WithCallerAuthenticator&lt;T&gt;</c> — the one public
 /// registration path, used by the built-in authenticators and third-party ones alike. The
 /// core's caller stage asks every registered authenticator in registration order; the first
 /// <see cref="CallerAuthenticationOutcome.Authenticated"/> or
@@ -47,7 +47,7 @@ public interface ICallerAuthenticator
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>
     /// One of the three outcomes — see <see cref="CallerAuthenticationResult"/>. A missing
-    /// credential of this type must answer <see cref="CallerAuthenticationResult.NoCredential"/>,
+    /// credential of this type must answer <see cref="CallerAuthenticationResult.NoCredential"/>
     /// not a refusal, so a later authenticator still gets its turn.
     /// </returns>
     ValueTask<CallerAuthenticationResult> AuthenticateAsync(HttpContext context, CancellationToken cancellationToken);

@@ -37,7 +37,7 @@ public sealed class OpenAILiveFactAttribute : FactAttribute, ILiveFactAttribute
 // first: the machine-local env file, then the shared runner gate (marker-only — no
 // scratch is read), and last the explicit CREDPROX_M56_BILLABLE=1 go-ahead, which
 // scripts/live-run.sh exports ONLY inside an openai run and ONLY when the central
-// env file carries it (the strict M54 shape). Owner approval 2026-11-28 allows a few
+// env file carries it. Owner approval allows a few
 // cents of credit: exactly two billable calls happen per run — one chat and one
 // stream — and the cells print the count so the lead can confirm.
 public sealed class OpenAIBillableLiveFactAttribute : FactAttribute, ILiveFactAttribute

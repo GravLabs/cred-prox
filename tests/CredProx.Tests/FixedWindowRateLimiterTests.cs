@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="FixedWindowRateLimiter"/>: the discriminating
+/// mutation triage of <see cref="FixedWindowRateLimiter"/>: the discriminating
 /// witnesses the composed ThrottleHandler tests do not reach — argument guards on the
 /// async surface, per-path statistics counters, the pre-cancelled-token core path,
 /// dispose-time queue and timer release, timer lifecycle (witnessed by a decorating
@@ -22,7 +22,7 @@ public sealed class FixedWindowRateLimiterTests
     private static readonly MethodInfo AttemptAcquireCore =
         typeof(FixedWindowRateLimiter).GetMethod("AttemptAcquireCore", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    // ---- argument guards on both cores (the public wrappers' own <1 guard cannot be
+    // - argument guards on both cores (the public wrappers' own <1 guard cannot be
     // bypassed from outside, so the core guards are driven directly; the >1 case is
     // reachable through the public surface) ----
 
@@ -70,7 +70,7 @@ public sealed class FixedWindowRateLimiterTests
     public async Task AcquireAsync_PreCancelledTokenCorePath_FailsWithoutQueueSlot()
     {
         // The public AcquireAsync refuses a pre-cancelled token before reaching the
-        // core, so the core's race-window branch (:72) is only reachable by calling the
+        // core, so the core's race-window branch is only reachable by calling the
         // core exactly as that race does: past the public check, token already cancelled.
         var time = new FakeTimeProvider();
         using var limiter = new FixedWindowRateLimiter(1, TimeSpan.FromSeconds(1), 5, time);
@@ -89,7 +89,7 @@ public sealed class FixedWindowRateLimiterTests
         Assert.Equal(0, statistics.CurrentQueuedCount);
     }
 
-    // ---- per-path counters (each path's _totalSuccessful/_totalFailed is its own row) ----
+    // - per-path counters (each path's _totalSuccessful/_totalFailed is its own row) ----
 
     [Fact]
     public async Task AcquireAsync_FastPath_CountsSuccessful()
@@ -158,7 +158,7 @@ public sealed class FixedWindowRateLimiterTests
         Assert.Equal(1, statistics.TotalSuccessfulLeases);
     }
 
-    // ---- window roll and disposed gates on each entry point ----
+    // - window roll and disposed gates on each entry point ----
 
     [Fact]
     public async Task AcquireAsync_RollsStaleWindowInFastPath()
@@ -188,7 +188,7 @@ public sealed class FixedWindowRateLimiterTests
         Assert.Throws<ObjectDisposedException>(() => limiter.AttemptAcquire(1));
     }
 
-    // ---- IdleDuration is the stale-window read: queued means "until the boundary" ----
+    // - IdleDuration is the stale-window read: queued means "until the boundary" ----
 
     [Fact]
     public async Task IdleDuration_QueuedWaiterIsWindowRemaining()
@@ -207,7 +207,7 @@ public sealed class FixedWindowRateLimiterTests
         await queued;
     }
 
-    // ---- lease metadata surface ----
+    // - lease metadata surface ----
 
     [Fact]
     public async Task LeaseMetadata_MatchesAcquisition()
@@ -226,7 +226,7 @@ public sealed class FixedWindowRateLimiterTests
         Assert.Null(wrongMeta);
     }
 
-    // ---- dispose releases the queue and the timer; timers are one per drain cycle ----
+    // - dispose releases the queue and the timer; timers are one per drain cycle ----
 
     [Fact]
     public async Task Dispose_ClearsQueueAndDisposesLiveTimer()
@@ -285,7 +285,7 @@ public sealed class FixedWindowRateLimiterTests
         Assert.True(thirdLease.IsAcquired);
     }
 
-    // ---- the cancellation registration must die on the cancel path even while the
+    // - the cancellation registration must die on the cancel path even while the
     // token source stays alive: a leaked registration would root the limiter (the GC
     // witness; GC.KeepAlive(cts) is load-bearing exactly as in the grant-path twin) ----
 
@@ -374,7 +374,7 @@ public sealed class FixedWindowRateLimiterTests
         }
     }
 
-    // ---- M31 batch-2 survivors ----
+    // - batch-2 survivors ----
 
     [Fact]
     public void Ctor_NegativeQueueLimit_ThrowsArgumentOutOfRangeNamingQueueLimit()
@@ -419,6 +419,35 @@ public sealed class FixedWindowRateLimiterTests
             }
 
             public ValueTask DisposeAsync() => default;
+        }
+    }
+
+    // - the window jump under a long idle spell (edge hunt #17) ----
+
+    [Fact]
+    public void LongIdleSpell_RollsTheWindowInOneJump_NotOneIntervalAtATime()
+    {
+        var time = new FakeTimeProvider();
+        var limiter = new FixedWindowRateLimiter(5, TimeSpan.FromMilliseconds(10), 5, time);
+        using (limiter)
+        {
+            Assert.True(limiter.AttemptAcquire(1).IsAcquired);
+            time.Advance(TimeSpan.FromDays(1));
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Assert.True(limiter.AttemptAcquire(1).IsAcquired);
+            sw.Stop();
+
+            // A day of 10 ms intervals is 8.6 million loops; one jump is instant.
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"the roll took {sw.Elapsed}");
+
+            // The window really jumped: the new interval's permits are all there.
+            for (var i = 0; i < 4; i++)
+            {
+                Assert.True(limiter.AttemptAcquire(1).IsAcquired);
+            }
+
+            Assert.False(limiter.AttemptAcquire(1).IsAcquired);
         }
     }
 }

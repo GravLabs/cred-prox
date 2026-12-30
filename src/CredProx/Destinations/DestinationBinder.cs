@@ -35,7 +35,7 @@ internal sealed class DestinationBinder
     /// Binds every configured destination into a <see cref="DestinationRegistry"/>.
     /// </summary>
     /// <exception cref="OptionsValidationException">
-    /// A destination has no template, a template that is not an absolute HTTP(S) address,
+    /// A destination has no template, a template that is not an absolute HTTP(S) address
     /// a <c>{partition}</c> template without a partition source, or a partition without a
     /// non-empty allow-list.
     /// </exception>
@@ -48,7 +48,7 @@ internal sealed class DestinationBinder
         {
             var name = section.Key;
 
-            // M17 (§3.3): keys DestinationDefinition does not expose are silently dropped by
+            // keys DestinationDefinition does not expose are silently dropped by
             // section.Bind, so a misspelled field (e.g. "StripHeaderr") would configure nothing —
             // rejected at startup and on rebind (the provider keeps the previous registry on a
             // failed rebind), with the allowed keys derived from the definition by reflection.

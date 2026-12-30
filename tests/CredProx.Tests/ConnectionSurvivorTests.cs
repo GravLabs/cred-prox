@@ -10,7 +10,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the connections folder: the binder's unknown-key short-circuit
+/// mutation triage of the connections folder: the binder's unknown-key short-circuit
 /// (startup and rebind — one labeled error, never a cascade), the rebind null guard, the
 /// password-reference leg of the reuse condition, the registry's ordering and lookup
 /// guard, the unloaded-certificate message, and the provider's constructor guards plus
@@ -71,7 +71,7 @@ public sealed class ConnectionSurvivorTests
     [Fact]
     public void Rebind_UnknownKey_ReportsOnlyTheUnknownKey()
     {
-        // The M17 rejection runs before the reuse path: the reload fails with exactly the
+        // The rejection runs before the reuse path: the reload fails with exactly the
         // unknown-key error, never a second error from re-binding the same section.
         var (config, reloadable) = ConfigWith(PemConnection());
         var binder = Binder(config);
@@ -146,7 +146,7 @@ public sealed class ConnectionSurvivorTests
         Assert.Equal("The connection 'lonely' has no loaded client certificate.", ex.Message);
     }
 
-    // ---- provider ----
+    // - provider ----
 
     private sealed class ManualChangeToken : IChangeToken
     {

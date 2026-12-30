@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of <see cref="PresetConfiguration"/>: the removed-built-in-preset
+/// mutation triage of <see cref="PresetConfiguration"/>: the removed-built-in-preset
 /// diagnosis (each name and each sample path is operator-facing text), the
 /// unknown-preset branch, and the fragment flattener (array indices, raw text for
 /// non-string leaves).
@@ -68,7 +68,7 @@ public sealed class PresetConfigurationSurvivorTests
         Assert.Equal("StaticKey", composed["CredProx:Credentials:c:Type"]);
         Assert.Equal("read", composed["CredProx:Credentials:c:Scopes:0"]);
         Assert.Equal("write", composed["CredProx:Credentials:c:Scopes:1"]);
-        Assert.Equal("30", composed["CredProx:Credentials:c:Timeout"]); // raw text, not GetString()
+        Assert.Equal("30", composed["CredProx:Credentials:c:Timeout"]); // raw text, not GetString
         Assert.Equal("false", composed["CredProx:Credentials:c:Flag"]);
     }
 

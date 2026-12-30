@@ -41,7 +41,7 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     /// fetched over https. Default <see langword="true"/>, the ASP.NET Core JwtBearer
     /// contract: over plain http anyone on the network path can swap the signing keys and
     /// forge an inbound token that CredProx then exchanges. Setting <see langword="false"/>
-    /// supports a private-network http IdP and is a deliberate security trade (docs/adr/0003).
+    /// supports a private-network http IdP and is a deliberate security trade.
     /// The startup validator refuses an http <see cref="Authority"/> or <see cref="JwksUri"/>
     /// unless opted out; runtime fetches fail closed on the same rule, including for a
     /// template-expanded http URL.
@@ -144,7 +144,7 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     /// Default <c>expires_in</c>. Parsed as a JSON number independently of the machine
     /// culture; a finite positive value sets the lifetime. The value is ABSENT when the
     /// field is missing, JSON null, an empty string (one warning per credential) or
-    /// <c>0</c>, and then <see cref="DefaultLifetime"/> applies; a negative, non-finite,
+    /// <c>0</c>, and then <see cref="DefaultLifetime"/> applies; a negative, non-finite
     /// thousands-grouped or otherwise non-numeric value is a protocol violation: the
     /// response is rejected and nothing is cached. An accepted lifetime above 24 hours is
     /// capped to 24 hours with one warning per credential; <see cref="DefaultLifetime"/>
@@ -153,7 +153,7 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     public string? ExpiresInField { get; set; } = "expires_in";
 
     /// <summary>
-    /// Lifetime assumed when the response carries no usable expiry: the expiry field absent,
+    /// Lifetime assumed when the response carries no usable expiry: the expiry field absent
     /// JSON null, an empty string, or <c>0</c>. A negative, non-finite, thousands-grouped or
     /// otherwise non-numeric value does not fall back; it rejects the response.
     /// Default one hour.
@@ -191,8 +191,8 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
 /// <summary>
 /// The <c>TokenExchange</c> wire shape: the RFC 8693 generic exchange. The mode only
 /// sets the grant URN and the assertion parameter name; every other parameter stays
-/// configurable. Microsoft's Entra on-behalf-of profile was removed (owner decision
-/// 2026-11-03, <c>docs/adr/0002-remove-entra-obo.md</c>): a config still naming the removed
+/// configurable. Microsoft's Entra on-behalf-of profile was removed
+/// a config still naming the removed
 /// mode fails binding at startup — it never degrades to a silent RFC 8693 exchange.
 /// A single-member enum on purpose: the wire shape stays an option knob here, so a future
 /// shape adds a member instead of reshaping the options type.

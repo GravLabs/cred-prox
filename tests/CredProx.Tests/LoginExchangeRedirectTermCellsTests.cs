@@ -1,13 +1,13 @@
-// M56 slice 1b unit 2 part D. Tests-only addition; each cell names the Stryker mutant it kills.
+// unit 2 part D. Tests-only addition; each cell names the Stryker mutant it kills.
 // WHY: leg-B survivors at LoginExchangeProvider.cs:99 (three status-boundary terms + the || operator),
-// :103 (throw-statement removal) and :105 (refusal text). Every existing driver (CredentialRedirectRefusalTests
+// 103 (throw-statement removal) and:105 (refusal text). Every existing driver (CredentialRedirectRefusalTests
 // LoginEndpointRedirect) fires the 3xx status term but asserts only the credential name, so no mutant on
 // the other terms or the message tail is observed (covered-but-not-asserted). Throw literal verified
-// same-turn at source :104-105: "The login endpoint for credential '{name}' answered with a redirect (HTTP {n});
-// CredProx never follows redirects for credential acquisition." :118-121 gives non-success non-3xx a DISTINCT
+// same-turn at source:104-105: "The login endpoint for credential '{name}' answered with a redirect (HTTP {n});
+// CredProx never follows redirects for credential acquisition.":118-121 gives non-success non-3xx a DISTINCT
 // message ("failed with HTTP {n}."), which makes the 400 boundary cell decisive.
-// Pipeline NOTE: raw StubHttpClientFactory — the CredProxRedirectGuard HANDLER is not installed here, so the
-// provider's own :99/:108 inline static calls are the carriers under test (TestSupport.cs:61 keeps the
+// Pipeline NOTE: raw StubHttpClientFactory — the RedirectRefusingHandler is not installed here, so the
+// provider's own:99/:108 inline static calls are the carriers under test (TestSupport.cs:61 keeps the
 // deliberate stamp via ??=; unstamped responses auto-stamp to the ORIGINAL request).
 using System.Net;
 using System.Text;
@@ -64,7 +64,7 @@ public sealed class LoginExchangeRedirectTermCellsTests
     [Fact]
     public async Task StatusThreeHundred_RefusedAsRedirect()
     {
-        // exactly-300: pins the >= 300 boundary (a > 300 mutant lands on :118 "failed with HTTP 300" instead)
+        // exactly-300: pins the >= 300 boundary (a > 300 mutant lands on:118 "failed with HTTP 300" instead)
         var (provider, _) = Create((_, _) => WithBody(HttpStatusCode.MultipleChoices, """{"access_token":"EVIL-TOK","expires_in":300}"""));
 
         var ex = await RunAsync(provider, "acme", "uat");
@@ -116,9 +116,9 @@ public sealed class LoginExchangeRedirectTermCellsTests
     [Fact]
     public async Task EndsElsewhere_FullRefusalMessageTailPinned()
     {
-        // 1c smalls A — kills LoginExchangeProvider.cs:115 String -> '$""': the R-1 refusal is TWO
+        // 1c smalls A — kills LoginExchangeProvider.cs:115 String -> '$""': the refusal is TWO
         // segments and the existing ends-elsewhere driver (CredentialEndsElsewhereRefusalTests)
-        // asserts only the first; the :115 tail — status plus the never-accept sentence — is the
+        // asserts only the first; the:115 tail — status plus the never-accept sentence — is the
         // part a string mutant can empty unnoticed. Same stub shape as that harness: 200 stamped
         // at a foreign address, request itself untouched, so WasRedirected stays false.
         var (provider, _) = Create((_, _) => new HttpResponseMessage(HttpStatusCode.OK)

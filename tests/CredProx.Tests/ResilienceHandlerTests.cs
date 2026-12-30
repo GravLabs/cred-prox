@@ -6,12 +6,13 @@ using System.Text.Json;
 using CredProx;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace CredProx.Tests;
 
 /// <summary>
-/// §5.2 "Resilience" row: retry for idempotent methods only (POST never unless enabled,
+/// "Resilience" row: retry for idempotent methods only (POST never unless enabled,
 /// streamed or over-cap bodies never), a per-attempt timeout, and a per-cluster circuit
 /// breaker that opens on the failure threshold, answers 503
 /// <c>credprox.upstream_unavailable</c> without reaching the upstream, and half-opens
@@ -42,7 +43,7 @@ public sealed class ResilienceHandlerTests
         HttpMessageHandler tail,
         string clusterId = "cluster-a")
     {
-        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
         return new CredProxResilienceHandler(new TailHandler(tail), registry.GetOrCreate(clusterId));
     }
 
@@ -68,7 +69,7 @@ public sealed class ResilienceHandlerTests
         return document.RootElement.GetProperty("extensions").GetProperty("code").GetString()!;
     }
 
-    // ---- retry ----
+    // - retry ----
 
     [Fact]
     public async Task Get_TransientFailures_RetriedUntilSuccess()
@@ -109,6 +110,31 @@ public sealed class ResilienceHandlerTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Single(inner.Requests);
+    }
+
+    [Fact]
+    public async Task LongRetryAfter_PassesThe503Through_InsteadOfSleeping()
+    {
+        var time = new FakeTimeProvider();
+        var started = time.GetUtcNow();
+        var calls = 0;
+        var inner = new StubHttpHandler((_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            response.Headers.RetryAfter =
+                new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(3600));
+            return response;
+        });
+        var registry = new ClusterResilienceRegistry(
+            Fast(o => o.MaxRetries = 1), NullLogger<ClusterResilienceRegistry>.Instance, time);
+        using var client = new HttpClient(MakeHandler(Fast(o => o.MaxRetries = 1), inner, registry, "cluster-a"));
+
+        var response = await client.GetAsync("https://vendor.example/api");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(1, calls);
+        Assert.Equal(started, time.GetUtcNow()); // the 3600 s header never slept
     }
 
     [Fact]
@@ -188,7 +214,7 @@ public sealed class ResilienceHandlerTests
         Assert.Single(inner.Requests);
     }
 
-    // ---- attempt timeout ----
+    // - attempt timeout ----
 
     [Fact]
     public async Task AttemptTimeout_ExhaustedAnswers504()
@@ -218,7 +244,7 @@ public sealed class ResilienceHandlerTests
         }
     }
 
-    // ---- circuit breaker ----
+    // - circuit breaker ----
 
     private static ResilienceOptions BreakerOptions(string breakDuration = "00:00:00.500") => Fast(o =>
     {
@@ -273,7 +299,7 @@ public sealed class ResilienceHandlerTests
     public async Task Circuit_IsPerCluster()
     {
         var options = BreakerOptions(breakDuration: "00:00:30");
-        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance);
+        var registry = new ClusterResilienceRegistry(options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
 
         var failing = new StubHttpHandler(HttpStatusCode.InternalServerError, "boom");
         using var clientA = new HttpClient(MakeHandler(options, failing, registry, "cluster-a"));
@@ -305,7 +331,7 @@ public sealed class ResilienceHandlerTests
         }
     }
 
-    // ---- 4b (drill d1): attempt timeouts are breaker failures ----
+    // - 4b: attempt timeouts are breaker failures ----
 
     /// <summary>A vendor that accepts the request and never answers: every attempt times out.</summary>
     private sealed class SlowVendorTail : HttpMessageHandler
@@ -345,7 +371,7 @@ public sealed class ResilienceHandlerTests
     {
         var options = BreakerOptions(breakDuration: "00:00:30");
         options.AttemptTimeout = TimeSpan.FromMilliseconds(150);
-        options.MaxRetries = 1; // RetryBaseDelay is already Zero from Fast()
+        options.MaxRetries = 1; // RetryBaseDelay is already Zero from Fast
         options.MinimumThroughput = 3;
         var inner = new SlowVendorTail();
         using var client = new HttpClient(MakeHandler(options, inner));
@@ -403,7 +429,7 @@ public sealed class ResilienceHandlerTests
         Assert.Equal(3, inner.Requests.Count); // one attempt each; cancellation is never retried
     }
 
-    // ---- 4b (drills d1-d3): breaker transitions are operator-visible ----
+    // - 4b: breaker transitions are operator-visible ----
 
     [Fact]
     public async Task CircuitBreakerTransitions_AreLoggedWithClusterAndDuration()
@@ -411,7 +437,7 @@ public sealed class ResilienceHandlerTests
         var factory = new CapturingLoggerFactory();
         var options = BreakerOptions(); // 500 ms break, MinimumThroughput 2
         var registry = new ClusterResilienceRegistry(
-            options, factory.CreateLogger<ClusterResilienceRegistry>());
+            options, factory.CreateLogger<ClusterResilienceRegistry>(), TimeProvider.System);
         var index = 0;
         var inner = new StubHttpHandler((_, _) =>
             new HttpResponseMessage(Interlocked.Increment(ref index) <= 2
@@ -436,7 +462,7 @@ public sealed class ResilienceHandlerTests
             && e.Message.Contains("OPENED", StringComparison.Ordinal)
             && e.Message.Contains("cluster-a", StringComparison.Ordinal)
             && e.Message.Contains("00:00:00.5", StringComparison.Ordinal));
-        // F-5 (4c) full-message pin: the second fragment is the operator guidance ("one
+        // (4c) full-message pin: the second fragment is the operator guidance ("one
         // probe attempt may reach the upstream") - a fragment-only Contains stays green
         // while the mutation empties it, which is how the fold's String class survived.
         Assert.Contains(factory.Entries, e =>
@@ -483,7 +509,7 @@ public sealed class ResilienceHandlerTests
         var options = BreakerOptions(breakDuration: "00:00:30"); // 30 s: open and stay open
         var inner = new StubHttpHandler(HttpStatusCode.InternalServerError, "boom");
         var registry = new ClusterResilienceRegistry(
-            options, NullLogger<ClusterResilienceRegistry>.Instance);
+            options, NullLogger<ClusterResilienceRegistry>.Instance, TimeProvider.System);
         using var client = new HttpClient(MakeHandler(options, inner, registry, Cluster));
 
         await client.GetAsync("https://vendor.example/api");

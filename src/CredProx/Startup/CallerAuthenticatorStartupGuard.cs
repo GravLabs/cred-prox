@@ -7,11 +7,11 @@ using Microsoft.Extensions.Hosting;
 namespace CredProx;
 
 /// <summary>
-/// Refuses startup when a configured caller has no way to authenticate (ADR-0005 fail
-/// closed, sharpened per-caller by R1 in ADR-0007): a caller under <c>CredProx:Callers</c>
+/// Refuses startup when a configured caller has no way to authenticate (fail
+/// closed, sharpened per-caller by in): a caller under <c>CredProx:Callers</c>
 /// is admitted to startup only if it declares key hashes and the caller-key machinery is
-/// registered (the entry brings it from the hash itself since M49), or some other
-/// authenticator is registered — the caller-token machinery from <c>CredProx.Identity</c>,
+/// registered (the entry brings it from the hash itself ), or some other
+/// authenticator is registered — the caller-token machinery from <c>CredProx.Identity</c>
 /// or a third-party one through
 /// <see cref="CredProxBuilderExtensions.WithCallerAuthenticator{TAuthenticator}"/>.
 /// The refusal names each caller left without a way in — a silent 401 for one caller

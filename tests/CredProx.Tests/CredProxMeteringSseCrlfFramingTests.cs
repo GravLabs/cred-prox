@@ -5,7 +5,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M56 slice 1c cluster 1 (CRLF event-terminator framing, both SSE readers): the cells the
+/// cluster 1 (CRLF event-terminator framing, both SSE readers): the cells the
 /// 1b mutation run proved missing. The five boundary spellings were already covered as
 /// whole-buffer feeds; what was NOT covered is where the multi-byte terminators get decided —
 /// the exact-buffer-end guards of BoundaryLengthAt (a scan window that ENDS mid-terminator
@@ -42,6 +42,73 @@ public sealed class CredProxMeteringSseCrlfFramingTests
         kind == "openai" ? OpenAiSseUsageReader.MaxEventBytes : AnthropicSseUsageReader.MaxEventBytes;
     private static string Giant(string kind) =>
         "data: {\"x\":" + new string('y', Cap(kind)) + "}";
+
+    // The CR splitter's arms only die if a terminator actually splits across
+    // chunks: feed the whole event one byte at a time so the lone-CR, CR+LF and
+    // LF branches are each walked mid-decision.
+    [Theory]
+    [InlineData("openai", "\r")]
+    [InlineData("openai", "\n")]
+    [InlineData("anthropic", "\r")]
+    [InlineData("anthropic", "\n")]
+    public void LineSplitter_TerminatorsSplitAcrossChunks_StillMeter(string kind, string separator)
+    {
+        var reader = New(kind);
+        var bytes = Encoding.UTF8.GetBytes(Prefix(kind) + separator + Tail(kind));
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            reader.Observe(bytes.AsSpan(i, 1), endOfStream: i == bytes.Length - 1);
+        }
+
+        Assert.Equal(ExpIn(kind), reader.InputTokens);
+        Assert.Equal(ExpOut(kind), reader.OutputTokens);
+    }
+
+    [Theory]
+    [InlineData("openai")]
+    [InlineData("anthropic")]
+    public void CrOnlyEventTerminators_MeterTheEvent(string kind)
+    {
+        var reader = New(kind);
+        var (inn, outt) = Feed(reader, Prefix(kind) + "\r\r" + Tail(kind).Replace("\n\n", "\r\r"));
+
+        Assert.Equal(ExpIn(kind), inn);
+        Assert.Equal(ExpOut(kind), outt);
+    }
+
+    // Lines inside one event end at LF, CRLF or a lone CR. The data line sits first, in the
+    // middle and last, beside a comment and an event-name line, so a splitter that misses
+    // a lone CR (or takes the later of CR and LF) glues the data line to its neighbour and
+    // the event no longer meters.
+    [Theory]
+    [InlineData("openai", "\r", "\r")]
+    [InlineData("anthropic", "\r", "\r")]
+    [InlineData("openai", "\n", "\n")]
+    [InlineData("anthropic", "\n", "\n")]
+    [InlineData("openai", "\r\n", "\r\n")]
+    [InlineData("anthropic", "\r\n", "\r\n")]
+    [InlineData("openai", "\r", "\n")]
+    [InlineData("anthropic", "\r", "\n")]
+    [InlineData("openai", "\n", "\r")]
+    [InlineData("anthropic", "\n", "\r")]
+    public void LinesInsideAnEvent_SplitAtLfCrlfAndLoneCr(string kind, string first, string second)
+    {
+        var data = kind == "openai" ? Ou : Ad;
+        string[] layouts =
+        [
+            ": keep-alive" + first + "event: usage" + second + data,
+            ": keep-alive" + first + data + second + "event: usage",
+            data + first + ": keep-alive" + second + "event: usage",
+        ];
+
+        foreach (var layout in layouts)
+        {
+            var reader = New(kind);
+            reader.Observe(Encoding.UTF8.GetBytes(layout + "\n\n"), endOfStream: true);
+
+            Assert.Equal(ExpOut(kind), reader.OutputTokens);
+        }
+    }
 
     private static (long? In, long? Out) Feed(IUsageReader reader, string text)
     {

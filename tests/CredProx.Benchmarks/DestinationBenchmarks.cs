@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 namespace CredProx.Benchmarks;
 
 /// <summary>
-/// Per-request destination work (plan §3.3): the registry lookup a route's
+/// Per-request destination work: the registry lookup a route's
 /// <c>CredProx.Destination</c> metadata resolves to, and the address-template expansion
 /// for an already-admitted partition. Allow-list admission itself lives in the partition
 /// source and needs an <c>HttpContext</c>; it is covered by the security property tests,

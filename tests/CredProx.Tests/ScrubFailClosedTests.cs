@@ -11,7 +11,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M47 security finding F-3: <c>CredProx:Scrubbing:FailClosed</c> (opt-in, default off).
+/// security finding: <c>CredProx:Scrubbing:FailClosed</c> (opt-in, default off).
 /// When on, a response whose body the scrubber cannot inspect is refused with a
 /// <c>credprox.response_uninspectable</c> problem response instead of forwarded — the
 /// four classes the pass-through warning already names, on success and error responses
@@ -318,7 +318,7 @@ public sealed class ScrubFailClosedTests
 
     /// <summary>Minimal <see cref="ILogger{TCategoryName}"/> capture for the
     /// feature constructor argument.</summary>
-    // ---- M47 F-3 follow-through: the refusal says REFUSED, and a declared charset
+    // - follow-through: the refusal says REFUSED, and a declared charset
     // the matcher cannot read joins the refused classes when the option is on ----
 
     private static HttpResponseMessage Utf16Body(string body, HttpStatusCode status = HttpStatusCode.OK)
@@ -381,7 +381,7 @@ public sealed class ScrubFailClosedTests
     [Fact]
     public async Task FailClosedRefusal_LogsOneWarning_SayingRefused_NotForwarded()
     {
-        // Low-3: today the refusal's only log line claims the body "was forwarded
+        // today the refusal's only log line claims the body "was forwarded
         // untouched" — the opposite of what happened. A refusal logs ONE warning that
         // says it refused and names the response class and the route.
         var logs = new Capturing();
@@ -422,7 +422,7 @@ public sealed class ScrubFailClosedTests
         Assert.Contains("forwarded untouched", warning.Message, StringComparison.Ordinal);
     }
 
-    // ---- M47 rounds 2-3 (2026-11-20):
+    // - rounds 2-3:
     // the scrubber's OWN readable-charset rule. The byte matcher reads only the EXACT
     // published single-byte names on IsCharsetReadable — utf-8/ascii, iso-8859-1..11 and
     // 13..16, windows-1250..1258 — so those bodies are scrubbed and never refused, with
@@ -470,7 +470,7 @@ public sealed class ScrubFailClosedTests
     public async Task QuotedUtf8Charset_FailClosed_IsScrubbed_NotRefused()
     {
         // charset="utf-8" with the quotes is an ordinary vendor header (RFC 9110);
-        // .NET keeps the quote characters in CharSet, so the match must strip them.
+        // NET keeps the quote characters in CharSet, so the match must strip them.
         var response = new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new ByteArrayContent(Encoding.UTF8.GetBytes($"echo:{Secret}")),

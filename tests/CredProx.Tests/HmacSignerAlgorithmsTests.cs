@@ -98,7 +98,7 @@ public sealed class HmacSignerAlgorithmsTests
     public void EmptySeparator_JoinsParts_AndSeparatorOnlyRefusesCarriers()
     {
         // 1c smalls D1 — kills the two 'options.Separator.Length >= 0' Equality mutants (:103 header
-        // branch, :110 path/query branch): with an EMPTY separator every value contains "", so a
+        // branch,:110 path/query branch): with an EMPTY separator every value contains "", so a
         // guard flipped to >= 0 refuses every canonical request instead of joining the parts
         // outright (string.Join("")). The empty separator is VALID config — the options validator
         // warns, it does not refuse — so a clean sign is the correct expectation. The "|" build is
@@ -128,7 +128,7 @@ public sealed class HmacSignerAlgorithmsTests
     [Fact]
     public void QueryComponentCarryingSeparator_RefusedNamingQuery()
     {
-        // 1c smalls D2 — kills the :111 Conditional arms on the path/query guard and :113 String:
+        // 1c smalls D2 — kills the:111 Conditional arms on the path/query guard and:113 String:
         // the refusal must name QUERY, and the guard must fire for a carrier even when only one of
         // its two conjuncts holds it open.
         var request = new HttpRequestMessage(HttpMethod.Post, "https://vendor.example/v1/orders");
@@ -137,8 +137,8 @@ public sealed class HmacSignerAlgorithmsTests
             [(HmacComponentKind.Query, string.Empty)], request, Array.Empty<byte>(),
             new HmacOptions { Separator = "|" }, DateTimeOffset.UnixEpoch, query: "x=1|y=2"));
         // Premise fixed at read: the Ambiguous factory wraps ("The HMAC canonical string is refused:
-        // the {why}, so ..."), so the naming is pinned as a fragment, with the OTHER arm's word
-        // excluded — the decisive pair for the :112/:113 String mutants.
+        // the {why}, so..."), so the naming is pinned as a fragment, with the OTHER arm's word
+        // excluded — the decisive pair for the:112/:113 String mutants.
         Assert.Contains("query component carries the configured separator", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("path component", ex.Message, StringComparison.Ordinal);
     }
@@ -146,7 +146,7 @@ public sealed class HmacSignerAlgorithmsTests
     [Fact]
     public void PathComponentCarryingSeparator_RefusedNamingPath()
     {
-        // 1c smalls D2 — the path twin: :112 String must say PATH, never the query or the generic
+        // 1c smalls D2 — the path twin::112 String must say PATH, never the query or the generic
         // header wording.
         var request = new HttpRequestMessage(HttpMethod.Post, "https://vendor.example/v1/orders");
 

@@ -3,9 +3,9 @@ using Xunit;
 namespace CredProx.Tests;
 /// <summary>
 /// The soak host consumes CredProx from the local feed exactly like a real host, and from
-/// 0.15 (ADR-0007) each credential <c>Type</c> ships either in the core — armed by the
+/// 0.15 each credential <c>Type</c> ships either in the core — armed by the
 /// entry <c>AddCredProx(configuration)</c> — or in <c>CredProx.Identity</c>, armed by the
-/// chained <c>AddIdentity()</c>: a host config that names a type without the package
+/// chained <c>AddIdentity</c>: a host config that names a type without the package
 /// reference and its arming call fails the host at startup validation — the
 /// <c>CredentialBinder</c> unknown-type hint carries the package name. The harness carried
 /// OAuthClientCredentials and LoginExchange past the 0.12 split without either, and CI
@@ -14,7 +14,7 @@ namespace CredProx.Tests;
 /// for every credential type the soak config names, the owning package must be referenced
 /// and its arming call must be present. The same rule covers caller admission: a config
 /// that declares <c>CredProx:Callers</c> obligates the entry call — caller keys ride the
-/// core from 0.15 — without which the startup guard refuses to boot the host (ADR-0005),
+/// core from 0.15 — without which the startup guard refuses to boot the host,
 /// and a CI that builds but never starts the host would not notice.
 /// </summary>
 public sealed class SoakHostCredentialPackagePinTests

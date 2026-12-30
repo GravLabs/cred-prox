@@ -10,7 +10,7 @@ namespace CredProx.Tests;
 /// <see cref="CredProxForwarderHttpClientFactory"/>): the credential was already attached
 /// before the first send, the handler only acts on a 401 for requests carrying targets,
 /// and the retried clone keeps <c>Version</c>, <c>VersionPolicy</c> and the typed message
-/// <c>Options</c> (M3 review carry F4).
+/// <c>Options</c>.
 /// </summary>
 public sealed class TokenRefreshHandlerResolverTests
 {

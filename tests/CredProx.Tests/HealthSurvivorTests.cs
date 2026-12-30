@@ -13,7 +13,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the health folder: probe identities, the options guard
+/// mutation triage of the health folder: probe identities, the options guard
 /// boundaries (interval strictly positive, warning window zero-allowed), the snapshot and
 /// service constructor guards, the ASP.NET Core health check's description and data
 /// contract, and the token probe's partition-named failures, gauge statuses and warning
@@ -58,7 +58,8 @@ public sealed class HealthSurvivorTests
 
         var config = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
         var services = new ServiceCollection();
-        services.AddCredProxTokenCache(o => o.NegativeCacheTtl = TimeSpan.Zero);
+        services.AddCredProxTokenCache();
+        services.Configure<TokenCacheOptions>(o => o.NegativeCacheTtl = TimeSpan.Zero);
         services.AddCredProxConfigurationSecrets(config);
         services.AddCredProxBuiltInCredentials();
         services.AddCredProxOAuth();
@@ -274,7 +275,7 @@ public sealed class HealthSurvivorTests
             () => probe.CheckAsync(cts.Token).AsTask());
     }
 
-    // ---- M31 batch-2 survivors ----
+    // - batch-2 survivors ----
 
     [Fact]
     public void ProbeServiceCtor_NullSnapshot_ThrowsArgumentNullNamingSnapshot()

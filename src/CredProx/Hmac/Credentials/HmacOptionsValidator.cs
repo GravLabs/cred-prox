@@ -24,7 +24,7 @@ internal sealed class HmacOptionsValidator : IValidateOptions<HmacOptions>
         // "contains" the empty string — so the operator must hear that consequence
         // at startup instead; the other ambiguity refusals (a multi-value header
         // whose values contain a comma, a signed name on both header collections)
-        // still fire. One warning per validation of the credential, naming it;
+        // still fire. One warning per validation of the credential, naming it
         // the binder validates each credential once per bind.
         if (options.Separator.Length == 0)
         {

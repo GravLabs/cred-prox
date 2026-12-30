@@ -6,7 +6,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M35: the scrubbing batch and the pending buffer come from an
+/// the scrubbing batch and the pending buffer come from an
 /// <see cref="ArrayPool{T}"/>. These pin the pooling contract: (a) a dirty rented
 /// array — filled here with sentinel bytes — never leaks into emitted output
 /// (nothing is read past the logical length); (b) every buffer is returned exactly
@@ -324,9 +324,9 @@ public sealed class ScrubbingPoolTests
 
     /// <summary>
     /// A recycling pool (returned arrays go back out to the next rent, like
-    /// <see cref="ArrayPool{T}"/>.Shared) that also counts double-returns. The R1
+    /// <see cref="ArrayPool{T}"/>.Shared) that also counts double-returns. The
     /// stress below uses it so a batch returned during a stale copy immediately
-    /// reappears as a live rent — the exact window R1 closes.
+    /// reappears as a live rent — the exact window closes.
     /// </summary>
     private sealed class ReusePool : ArrayPool<byte>
     {
@@ -403,7 +403,7 @@ public sealed class ScrubbingPoolTests
 
                 if (!_out.Remove(array))
                 {
-                    DoubleReturn = true; // returned while not owned: the R1/F1 class
+                    DoubleReturn = true; // returned while not owned: the /F1 class
                 }
 
                 _free.Push(array);
@@ -418,12 +418,12 @@ public sealed class ScrubbingPoolTests
         public bool DoubleReturn;
     }
 
-    // R1 stress. CopyOutput has no await, so a reader cannot be literally parked
+    // stress. CopyOutput has no await, so a reader cannot be literally parked
     // inside it — there is no seam to park in, and a test-side post-dispose stamp
     // loses the microsecond race to the copy in flight. The three fail-closed
     // guards inside CopyOutput stay unreachable to a deterministic test by design
-    // and are accepted as guards (plan §8.6, M37). So let the pool itself be
-    // the second writer the ruling warns about: every Return here is clearArray:
+    // and are accepted as guards. So let the pool itself be
+    // the second writer the warns about: every Return here is clearArray:
     // true (like the production call sites), so on the broken shape a dispose
     // landing while the sync reader is mid-CopyOutput hands Array.Clear of the
     // live batch a race against that copy. The copy is deliberately slow — a
@@ -441,10 +441,10 @@ public sealed class ScrubbingPoolTests
             expected[c] = true;
         }
 
-        // M37 C liveness: disposes the stress disposer fired with a read in flight.
+        // C liveness: disposes the stress disposer fired with a read in flight.
         // The negative asserts above would pass unchanged on a machine where the
         // aim always misses the copy window — this count is what proves the stress
-        // actually stressed something (plan §8.6).
+        // actually stressed something.
         int midCopyDisposes = 0;
 
         for (var iteration = 0; iteration < iterations; iteration++)
@@ -465,7 +465,7 @@ public sealed class ScrubbingPoolTests
                     : new ScrubbingStream(inner, [Secret], pool: pool);
 
                 // Target reads that land mid-drain: the live batch is partially
-                // copied out at every one of them, which is the R1 window.
+                // copied out at every one of them, which is the window.
                 var target = firstRead + (iteration * 7 + v * 3) % readSpread;
                 int reads = 0;
                 int inRead = 0; // 1 while inside a Read call — the disposer's trigger
@@ -595,7 +595,7 @@ public sealed class ScrubbingPoolTests
             Assert.All(pools, p => Assert.False(p.DoubleReturn, "a buffer was returned while still owned"));
         }
 
-        // Per-test liveness (M37 C): at least one dispose must have landed with a
+        // Per-test liveness: at least one dispose must have landed with a
         // read in flight across the whole stress run. A test whose aim always
         // misses exercised nothing and must not read green.
         Assert.True(midCopyDisposes >= 1,

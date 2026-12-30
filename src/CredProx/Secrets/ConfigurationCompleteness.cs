@@ -5,7 +5,7 @@ using Microsoft.Extensions.Primitives;
 namespace CredProx;
 
 /// <summary>
-/// The completeness hold (lead ruling 2026-11-27 18:03Z): CredProx detects an incomplete
+/// The completeness hold: CredProx detects an incomplete
 /// configuration itself and holds its last good state until it is complete again. While a
 /// watched configuration file failed to load, the root reload token still fires whenever any
 /// OTHER provider reloads, and a rebind against that partial configuration would replace the
@@ -96,7 +96,7 @@ internal sealed class ConfigurationCompleteness
         if (_configuration is not IConfigurationRoot root)
         {
             // A non-root configuration cannot surface a file provider's load failure to this
-            // walk; vacuously complete, and the operator is told the hold is not watching (18:03Z
+            // walk; vacuously complete, and the operator is told the hold is not watching (
             // addition 1) rather than left to assume it is.
             _armedRoot = false;
             _logger.LogInformation(
@@ -109,7 +109,7 @@ internal sealed class ConfigurationCompleteness
 
         // Re-walk at each root change: a host can add a file after registration (a
         // ConfigurationManager gains sources at will), and recovery is evaluated here too so a
-        // episode with no further rebind trigger still resolves. ChangeToken.OnChange re-arms;
+        // episode with no further rebind trigger still resolves. ChangeToken.OnChange re-arms
         // the registration lives as long as this singleton.
         _ = ChangeToken.OnChange(root.GetReloadToken, () =>
         {
@@ -135,7 +135,7 @@ internal sealed class ConfigurationCompleteness
                     break;
                 case ChainedConfigurationProvider chained when chained.Configuration is IConfigurationRoot inner:
                     // Hosts that merge a prebuilt root (AddConfiguration) hide their file
-                    // providers one level down (18:03Z addition 2).
+                    // providers one level down.
                     WalkLocked(inner);
                     break;
             }
@@ -153,7 +153,7 @@ internal sealed class ConfigurationCompleteness
         var hostHandler = source.OnLoadException;
         source.OnLoadException = context =>
         {
-            // The host's handler keeps running, before anything of ours (18:03Z).
+            // The host's handler keeps running, before anything of ours.
             hostHandler?.Invoke(context);
             if (context.Ignore)
             {
@@ -207,7 +207,7 @@ internal sealed class ConfigurationCompleteness
 
         if (_incomplete.Count == 0 && _holdAnnounced)
         {
-            // The episode ends in exactly one line, matching the one Warning that opened it;
+            // The episode ends in exactly one line, matching the one Warning that opened it
             // the caller's rebind or recapture that follows is the normal path again.
             _holdAnnounced = false;
             _logger.LogInformation(

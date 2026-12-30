@@ -8,7 +8,7 @@ using Yarp.ReverseProxy.Configuration;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// Registration extensions of the CredProx.Operations add-on (ADR-0005): the outbound
+/// Registration extensions of the CredProx.Operations add-on: the outbound
 /// throttle, the resilience adapter and the health probes, moved out of the core with
 /// their names and configuration sections unchanged. Call after
 /// <c>AddCredProx(configuration)</c>; configure a section without the add-on registered
@@ -40,7 +40,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
 
-        // M17 (§3.3): unknown keys under CredProx:Health would bind to nothing — rejected.
+        // unknown keys under CredProx:Health would bind to nothing — rejected.
         CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Health", typeof(CredProxHealthOptions));
 
         var options = new CredProxHealthOptions();
@@ -67,7 +67,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
 
     /// <summary>
     /// Turns on outbound throttling: binds
-    /// <c>CredProx:Throttling</c> (per-cluster rate and concurrency limits, bounded queue,
+    /// <c>CredProx:Throttling</c> (per-cluster rate and concurrency limits, bounded queue
     /// vendor-429 pause) and registers the throttle pipeline feature. Limits are per YARP
     /// cluster; a full queue or an exceeded wait answers 429 with <c>Retry-After</c>
     /// (<c>credprox.throttled</c>), and a vendor 429 pauses its cluster for the advertised
@@ -86,7 +86,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
 
-        // M17 (§3.3): unknown keys under CredProx:Throttling would bind to nothing —
+        // unknown keys under CredProx:Throttling would bind to nothing —
         // rejected before the value validator runs, same eager startup failure.
         CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Throttling", typeof(ThrottleOptions));
 
@@ -124,8 +124,9 @@ internal static class CredProxOperationsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         services.AddLogging();
+        services.TryAddSingleton(TimeProvider.System);
 
-        // M17 (§3.3): unknown keys under CredProx:Resilience would bind to nothing —
+        // unknown keys under CredProx:Resilience would bind to nothing —
         // rejected before the value validator runs, same eager startup failure.
         CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Resilience", typeof(ResilienceOptions));
 
@@ -145,7 +146,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Turns on usage metering (M50, ADR-0008): binds <c>CredProx:Metering</c> (the token
+    /// Turns on usage metering: binds <c>CredProx:Metering</c> (the token
     /// parse window) and registers the metering features — the outbound-body counter, the
     /// per-request record at response completion, and the opt-in usage peek. Instruments
     /// land on the same <c>CredProx</c> meter as the throttle, resilience and health
@@ -153,7 +154,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
     /// <see cref="CredProxMetering.UsageRouteMetadata"/> metadata key, whose value NAMES
     /// the usage format — <c>"anthropic"</c>, <c>"openai"</c>, or a host reader's own
     /// <see cref="IUsageReader.Format"/>. Readers are selected by format first, media type
-    /// second, so vendors sharing a media type never compete (M54, ADR-0009). Unknown keys
+    /// second, so vendors sharing a media type never compete. Unknown keys
     /// are refused at startup and on every configuration reload, and so is a route value
     /// that names no registered format — metering config that cannot bind or cannot be
     /// served fails, never sits inert. Options are validated eagerly here — a bad window
@@ -169,12 +170,13 @@ internal static class CredProxOperationsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         services.AddLogging();
-        // M17 (§3.3): unknown keys under CredProx:Metering would bind to nothing — rejected.
+        services.TryAddSingleton(TimeProvider.System);
+        // unknown keys under CredProx:Metering would bind to nothing — rejected.
         CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Metering", typeof(CredProxMeteringOptions));
         // Reload protection, on the public one-shot surface: the metering leg keeps its own
-        // change-token walk alive (CredProxMeteringReloadGuard, M50 fold LOW-4), so an
+        // change-token walk alive, so an
         // unknown key introduced by a reload fails closed the same way it does at startup —
-        // logged by kind on the M45 F-5 house pattern, never thrown on the reload thread.
+        // logged by kind on the house pattern, never thrown on the reload thread.
         // The guard is resolved by the metering response feature, which the startup
         // validator constructs at host start. (Throttling and resilience bind snapshots and
         // restart to change; metering's window is reload-checked because this leg promises it.)
@@ -199,7 +201,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, AnthropicSseUsageReader>());
         services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, OpenAiJsonUsageReader>());
         services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, OpenAiSseUsageReader>());
-        // Fail-closed usage-format check (M54, ADR-0009): YARP runs every registered
+        // Fail-closed usage-format check: YARP runs every registered
         // IConfigValidator at startup and on every reload, so a route naming a format no
         // reader declares is refused at both moments, naming the route id and the value.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigValidator, CredProxUsageFormatConfigValidator>());

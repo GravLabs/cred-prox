@@ -4,9 +4,9 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// Cluster S (M56 slice 1d): the disposed-pipeline guards must be OUR exception, not the
+/// Cluster S: the disposed-pipeline guards must be OUR exception, not the
 /// inner stream's. The cluster-3 closing run showed three cell-blind keys here
-/// (ScrubbingStream.cs :233/:298 and EventScrubbingStream.cs :208): the existing fail-closed
+/// (ScrubbingStream.cs:233/:298 and EventScrubbingStream.cs:208): the existing fail-closed
 /// cells assert only the exception TYPE, which the disposed inner also throws (with its own
 /// ObjectName), or never reach the entry guard at all. Each expectation is the documented contract: the scrubbing
 /// pipeline itself faults ObjectDisposedException naming itself before any inner touch.
@@ -84,7 +84,7 @@ public sealed class CredProxScrubbingStreamGuardIdentityTests
     [Fact]
     public async Task ScrubbingStream_DisposedBeforeRead_FaultsNamingItselfNotTheInner()
     {
-        // ScrubbingStream.cs :233/:298 — with the guard's throw emptied, the loop falls
+        // ScrubbingStream.cs:233/:298 — with the guard's throw emptied, the loop falls
         // into the disposed MemoryStream, whose ObjectDisposedException names the MEMORY
         // STREAM. The pipeline must name itself.
         var inner = new MemoryStream(
@@ -99,7 +99,7 @@ public sealed class CredProxScrubbingStreamGuardIdentityTests
     [Fact]
     public async Task ScrubbingStream_ParkedFillThenDispose_FaultsNamingItself()
     {
-        // ScrubbingStream.cs :298 — the parked-fill scenario of the existing kill cell,
+        // ScrubbingStream.cs:298 — the parked-fill scenario of the existing kill cell,
         // hardened from a type-only assert to the guard's identity: on the emptied throw
         // the released inner happily returns bytes and the read COMPLETES.
         var gated = new GatedFeedStream(Encoding.UTF8.GetBytes("xxx" + Secret + "-tail data"), 3);
@@ -117,7 +117,7 @@ public sealed class CredProxScrubbingStreamGuardIdentityTests
     [Fact]
     public async Task EventScrubbingStream_DisposedEmptyDestination_StillFaults()
     {
-        // EventScrubbingStream.cs :208 — the entry guard runs BEFORE the empty-destination
+        // EventScrubbingStream.cs:208 — the entry guard runs BEFORE the empty-destination
         // shortcut: a disposed pipeline must fault even for a zero-length read. With the
         // guard's throw removed this call returns 0 silently.
         var inner = new MemoryStream("data"u8.ToArray());

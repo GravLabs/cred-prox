@@ -12,7 +12,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the public registration surface: every Add* entry guards its
+/// mutation triage of the public registration surface: every Add* entry guards its
 /// arguments, the built-in batch registers every credential-type validator, caller
 /// authentication wires what the request path later resolves (logging, the system clock,
 /// the caller policy, the secret-source plumbing, and the transient registry view), audit
@@ -26,7 +26,7 @@ public sealed class DependencyInjectionSurvivorTests
             .AddInMemoryCollection(new Dictionary<string, string?>())
             .Build();
 
-    // ---- argument guards ----
+    // - argument guards ----
     // Each paramName is pinned too: the guard line being redundant downstream (the BCL
     // extensions and the registration ctors keep their own guards, all reporting the same
     // parameter names) is only an equivalence while the public paramName contract holds.
@@ -91,7 +91,7 @@ public sealed class DependencyInjectionSurvivorTests
         Assert.Equal("typeName", empty.ParamName);
     }
 
-    // ---- built-in credential batch ----
+    // - built-in credential batch ----
 
     [Fact]
     public void BuiltInCredentials_RegisterEveryTypeValidator()
@@ -111,7 +111,7 @@ public sealed class DependencyInjectionSurvivorTests
         Assert.NotNull(provider.GetService<IValidateOptions<TokenExchangeOptions>>());
     }
 
-    // ---- add-on self-sufficiency (slice-4 finding F-1) ----
+    // - add-on self-sufficiency ----
 
     [Fact]
     public void LoginExchangeRegistration_OwnsItsTokenClient()
@@ -141,7 +141,7 @@ public sealed class DependencyInjectionSurvivorTests
             .CreateClient(CredProxHttpClientNames.TokenClient));
     }
 
-    // ---- caller authentication wiring ----
+    // - caller authentication wiring ----
 
     private static ServiceProvider WireCallerAuth()
     {
@@ -242,7 +242,7 @@ public sealed class DependencyInjectionSurvivorTests
         Assert.Contains("not a section.", failure, StringComparison.Ordinal);
     }
 
-    // ---- audit and health host fallbacks ----
+    // - audit and health host fallbacks ----
 
     [Fact]
     public void Audit_AddsLoggingAndTheBuiltInSink()

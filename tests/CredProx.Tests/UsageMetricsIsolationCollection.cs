@@ -3,7 +3,7 @@ namespace CredProx.Tests;
 using Xunit;
 
 /// <summary>
-/// M56 4d: the runs-alone collection for the two usage counters that carry no
+/// 4d: the runs-alone collection for the two usage counters that carry no
 /// attribution tag. credprox.usage.rejected_reports and credprox.usage.read_failures
 /// are tagged with only credprox.reason (measured at 4d: every Add site in the readers,
 /// the JSON walker and the peek stream passes exactly that one tag), so a MeterListener

@@ -6,10 +6,10 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// The <c>caller:</c> partition source (§3.2, §4 Phase B "Per-caller credentials"): the
+/// The <c>caller:</c> partition source: the
 /// partition is the authenticated caller id, an unauthenticated request has no partition,
 /// and a rejection answers 403 <c>credprox.operation_not_allowed</c> — the caller's
-/// identity simply has no mapping, they did not request a bad value (§3.4).
+/// identity simply has no mapping, they did not request a bad value.
 /// </summary>
 public sealed class CallerPartitionSourceTests
 {
@@ -87,7 +87,7 @@ public sealed class CallerPartitionSourceTests
         context.Features.Set(new CallerIdentity("app-a", "k1"));
 
         // The caller authenticates but the credential's allow-list has no entry for them:
-        // §5.2 "caller with no mapping → 403, no token fetch".
+        // "caller with no mapping → 403, no token fetch".
         var binding = new PartitionSourceBinding(
             new CallerPartitionSourceFactory().CreateSource(""),
             ["app-b"],
@@ -119,7 +119,7 @@ public sealed class CallerPartitionSourceTests
     [Fact]
     public void HeaderSource_KeepsBadRequestRejection()
     {
-        // The DIM default: existing sources keep the §3.4 400 shape.
+        // The DIM default: existing sources keep the 400 shape.
         Assert.Equal(
             PartitionRejection.BadRequest,
             ((IPartitionSource)new HeaderPartitionSource("X-Env")).Rejection);

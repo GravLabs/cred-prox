@@ -8,7 +8,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage (Destinations, second pass): the placeholder/source guard is
+/// mutation triage (Destinations, second pass): the placeholder/source guard is
 /// load-bearing only for its one-error doctrine, and the two public guards need
 /// paramName pins (the downstream throws absorb the null with different names).
 /// </summary>

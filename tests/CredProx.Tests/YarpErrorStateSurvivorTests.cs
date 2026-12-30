@@ -7,7 +7,7 @@ using Xunit;
 namespace CredProx.Tests;
 
 /// <summary>
-/// M31 mutation triage of the problem-document writer, the metadata readers and the request
+/// mutation triage of the problem-document writer, the metadata readers and the request
 /// state's abort path: the write clears whatever the pipeline wrote before it, Retry-After
 /// floors at one second, guards reject empty code/title before any write decision, and the
 /// first abort wins — a second abort must not rewrite the caller's answer.
@@ -147,7 +147,7 @@ public sealed class YarpErrorStateSurvivorTests
             () => CredProxProblemResponses.CreateProblemBytes("t", 502, "", new()));
     }
 
-    // ---- metadata readers ----
+    // - metadata readers ----
 
     [Fact]
     public void Metadata_ReadersGuardTheirContext()
@@ -156,7 +156,7 @@ public sealed class YarpErrorStateSurvivorTests
         Assert.Throws<ArgumentNullException>(() => CredProxMetadata.GetClusterMetadata(null!));
     }
 
-    // ---- request state abort ----
+    // - request state abort ----
 
     private static (CredProxRequestState State, DefaultHttpContext Context, MemoryStream Body) State()
     {
@@ -167,7 +167,7 @@ public sealed class YarpErrorStateSurvivorTests
             body);
     }
 
-    // ---- outgoing body seam ----
+    // - outgoing body seam ----
 
     [Fact]
     public async Task MeasureOutgoingBody_NullProxyContent_MeasuresEmptyBody()

@@ -219,7 +219,7 @@ internal static class OpenAIChatModelChoice
 // The offline metering proof for the streamed-completion live cell: against the
 // stand-in's exact OpenAI wire shapes — a non-stream completion whose usage block
 // says 7/5, and a stream whose final data event carries the same usage before [DONE]
-// — the credprox.usage.input_tokens / output_tokens meters record exactly those
+// the credprox.usage.input_tokens / output_tokens meters record exactly those
 // numbers for this route (14/10 for the pair). The doctored shape proves the meter is
 // reading the wire, not firing on the call: with the usage event stripped, the same
 // stream answers 200 and the token meters stay at zero.
@@ -256,7 +256,7 @@ public sealed class OpenAIMeteredStandInTests
 
             // the same run-time choose path the live cell drives; the stand-in
             // lists stub-mini, the preference's last entry, so offline resolves
-            // — a null here is a fixture bug, not a skip
+            // a null here is a fixture bug, not a skip
             var models = await OpenAIStandInTests.ModelsAsync(client, caller);
             Assert.True(
                 (int)models.StatusCode == 200,

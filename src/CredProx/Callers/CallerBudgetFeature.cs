@@ -11,7 +11,7 @@ namespace CredProx;
 /// authenticated caller that declares a <c>Limits</c> budget gets at most
 /// <c>PermitsPerInterval</c> requests per window per cluster; beyond it the request answers
 /// <c>429 credprox.caller_throttled</c> with <c>Retry-After</c> (time to the window reset)
-/// — before header shaping and credential attachment, so a rejected request never touches a
+/// before header shaping and credential attachment, so a rejected request never touches a
 /// token endpoint or the upstream. Unlike the cluster throttle there is no queueing:
 /// the budget protects the other callers from this one, so waiting would hold the shared
 /// resource it exists to protect.
@@ -57,7 +57,7 @@ internal sealed class CallerBudgetFeature(
         if (!_registryProvider.Current.TryGet(identity.CallerId, out var caller) || caller.Limits is not { } limits)
         {
             // Gone from the live registry: the allow-list stage already failed closed on
-            // the same snapshot; the budget adds no auth. No Limits: unlimited (§3.7).
+            // the same snapshot; the budget adds no auth. No Limits: unlimited.
             return ValueTask.CompletedTask;
         }
 
@@ -67,7 +67,7 @@ internal sealed class CallerBudgetFeature(
         var (permits, interval) = Effective(limits, clusterId);
         if (permits <= 0)
         {
-            return ValueTask.CompletedTask; // disabled for this cluster (0 disables, §3.7)
+            return ValueTask.CompletedTask; // disabled for this cluster (0 disables)
         }
 
         var clusterKey = clusterId ?? CallerBudgetRegistry.DefaultClusterKey;
@@ -94,15 +94,21 @@ internal sealed class CallerBudgetFeature(
         // never holds, so it must not decrement a counter nobody incremented.
         if (heldWindow)
         {
-            context.Response.OnCompleted(() =>
-            {
-                _budgets.End(identity.CallerId, clusterKey);
-                return Task.CompletedTask;
-            });
+            EndHeldWindowOnCompleted(context, identity.CallerId, clusterKey);
         }
 
         return ValueTask.CompletedTask;
     }
+
+    // The release callback lives in its own method so its closure is allocated only
+    // when a window is held; captured in ApplyAsync, the compiler would allocate it on
+    // every request, including the unlimited callers that never reach this point.
+    private void EndHeldWindowOnCompleted(HttpContext context, string callerId, string clusterKey) =>
+        context.Response.OnCompleted(() =>
+        {
+            _budgets.End(callerId, clusterKey);
+            return Task.CompletedTask;
+        });
 
     private ValueTask AbortBudgetAsync(
         CredProxRequestState state, CallerIdentity identity, string clusterKey, TimeSpan retryAfter, string bound)
@@ -133,7 +139,7 @@ internal sealed class CallerBudgetFeature(
     }
 
     // Per-cluster override replaces the caller default field by field (null inherits —
-    // the CredProx.Operations ThrottleClusterOptions idiom); 0 permits disables for that cluster (§3.7).
+    // the CredProx.Operations ThrottleClusterOptions idiom); 0 permits disables for that cluster.
     internal static (int Permits, TimeSpan Interval) Effective(CallerLimits limits, string? clusterId)
     {
         if (clusterId is not null && limits.Clusters.TryGetValue(clusterId, out var cluster))
