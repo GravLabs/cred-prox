@@ -13,7 +13,31 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-29): `0.19.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-30): `0.20.0` is **published on nuget.org, on GitHub and on the
+registry**. A minor: the M65 quality and edge-case work plus five security fixes —
+caller-token roles keep their spaces and a space-separated scp splits into scopes; the
+query credential rebuild drops case-variant copies and encodes `;`; the token-cache
+fingerprint covers every token-deciding option, length-prefixed, with literal secrets
+kept out; the scrubber's escaped path redacts a secret right after a backslash and
+recognises short JSON escapes; malformed token responses are negatively cached again.
+Plus the release's perf fixes: the options fingerprint is computed once per options,
+token-cache waiters are boxed, and the refresh handler awaits instead of blocking.
+APICompat against the published `0.19.0` shows only the additive experimental surface
+(`TokenValidationException`, the `ITokenCache` fingerprint overloads). Tag `0.20.0` sits
+on the public commit `976f781` (tree identical to Gitea main `c63efeb`, the merge of the
+reviewed candidate `7a49249`). `main` here is open at `0.20.1-dev`.
+Gates at the candidate: build 0W/0E on both frameworks; the trio 2997/36/40 green on
+net10.0 and net11.0; coverage gate ok (CredProx line 98.5%); smokes 159/159; LiveOffline
+257; E2E 3; vulnerable scan clean; metadata audit clean; consumers green on both
+frameworks; the canary bites (CP0002); disclosure zero hits. The bench gate against
+`baselines/0.19.0` read FAIL=3 on allocation by single-iteration noise (MeteredUsage
++55 B, OAuthCacheHit +38 B, PlainYarp +33 B over the +32 B flat allowance); a
+10,000-op x 5 probe settled it with every CredProx arm at or below the 0.19.0 baseline
+(MeteredUsage median 20729.6 B vs 20773.1 B, OAuthCacheHit 7809.9 vs 7824.7, PlainYarp
+5636.1 vs 5698.4). Security: audit run 5 found none; an independent review found five
+issues, all fixed and accepted at `83ba915`; the run-5b addendum re-ran both validators
+passing.
+Previously: `0.19.0` is **published on nuget.org, on GitHub and on the
 registry**. A minor: three new limits on by default — a caller holds at most
 `Limits:MaxHeldInbound` inbound windows at once (default the larger of 256 and the
 caller's per-window budget), a cluster admits at most `CredProx:Throttling:MaxPauseWaiters`
@@ -177,6 +201,28 @@ build/baselines/CredProx.Identity.0.19.0.nupkg      01020c5828349a6fd893ac76cba9
 build/baselines/CredProx.Operations.0.19.0.nupkg    eaeeab36f1333cfe5fca69d411bd466736e07eba82fcd8a8dc9d6e0fc6360ca8
 build/baselines/CredProx.Testing.0.19.0.nupkg       9d8d9a2d26f3ff127dca39fa53ab3274b3e62eb7a980d703e2906a29a7caa8cc
 ```
+
+```
+nuget.org-served 0.20.0 (publish run 52650841713):
+3bf4209a144277894c2bf1738cd18c73f0dd17fd7bce9aff445b534044fbc10f  CredProx.0.20.0.nupkg
+5bc3f088df401bc0a7696ad45279c14e4ebeb5b6801269982a24d38371fc82ee  CredProx.Abstractions.0.20.0.nupkg
+4e6a13c6510d18f3d410194fdeac75968201e3f9d43877dfd4bc25b6752fd046  CredProx.Azure.0.20.0.nupkg
+09db2a7966c7f22ab568e689ee7ea906b1b8fba07978c71e78ec801293c1bdf4  CredProx.Identity.0.20.0.nupkg
+917d245b474f2e82ac5b056c9ccdd95787b0cbef3a8f113650c3d445d9866ca4  CredProx.Operations.0.20.0.nupkg
+bd9d9708e24031c4420093060e759b6ef340a459866b6cfb01c7a9b32cc55934  CredProx.Testing.0.20.0.nupkg
+```
+
+Rotation note: executed 2026-12-30 in the `0.21.0` prep; `build/baselines/` now holds the
+six published `0.20.0` nupkgs listed above, sha256-verified 6/6, and
+`PackageValidationBaselineVersion` in `Directory.Build.props` names `0.20.0`; the `0.18.1`
+files are removed, as earlier rotations removed the oldest set. The list above is the
+pushed bytes (the GitHub Release assets carry the same). nuget.org serves each package with
+its repository signature (`.signature.p7s`) added, so a download from nuget.org hashes
+differently; every other entry of the six served packages was compared and is identical.
+The committed baselines are the unsigned pushed bytes, as for earlier rotations. The
+expected additive surface over the baseline: the `AzureTokenCredentialProvider`
+constructors that take a `TimeProvider` and an optional logger, and
+`CredProxHealthOptions.ProbeTimeout`.
 
 Rotation note: executed 2026-12-29 in the `0.20.0` prep; the six files above are the
 published `0.19.0` nupkgs copied from the release tree and sha256-verified 6/6, and
@@ -894,7 +940,7 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
 
 - `0.16.0` (GitHub `6c8107b23784fa13ce1fbc7a7959aa1cdcde36c6`, release commit `533543f`):
   **published 2026-12-01**, the first release on nuget.org (CHANGELOG `[0.16.0]`). Numbered
-  `0.16.0` rather than the planned `0.15.3` by owner decision 8 (`docs/release/owner-decisions.md`):
+  `0.16.0` rather than the planned `0.15.3` by owner decision 8 (`docs/project/owner-decisions.md`):
   the release adds public API and behaviour a working configuration can meet at startup, which
   the versioning policy reserves for a minor; `docs/upgrading.md` carries the 0.15 → 0.16 notes.
   No public API removed: one replaced constructor stays as an `[Obsolete]` overload, and
@@ -1614,7 +1660,7 @@ against the real assets — is checked by `scripts/check-publish-workflow.py`.
   (`docs/benchmarks.md`). Benchmarks: the full `--filter '*'` release-record pass on
   a quiet machine ran at commit `603dc5b` — the deltas from it to the release commit
   `d3896d0` are text and gate-script only (`CHANGELOG.md`, `docs/benchmarks.md`,
-  `docs/credprox-plan.md`, `scripts/bench-compare.sh`); `src/` and the benchmark
+  `docs/project/credprox-plan.md`, `scripts/bench-compare.sh`); `src/` and the benchmark
   code are byte-identical — gate summary:
   `bench-compare: 13 methods compared, FAIL=0 WARN=3` (the three WARNs are the known
   overhead-suite warn-mode mean drifts; the allocation gate is green and

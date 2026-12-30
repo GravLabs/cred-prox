@@ -1,5 +1,7 @@
 # MicrosoftGraph: two Entra credential styles, and Key Vault as the secret source
 
+## What it shows
+
 The same Graph endpoint reached with two different credential styles, from one host:
 
 1. **Entra app client credentials** — the classic app registration + secret, spelled out
@@ -20,7 +22,19 @@ configuration provider, which is all CredProx's `secret:` references need.
 **Packages:** `CredProx`, `CredProx.Identity`, `CredProx.Azure`, `Azure.Identity`
 (and `Azure.Extensions.AspNetCore.Configuration.Secrets` for the Key Vault config source).
 
-## Run it — client credentials
+## When to use it
+
+- Your app calls **Microsoft Graph** (or any Entra-protected API) and you want the
+  credential in config, with the choice between a stored secret and a secretless
+  managed identity made by which config file loads — not by code.
+- You want the client-secret style's secret to come from **Key Vault** through the
+  ordinary configuration provider, with reload, instead of an env var.
+- You are moving a workload into Azure and want the same host to run today with the az
+  CLI and tomorrow on a managed identity with no change.
+
+## Run it
+
+### Client credentials
 
 ```bash
 # Entra ID → App registrations → New registration → Certificates & secrets → New client secret
@@ -43,10 +57,7 @@ Application → User.Read.All → Grant admin consent). Then, **no credential in
 curl -s "http://localhost:5085/graph/v1.0/users?\$top=1" | head -c 400
 ```
 
-A Graph directory-objects response comes back; Graph saw an app token CredProx fetched from
-`login.microsoftonline.com` with the `https://graph.microsoft.com/.default` scope.
-
-## Run it — managed identity (no secret)
+### Managed identity (no secret)
 
 ```bash
 az identity create -g <rg> -n credprox-demo     # or any user-assigned managed identity
@@ -57,25 +68,10 @@ export AZURE_TENANT_ID=<tenant id>
 dotnet run --project samples/MicrosoftGraph
 ```
 
-Each style declares its credential in its own file, and each file declares only the keys
-its credential `Type` owns — CredProx rejects keys the active type does not declare, so
-the styles cannot be layered on one another. The managed-identity style's whole credential:
-
-```jsonc
-"graph": {
-  "Type": "TokenCredential",
-  "Scope": "https://graph.microsoft.com/.default"
-}
-```
-
 On an Azure Container App or VM with the identity attached, even the two `AZURE_*`
 variables disappear — `DefaultAzureCredential` finds the platform identity on its own.
 
-## Key Vault as the secret source
-
-CredProx resolves `secret:` references through `IConfiguration`, so the standard Key Vault
-configuration provider *is* the integration — already referenced by this sample and wired
-behind `KeyVault:Uri`:
+### Key Vault as the secret source
 
 ```bash
 az keyvault secret set --vault-name <vault> --name "CredProx--Secrets--graph-client-secret" \
@@ -91,10 +87,36 @@ with `az keyvault secret set` again; the next process start picks up the new val
 rotated vault value reaches a *running* process only because `AddAzureKeyVault` is called
 with `ReloadInterval` set — this sample sets it to 30s; the provider default never polls.
 Without it (or a restart), the old value is served forever.
-`scripts/live-azure-smoke.sh 4` proves this overwrite -> restart -> new-value cycle
-against a real vault.
 
-## The exact config (client-credentials style)
+## Expected output
+
+A Graph directory-objects response comes back; Graph saw an app token CredProx fetched from
+`login.microsoftonline.com` with the `https://graph.microsoft.com/.default` scope. The
+caller — and the app's own code — never held the secret or the identity's credentials.
+And if a vendor response echoes a token back, CredProx's scrubber replaces it with
+`[redacted]` in the bytes flowing to the caller: a credential never leaks into a response
+body.
+
+Offline, the placeholder run refuses to start and names every missing value plus the
+pointer to this file; the no-style run refuses with the same guidance; the full
+client-credentials run takes a token from the stub once, calls Graph twice on one cached
+token, the vendor's journal shows the real `Bearer` token while the caller-side echo shows
+`[redacted]`.
+
+## Configuration
+
+Each style declares its credential in its own file, and each file declares only the keys
+its credential `Type` owns — CredProx rejects keys the active type does not declare, so
+the styles cannot be layered on one another. The managed-identity style's whole credential:
+
+```jsonc
+"graph": {
+  "Type": "TokenCredential",
+  "Scope": "https://graph.microsoft.com/.default"
+}
+```
+
+The client-credentials style:
 
 ```jsonc
 "CredProx": {
@@ -117,6 +139,18 @@ Every `secret:` reference a credential declares — here `secret:graph-client-se
 validated against the host's secret sources at startup; an unresolvable one fails startup
 before the first request. Run the host with no style file and the placeholders untouched
 and it names every missing value and exits instead of serving traffic half-configured.
+
+## Production notes
+
+- Prefer the managed-identity style wherever the platform offers it: nothing is stored,
+  nothing to rotate.
+- With Key Vault, set `ReloadInterval` explicitly — the provider default never polls, so
+  without it (or a restart) a rotated value is served forever. This sample sets 30s.
+- `scripts/live-azure-smoke.sh 4` proves the overwrite -> restart -> new-value cycle
+  against a real vault.
+- The managed-identity style is not cellable offline — Azure Identity refuses any
+  authority that is not a real cloud endpoint — so it is covered by
+  `scripts/live-azure-smoke.sh` against live Azure instead.
 
 ## What just happened
 
@@ -144,13 +178,3 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=MicrosoftGraph
 # or the one-line wrapper:
 cd samples/MicrosoftGraph && ./smoke.sh
 ```
-
-The cells: the placeholder run refuses to start and names every missing value plus the
-pointer to this file; the no-style run refuses with the same guidance; the full
-client-credentials run takes a token from the stub once, calls Graph twice on one cached
-token, the vendor's journal shows the real `Bearer` token while the caller-side echo shows
-`[redacted]`.
-
-The managed-identity style is not cellable offline — Azure Identity refuses any authority
-that is not a real cloud endpoint — so it is covered by `scripts/live-azure-smoke.sh`
-against live Azure instead.

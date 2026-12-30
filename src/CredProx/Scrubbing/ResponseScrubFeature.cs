@@ -25,7 +25,7 @@ namespace CredProx;
 /// eligible types are transparently decoded, scrubbed and forwarded decompressed
 /// (<c>Content-Encoding</c> dropped) — a secret must not hide behind the encoding
 /// header. An encoding this build cannot decode — <c>zstd</c> among them,.NET ships
-/// no streaming decompressor for it — is logged once and forwarded untouched:
+/// no streaming decompressor for it — is logged once per route and forwarded untouched:
 /// refusing exotic responses would break working traffic for a documented residue.
 /// <c>CredProx:Scrubbing:FailClosed=true</c> inverts that stance for every class the
 /// scrubber cannot inspect (non-text or missing media type, unknown or chained
@@ -126,41 +126,8 @@ public sealed class ResponseScrubFeature : IResponseFeature
         IReadOnlyList<string> secrets,
         CancellationToken cancellationToken)
     {
-        if (!ResponseBodies.IsTextLike(content.Headers.ContentType))
-        {
-            // security finding: byte-identical pass-through is still the
-            // answer, but the operator hears about the class of response that can
-            // carry an echo unopened.: with fail-closed on the
-            // decision comes FIRST — a withheld body logs as refused, never as
-            // forwarded; the pass-through warning stays exactly where the body
-            // really is forwarded (off mode, or a response with no body).
-            if (_options.FailClosed && !await IsBodylessAsync(context, response, cancellationToken)
-                    .ConfigureAwait(false))
-            {
-                LogRefused(state, content.Headers.ContentType is null ? "no media type" : "non-text media type");
-                RefuseUninspected(context, response, content.Headers.ContentType is null
-                    ? "no-media-type"
-                    : "non-text-media-type");
-                return;
-            }
-
-            if (content.Headers.ContentType is null)
-            {
-                WarnUninspected(state, "no media type",
-                    "An upstream response carried no media type; its body cannot be inspected for "
-                    + "echoed credentials and was forwarded untouched.");
-            }
-            else
-            {
-                WarnUninspected(state, "non-text media type",
-                    $"An upstream response used media type '{content.Headers.ContentType}'; its body cannot "
-                    + "be inspected for echoed credentials and was forwarded untouched.");
-            }
-
-            return; // binary or unknown shape: byte-identical pass-through
-        }
-
-        if (content.Headers.ContentLength == 0)
+        var textLike = ResponseBodies.IsTextLike(content.Headers.ContentType);
+        if (textLike && content.Headers.ContentLength == 0)
         {
             // An empty body holds nothing to scrub, and this framing — a declared
             // zero length, while chunked never carries Content-Length — carries
@@ -168,93 +135,45 @@ public sealed class ResponseScrubFeature : IResponseFeature
             return;
         }
 
-        // The scrubber asks its own charset question, deliberately different from 's
-        // ResponseBodies.IsCharsetUtf8OrAscii: that predicate gates ERROR NORMALISATION
-        // where only utf-8/ascii round-trip as text, while this one asks whether the
-        // raw-byte matcher can see an ASCII echo — every single-byte ASCII-compatible
-        // charset answers yes. Two features now disagree on the same header by design
-        // do not merge the predicates.
-        if (!IsCharsetReadable(content.Headers.ContentType))
+        Func<Stream, Stream>? decoder = null;
+        var encoding = string.Empty;
+        Uninspectable? first;
+        Uninspectable? second = null;
+        if (!textLike)
         {
-            // a body in a charset the byte matcher genuinely cannot read
-            // (utf-16/32 family, stateful names, unknown names) keeps an echoed credential
-            // intact, so with the option on it is refused. Readable ASCII-compatible
-            // charsets — the exact published names on IsCharsetReadable — are
-            // scrubbed and never refused. The class is operator-visible in both modes:
-            // forward with the pass-through warning when the option is off, refusal line
-            // when it is on. A bodyless response is never refused whatever its charset
-            // and its warning must not claim a search of a body that is not there
-            // (log accuracy, same class as the searched-as-is wording). The bodiless
-            // message carries its OWN dedupe shape so it cannot swallow the has-body
-            // warning on the same route, and the branch then returns: response headers
-            // were already scrubbed at the top of ApplyAsync, there is no body to carry
-            // to the matcher, and skipping the matcher also skips its framing rewrite
-            // (declared Content-Length survives). HEAD is bodiless by this predicate's
-            // own rule — free, no probe — so the off mode states the absence too without
-            // starting to read bytes.
-            // The HEAD arm rests on the rule that a HEAD response carries no body: the
-            // HTTP stack hands back zero bytes for it, so the matcher has nothing to
-            // read and is skipped here by design, not by omission.
-            var bodiless = HttpMethods.IsHead(context.Request.Method)
-                || (_options.FailClosed
-                    && await IsBodylessAsync(context, response, cancellationToken).ConfigureAwait(false));
-            if (_options.FailClosed && !bodiless)
+            // Binary or unknown shape: nothing else about the body matters.
+            first = content.Headers.ContentType is null ? Uninspectable.NoMediaType : Uninspectable.NonTextMediaType;
+        }
+        else
+        {
+            // The charset is judged before the encoding: an unreadable charset with a body
+            // is still searched as-is when forwarded, so the encoding question follows it.
+            // The scrubber asks its own charset question, deliberately different from
+            // ResponseBodies.IsCharsetUtf8OrAscii: that predicate gates error normalisation,
+            // where only utf-8/ascii round-trip as text, while this one asks whether the
+            // raw-byte matcher can see an ASCII echo, which every single-byte
+            // ASCII-compatible charset answers yes. Do not merge the predicates.
+            first = IsCharsetReadable(content.Headers.ContentType) ? null : Uninspectable.UnreadableCharset;
+            second = ResponseBodies.ResolveDecoding(content, out decoder, out encoding) switch
             {
-                LogRefused(state, "non-UTF-8 charset");
-                RefuseUninspected(context, response, "non-utf8-charset");
-                return;
-            }
-
-            if (bodiless)
-            {
-                WarnUninspected(state, "non-UTF-8 charset, no body",
-                    $"An upstream response declared charset '{content.Headers.ContentType?.CharSet}', which the "
-                    + "scrubber cannot read; no response body was present to search for echoed credentials, so "
-                    + "the response was forwarded untouched.");
-                return;
-            }
-
-            // The has-body branch falls through and still searches the raw bytes, so its
-            // message must not claim the outcome of a pass-through: media-type and
-            // encoding warnings above really return before the scrub and keep their
-            // wording.
-            WarnUninspected(state, "non-UTF-8 charset",
-                $"An upstream response declared charset '{content.Headers.ContentType?.CharSet}', which the "
-                + "scrubber cannot read; its body was searched as-is for echoed credentials, so an echo "
-                + "encoded in that charset would not be found.");
+                ResponseBodies.Decoding.Unsupported => Uninspectable.UnsupportedEncoding,
+                ResponseBodies.Decoding.Chained => Uninspectable.ChainedEncodings,
+                _ => null,
+            };
         }
 
-        switch (ResponseBodies.ResolveDecoding(content, out var decoder, out var encoding))
+        if (first is { } firstKind
+            && !await ForwardsToScrubberAsync(context, state, response, content, firstKind, encoding, cancellationToken)
+                .ConfigureAwait(false))
         {
-            case ResponseBodies.Decoding.Unsupported:
-                if (_options.FailClosed && !await IsBodylessAsync(context, response, cancellationToken)
-                        .ConfigureAwait(false))
-                {
-                    // decide before logging — see the media-type branch.
-                    LogRefused(state, "unknown content encoding");
-                    RefuseUninspected(context, response, "unknown-content-encoding");
-                    return;
-                }
+            return;
+        }
 
-                _logger.LogWarning(
-                    "The upstream response used content encoding '{Encoding}', which cannot be "
-                    + "scrubbed; the body was forwarded untouched.",
-                    encoding);
-                return;
-            case ResponseBodies.Decoding.Chained:
-                if (_options.FailClosed && !await IsBodylessAsync(context, response, cancellationToken)
-                        .ConfigureAwait(false))
-                {
-                    LogRefused(state, "chained content encodings");
-                    RefuseUninspected(context, response, "chained-content-encoding");
-                    return;
-                }
-
-                _logger.LogWarning(
-                    "The upstream response chained content encodings ({Encodings}), which cannot be "
-                    + "scrubbed; the body was forwarded untouched.",
-                    encoding);
-                return;
+        if (second is { } secondKind
+            && !await ForwardsToScrubberAsync(context, state, response, content, secondKind, encoding, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return;
         }
 
         var original = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -277,6 +196,111 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
         response.Content = replacement;
         _logger.LogDebug("The proxied response body passed the credential scrubber.");
+    }
+
+    /// <summary>
+    /// The one refuse-or-forward decision for a body the scrubber cannot fully inspect.
+    /// With <c>FailClosed</c> a response with a body is refused, and the refusal decides
+    /// before anything is logged, so a withheld body logs as refused, never as forwarded.
+    /// Otherwise the response is forwarded with the class's warning, which says what
+    /// really happens to the body. Returns whether the body still goes to the scrubber:
+    /// only an unreadable charset with a body is searched as-is; every other forward is
+    /// byte-identical and stops here.
+    /// </summary>
+    private async ValueTask<bool> ForwardsToScrubberAsync(
+        HttpContext context,
+        CredProxRequestState state,
+        HttpResponseMessage response,
+        HttpContent content,
+        Uninspectable kind,
+        string encoding,
+        CancellationToken cancellationToken)
+    {
+        // With the option off nothing is probed: a HEAD response is bodiless by the rule
+        // that it carries no body, so its warning states the absence without reading bytes.
+        // With it on, the probe decides (a HEAD answers bodiless there too, unprobed).
+        var bodiless = _options.FailClosed
+            ? await IsBodylessAsync(context, response, cancellationToken).ConfigureAwait(false)
+            : HttpMethods.IsHead(context.Request.Method);
+        if (_options.FailClosed && !bodiless)
+        {
+            var (shape, responseClass) = kind switch
+            {
+                Uninspectable.NoMediaType => ("no media type", "no-media-type"),
+                Uninspectable.NonTextMediaType => ("non-text media type", "non-text-media-type"),
+                Uninspectable.UnreadableCharset => ("non-UTF-8 charset", "non-utf8-charset"),
+                Uninspectable.UnsupportedEncoding => ("unknown content encoding", "unknown-content-encoding"),
+                _ => ("chained content encodings", "chained-content-encoding"),
+            };
+            LogRefused(state, shape);
+            RefuseUninspected(context, response, responseClass);
+            return false;
+        }
+
+        switch (kind)
+        {
+            case Uninspectable.NoMediaType:
+                WarnUninspected(state, "no media type",
+                    "An upstream response carried no media type; its body cannot be inspected for "
+                    + "echoed credentials and was forwarded untouched.");
+                return false;
+            case Uninspectable.NonTextMediaType:
+                WarnUninspected(state, "non-text media type",
+                    $"An upstream response used media type '{content.Headers.ContentType}'; its body cannot "
+                    + "be inspected for echoed credentials and was forwarded untouched.");
+                return false;
+            case Uninspectable.UnreadableCharset when bodiless:
+                // A bodiless response must not claim a search of a body that is not there,
+                // and it carries its own dedupe shape so it cannot swallow the has-body
+                // warning on the same route. Skipping the matcher also skips its framing
+                // rewrite, so a declared Content-Length survives; response headers were
+                // already scrubbed.
+                WarnUninspected(state, "non-UTF-8 charset, no body",
+                    $"An upstream response declared charset '{content.Headers.ContentType?.CharSet}', which the "
+                    + "scrubber cannot read; no response body was present to search for echoed credentials, so "
+                    + "the response was forwarded untouched.");
+                return false;
+            case Uninspectable.UnreadableCharset:
+                // The body still goes to the raw-byte matcher, so the message states the
+                // search and its limit rather than a pass-through.
+                WarnUninspected(state, "non-UTF-8 charset",
+                    $"An upstream response declared charset '{content.Headers.ContentType?.CharSet}', which the "
+                    + "scrubber cannot read; its body was searched as-is for echoed credentials, so an echo "
+                    + "encoded in that charset would not be found.");
+                return true;
+            case Uninspectable.UnsupportedEncoding:
+                // Keyed by class and route only: the encoding name is the vendor's, so it
+                // stays a log argument and never grows the dedupe key space.
+                if (FirstUninspectedWarning(state, "unknown content encoding"))
+                {
+                    _logger.LogWarning(
+                        "The upstream response used content encoding '{Encoding}', which cannot be "
+                        + "scrubbed; the body was forwarded untouched.",
+                        encoding);
+                }
+
+                return false;
+            default:
+                if (FirstUninspectedWarning(state, "chained content encodings"))
+                {
+                    _logger.LogWarning(
+                        "The upstream response chained content encodings ({Encodings}), which cannot be "
+                        + "scrubbed; the body was forwarded untouched.",
+                        encoding);
+                }
+
+                return false;
+        }
+    }
+
+    /// <summary>The classes of body the scrubber cannot fully inspect.</summary>
+    private enum Uninspectable
+    {
+        NoMediaType,
+        NonTextMediaType,
+        UnreadableCharset,
+        UnsupportedEncoding,
+        ChainedEncodings,
     }
 
     /// <summary>
@@ -431,11 +455,14 @@ public sealed class ResponseScrubFeature : IResponseFeature
         return false; // unknown, stateful, alias, or prefixed-extension names are unreadable
     }
 
+    // True the first time this shape is seen on this route. The shape is a fixed literal
+    // without a NUL, so the joined key cannot collide.
+    private bool FirstUninspectedWarning(CredProxRequestState state, string shape) =>
+        _uninspectedWarned.First(shape + "\0" + (state.Destination?.Name ?? "(unbound)"));
+
     private void WarnUninspected(CredProxRequestState state, string shape, string message)
     {
-        var route = state.Destination?.Name ?? "(unbound)";
-        // The shape is a fixed literal without a NUL, so the joined key cannot collide.
-        if (_uninspectedWarned.First(shape + "\0" + route))
+        if (FirstUninspectedWarning(state, shape))
         {
             // Names the class of response, never the body and never a URL.
             _logger.LogWarning(

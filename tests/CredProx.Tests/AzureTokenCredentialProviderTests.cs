@@ -4,6 +4,7 @@ using CredProx;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -174,6 +175,57 @@ public sealed class AzureTokenCredentialProviderTests
     }
 
     [Fact]
+    public async Task ExpiresOnMoreThanADayOut_IsCappedAt24Hours_WithOneWarning()
+    {
+        // ExpiresOn is absolute, so the cap bounds it at now + 24 h on the injected clock,
+        // like every other token provider's lifetime. Built through DI so the provider picks
+        // up the host's TimeProvider and logger.
+        var time = new FakeTimeProvider();
+        var credential = new FakeTokenCredential("arm-token", TimeSpan.FromHours(48), time);
+        var logger = new CollectingLogger();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["CredProx:Credentials:arm:Type"] = "TokenCredential",
+                ["CredProx:Credentials:arm:Scope"] = "scope",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(time);
+        services.AddSingleton<ILogger<AzureTokenCredentialProvider>>(logger);
+        services.AddCredProxTokenCache();
+        services.AddCredProxConfigurationSecrets(configuration);
+        services.AddCredProxAzureTokenCredential(credential);
+        services.AddCredProxCredentials(configuration);
+        var binding = services.BuildServiceProvider().GetRequiredService<CredentialRegistry>().Get("arm");
+        var context = new CredentialRequestContext { CredentialName = "arm" };
+
+        Assert.Equal("arm-token", await binding.GetCredential(context, default));
+        time.Advance(TimeSpan.FromHours(20));               // past 80 % of 24 h, below 80 % of 48 h
+        Assert.Equal("arm-token", await binding.GetCredential(context, default));
+        Assert.Equal(2, credential.CallCount);
+
+        var notice = Assert.Single(logger.Messages, static m => m.Contains("more than 24 hours"));
+        Assert.Contains("arm", notice, StringComparison.Ordinal);
+        Assert.DoesNotContain("arm-token", notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExpiresOnWithinADay_IsNotCapped()
+    {
+        var time = new FakeTimeProvider();
+        var credential = new FakeTokenCredential("azure-token", TimeSpan.FromHours(10), time);
+        var provider = CreateProvider(credential, time);
+        var options = new TokenCredentialOptions { Scope = "scope" };
+
+        await provider.GetCredentialAsync(options, TestSecrets.AccessorFor(new()), Context(), default);
+        time.Advance(TimeSpan.FromHours(7));                // below 80 % of 10 h
+        await provider.GetCredentialAsync(options, TestSecrets.AccessorFor(new()), Context(), default);
+
+        Assert.Equal(1, credential.CallCount);
+    }
+
+    [Fact]
     public void MissingScope_FailsStartup()
     {
         var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
@@ -208,6 +260,8 @@ public sealed class AzureTokenCredentialProviderTests
         var cache = new InMemoryTokenCache(Options.Create(new TokenCacheOptions()), new FakeTimeProvider());
         Assert.Throws<ArgumentNullException>(() => new AzureTokenCredentialProvider(null!, new FakeTokenCredential("t", TimeSpan.FromHours(1))));
         Assert.Throws<ArgumentNullException>(() => new AzureTokenCredentialProvider(cache, null!));
+        Assert.Throws<ArgumentNullException>(() => new AzureTokenCredentialProvider(
+            cache, new FakeTokenCredential("t", TimeSpan.FromHours(1)), null!));
     }
 
     private static AzureTokenCredentialProvider CreateProvider(
@@ -216,7 +270,23 @@ public sealed class AzureTokenCredentialProviderTests
     {
         time ??= new FakeTimeProvider();
         var cache = new InMemoryTokenCache(Options.Create(new TokenCacheOptions()), time);
-        return new AzureTokenCredentialProvider(cache, credential);
+        return new AzureTokenCredentialProvider(cache, credential, time);
+    }
+
+    private sealed class CollectingLogger : ILogger<AzureTokenCredentialProvider>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 
     private sealed class FakeTokenCredential : TokenCredential

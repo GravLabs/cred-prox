@@ -40,7 +40,7 @@ public sealed class OAuthClientCredentialsOptions : IHasAttachment, IHasPartitio
     /// response is rejected, the request fails <c>credprox.credential_unavailable</c> (502)
     /// and nothing is cached. An accepted lifetime above 24 hours is capped to 24 hours
     /// with one warning per credential; <see cref="DefaultLifetime"/> itself is
-    /// never capped. Default one hour.
+    /// never capped. Must be positive. Default one hour.
     /// </summary>
     public TimeSpan DefaultLifetime { get; set; } = TimeSpan.FromHours(1);
 

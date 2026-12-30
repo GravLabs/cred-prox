@@ -6,7 +6,11 @@ namespace CredProx;
 /// Anthropic streaming (SSE) reader: takes token counts from the usage objects the
 /// provider itself reports. <c>message_start</c> carries the input usage,
 /// <c>message_delta</c> carries the running output usage (values are cumulative, so the
-/// last one seen stands). The framing is <see cref="SseUsageReader"/>'s.
+/// last one seen stands). Output tokens come only from <c>message_delta</c>: the
+/// <c>output_tokens</c> on <c>message_start</c> is a placeholder (usually 1), so a stream
+/// that ends or passes the parse window before any <c>message_delta</c> leaves output
+/// unmetered instead of recording the placeholder. The framing is
+/// <see cref="SseUsageReader"/>'s.
 /// </summary>
 internal sealed class AnthropicSseUsageReader(CredProxMeteringOptions? options = null) : SseUsageReader(options)
 {
@@ -45,4 +49,8 @@ internal sealed class AnthropicSseUsageReader(CredProxMeteringOptions? options =
 
         return false; // any other event type carries no usage the proxy may trust
     }
+
+    // TryGetTrustedUsage has already accepted the event, so its type is a string here.
+    protected override bool ReportsOutputTokens(JsonElement root) =>
+        root.GetProperty("type").ValueEquals("message_delta"u8);
 }

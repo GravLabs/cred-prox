@@ -238,8 +238,11 @@ public sealed class DependencyInjectionSurvivorTests
             () => services.AddCredProxCallerAuthentication(config));
 
         var failure = Assert.Single(ex.Failures);
-        Assert.Contains("must be a scalar value", failure, StringComparison.Ordinal);
-        Assert.Contains("not a section.", failure, StringComparison.Ordinal);
+        Assert.Equal(
+            "The 'CredProx:CallerAuth' section declares a nested block under 'HeaderName', which takes a "
+                + "single value (found HeaderName:Foo). The binder cannot bind both a value and a block, so "
+                + "the nested keys are dropped — remove the nesting or move the keys to the block that owns them.",
+            failure);
     }
 
     // - audit and health host fallbacks ----

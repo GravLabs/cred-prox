@@ -34,6 +34,29 @@ flowchart LR
   `401`, and calls outside a caller's allow-list are refused. A vendor that echoes your
   credential back has it scrubbed from the response.
 
+## How it works
+A request enters the proxy pipeline, is checked against the caller policy (key or token,
+allow-lists, kill switch), gets the route's credential attached — fetched, cached and
+refreshed behind the scenes — and is forwarded to the vendor. The response is scrubbed of
+any credential material before it reaches the caller, and an audit record is written.
+Configuration changes apply live, without a restart. The full request path, the token
+cache and the live-reload rules are in [docs/architecture.md](docs/architecture.md).
+
+## When not to use CredProx
+- **Your app already holds the secret safely and one caller is enough.** If a single service
+  keeps its own client secret in Key Vault and nothing else needs the vendor, a direct
+  SDK call is simpler than a proxy hop.
+- **You need to transform request or response payloads.** CredProx forwards request
+  bodies unchanged. On the way back it changes responses in two ways only: error
+  normalisation (on by default, `CredProx:Errors:Enabled`) rewrites a text-like vendor
+  4xx or 5xx body into a problem document with the original payload under
+  `vendor_detail`, and the scrubber redacts an injected credential that any response
+  reflects back. Apart from those, response payloads pass through unchanged.
+- **Your vendor needs protocol work beyond headers and credentials** — custom pagination,
+  batching, or vendor-specific SDK semantics — belongs in your app or an SDK, not the proxy.
+- **You want a service mesh or a full API gateway.** CredProx is a credential-injecting
+  reverse proxy, not a mesh, an API management plane, or a message broker.
+
 ## Install
 
 ```bash
@@ -89,7 +112,12 @@ builder.Services.AddReverseProxy()
 ```
 
 A caller calls `/graph/v1.0/users` with no `Authorization` header; Microsoft Graph receives
-an Entra access token that CredProx obtained, cached and refreshed.
+an Entra access token that CredProx obtained, cached and refreshed:
+
+```bash
+curl -s "http://localhost:5000/graph/v1.0/users?\$top=1"
+# a Graph directory-objects response — no Authorization header was sent
+```
 
 The smallest complete host is [`samples/QuickStart`](samples/QuickStart).
 
@@ -157,6 +185,12 @@ configuration it reads.
 
 ## Documentation
 
+- [Architecture](docs/architecture.md): the request path stage by stage, the token cache,
+  and the live-reload rules
+- [Configuration reference](docs/reference/configuration.md): every `CredProx` section and
+  key, generated from the source and checked in CI
+- [Error catalogue](docs/reference/errors.md): every `credprox.*` problem code, its status
+  and what to do about it
 - [Production checklist](docs/production.md): hosting, secrets, startup validation, the kill
   switch, scrubbing, and running several instances
 - [Upgrading](docs/upgrading.md): what changes between versions and what to do

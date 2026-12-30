@@ -376,6 +376,64 @@ public sealed class CredProxMeteringFeatureTests
         Assert.Single(logger.Messages, m => m.Contains("MaxReportedTokensPerField") && m.Contains("warn-unit"));
     }
 
+    [Theory]
+    [InlineData("gzip")]
+    [InlineData("br")]
+    [InlineData("zstd")]
+    public async Task EncodedBody_SkipsThePeekCountsTheRequestAndWarnsOncePerRoute(string encoding)
+    {
+        // A compressed body is not text a usage reader can parse: the peek is skipped, the
+        // upstream content stays untouched, byte metering still installs, and the operator
+        // gets one warning per route instead of a silent unmetered request.
+        var logger = new CollectingLogger();
+        var feature = ResponseFeature(logger);
+        async Task<(HttpContent Content, CredProxRequestState State, MeteringRequestState Metering)> Serve(string routeId)
+        {
+            var context = new DefaultHttpContext();
+            context.Features.Set<Yarp.ReverseProxy.Model.IReverseProxyFeature>(
+                new FakeProxyFeature(
+                    new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" },
+                    routeId));
+            var metering = new MeteringRequestState();
+            context.Features.Set(metering);
+            var state = new CredProxRequestState(context, new HttpRequestMessage());
+            var content = new ByteArrayContent([0x1f, 0x8b, 0x08, 0x00]);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            content.Headers.ContentEncoding.Add(encoding);
+            state.ProxyResponse = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            context.Features.Set(state);
+            await feature.ApplyAsync(context, default);
+            return (content, state, metering);
+        }
+
+        var first = await Serve("encoded-unit");
+        Assert.Same(first.Content, first.State.ProxyResponse!.Content);
+        Assert.Null(first.Metering.Usage);
+        Assert.Null(first.Metering.UsagePeek);
+        Assert.NotNull(first.Metering.ResponseBytes);
+        await Serve("encoded-unit");
+        Assert.Single(logger.Messages, m => m.Contains("Content-Encoding") && m.Contains("encoded-unit"));
+        await Serve("encoded-other");
+        Assert.Equal(2, logger.Messages.Count(m => m.Contains("Content-Encoding")));
+    }
+
+    [Fact]
+    public async Task IdentityEncoding_StillInstallsThePeek()
+    {
+        var context = OptedInContext();
+        var metering = new MeteringRequestState();
+        context.Features.Set(metering);
+        var state = new CredProxRequestState(context, new HttpRequestMessage());
+        var content = new StringContent("""{"usage":{"input_tokens":1}}""", Encoding.UTF8, "application/json");
+        content.Headers.ContentEncoding.Add("identity");
+        state.ProxyResponse = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        context.Features.Set(state);
+
+        await ResponseFeature().ApplyAsync(context, default);
+
+        Assert.NotNull(metering.UsagePeek);
+    }
+
     [Fact]
     public async Task PeekInstallFault_KeepsTheResponseAndMetersBytes()
     {

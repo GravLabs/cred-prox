@@ -1,7 +1,7 @@
 # Package signing and provenance — recommendation and verification record
 
 M56 slice 6, item 3. The owner decided on 2026-11-28 (entries 3 and 4 in
-`docs/release/owner-decisions.md`): **repository signing only for 0.16.0**, with
+`docs/project/owner-decisions.md`): **repository signing only for 0.16.0**, with
 author code-signing on the backlog. Nothing was bought, created for real, or published in producing this
 file. The only key material that exists is a synthetic self-signed test
 certificate, described by existence only.
@@ -80,4 +80,4 @@ appear only if the owner opts into option 2.
 - Repository counter-signature validation end-to-end (only exists post-publish).
 - Attestation consumer UX (needs artifacts on GitHub).
 
-All five are carried in `docs/release/owner-decisions.md`, entry 4, not hidden here.
+All five are carried in `docs/project/owner-decisions.md`, entry 4, not hidden here.

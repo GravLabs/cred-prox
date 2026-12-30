@@ -10,6 +10,7 @@ public sealed class CredProxHealthOptions
 {
     private TimeSpan _probeInterval = TimeSpan.FromMinutes(5);
     private int _certWarningDays = 30;
+    private TimeSpan _probeTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// Whether credential health monitoring is registered at all. With
@@ -20,7 +21,7 @@ public sealed class CredProxHealthOptions
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// How often the probes run. Default 5 minutes; must be positive. The first round
+    /// How often the probes run. Default 5 minutes; must be positive and at most 49 days. The first round
     /// runs at startup, so health is meaningful before the first interval elapses.
     /// </summary>
     public TimeSpan ProbeInterval
@@ -33,7 +34,33 @@ public sealed class CredProxHealthOptions
                 throw new ArgumentOutOfRangeException(nameof(value), "The health probe interval must be positive.");
             }
 
+            if (value > OperationsTimerLimit.MaxSpan)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "The health probe interval must be at most 49 days.");
+            }
+
             _probeInterval = value;
+        }
+    }
+
+    /// <summary>
+    /// How long one probe may run before its round counts it <c>Unhealthy</c> ("the probe
+    /// timed out") and moves on, so a hanging credential source cannot freeze the health
+    /// snapshot. The probe's cancellation token is cancelled at the same moment. Default
+    /// 10 seconds; must be positive and at most 49 days.
+    /// </summary>
+    public TimeSpan ProbeTimeout
+    {
+        get => _probeTimeout;
+        set
+        {
+            if (value <= TimeSpan.Zero || value > OperationsTimerLimit.MaxSpan)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value), "The health probe timeout must be positive and at most 49 days.");
+            }
+
+            _probeTimeout = value;
         }
     }
 

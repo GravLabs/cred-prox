@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -72,13 +73,28 @@ internal sealed class CredentialHealthProbeService : BackgroundService
         foreach (var probe in _probes)
         {
             CredProxHealthResult? failure;
+            var timeout = _options.ProbeTimeout;
+            using var timeoutCancellation = new CancellationTokenSource(timeout, _time);
+            using var probeCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, timeoutCancellation.Token);
             try
             {
-                failure = await probe.CheckAsync(cancellationToken).ConfigureAwait(false);
+                // The linked token tells a cooperative probe to stop; WaitAsync stops the
+                // round waiting on one that ignores its token, so the snapshot keeps updating.
+                failure = await probe.CheckAsync(probeCancellation.Token).AsTask()
+                    .WaitAsync(timeout, _time, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 return;
+            }
+            catch (Exception ex) when (ex is TimeoutException
+                || (ex is OperationCanceledException && timeoutCancellation.IsCancellationRequested))
+            {
+                failure = new CredProxHealthResult(
+                    CredProxHealthSeverity.Unhealthy,
+                    string.Create(CultureInfo.InvariantCulture, $"the probe timed out after {timeout.TotalSeconds:0.###} s"));
             }
             catch (Exception ex)
             {

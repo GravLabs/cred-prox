@@ -16,7 +16,10 @@ public sealed class ThrottleOptions
     /// </summary>
     public int PermitsPerInterval { get; set; }
 
-    /// <summary>The rate-limit window; only used when <see cref="PermitsPerInterval"/> is set.</summary>
+    /// <summary>
+    /// The rate-limit window; only used when <see cref="PermitsPerInterval"/> is set. Must
+    /// be positive and at most about 49.7 days.
+    /// </summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>Maximum in-flight requests per cluster; 0 disables the concurrency limit.</summary>
@@ -30,7 +33,9 @@ public sealed class ThrottleOptions
 
     /// <summary>
     /// How long a queued request waits for a permit (or out of a vendor pause) before it
-    /// is rejected with 429. Bounds the limiter's own queue wait.
+    /// is rejected with 429. The bound covers the whole wait: time spent waiting out a
+    /// vendor pause is taken from the time left for the limiter's queue. Must be positive
+    /// and at most about 49.7 days.
     /// </summary>
     public TimeSpan MaxQueueWait { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -41,7 +46,10 @@ public sealed class ThrottleOptions
     /// </summary>
     public bool PauseOnVendorThrottle { get; set; } = true;
 
-    /// <summary>Cap on a vendor-advertised pause, so a hostile Retry-After cannot wedge a cluster.</summary>
+    /// <summary>
+    /// Cap on a vendor-advertised pause, so a hostile Retry-After cannot wedge a cluster.
+    /// Must be positive and at most about 49.7 days.
+    /// </summary>
     public TimeSpan MaxPause { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>

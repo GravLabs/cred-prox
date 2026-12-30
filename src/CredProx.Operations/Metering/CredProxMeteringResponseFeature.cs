@@ -64,6 +64,9 @@ internal sealed class CredProxMeteringResponseFeature(
     // which a usage reader threw and metering degraded a response to unmetered.
     private readonly ConcurrentDictionary<string, byte> readFailedRoutes = new(StringComparer.Ordinal);
 
+    // Routes already warned about an encoded response body the peek skipped.
+    private readonly ConcurrentDictionary<string, byte> encodedRoutes = new(StringComparer.Ordinal);
+
     /// <inheritdoc />
     public async ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
     {
@@ -82,43 +85,16 @@ internal sealed class CredProxMeteringResponseFeature(
 
         if (UsageFormat(context) is { } format && response.Content is { } content)
         {
-            var mediaType = content.Headers.ContentType?.MediaType;
-            var reader = SelectReader(format, mediaType, out var selectionThrew);
-            if (reader is null)
+            if (IsEncoded(content))
             {
-                // A selection that threw has already logged its own Warning naming the
-                // failure — nobody was actually asked there, so the no-reader line about
-                // the declined tuple would be noise. Only a declined selection logs it.
-                if (!selectionThrew)
-                {
-                    LogUnmatchedFormat(context, format, mediaType);
-                }
+                // The readers parse plain JSON or SSE text; a compressed body would only make
+                // them fail and lose the usage silently. The request is still counted below;
+                // only its token usage stays unknown.
+                LogEncodedBody(context);
             }
             else
             {
-                try
-                {
-                    var original = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                    var peeked = new UsagePeekStream(original, reader, options.MaxUsageParseBytes);
-                    var replacement = MeteringContent.Wrap(peeked, content.Headers);
-
-                    // The peek forwards every byte, so unlike the scrubber's replacement the
-                    // framing stays true: Content-Length (when the vendor sent one) describes
-                    // exactly the bytes that will flow.
-                    response.Content = replacement;
-                    metering.Usage = reader;
-                    metering.UsagePeek = peeked;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // fold INFO-1: the fail-closed promise in full — a metering failure
-                    // can only lose token counts, never change the response. Same degrade
-                    // shape as SelectReader above; the response content was not yet replaced
-                    // so the caller keeps the upstream's bytes untouched (the forwarder still
-                    // owns them). A cancellation is the caller's own abort, not a metering
-                    // failure: it propagates.
-                    logger.LogWarning(ex, "CredProx usage peek could not be installed; the response is metered without token usage.");
-                }
+                await InstallPeekAsync(context, format, content, response, metering, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -145,6 +121,92 @@ internal sealed class CredProxMeteringResponseFeature(
 
             return Task.CompletedTask;
         });
+    }
+
+    private async ValueTask InstallPeekAsync(
+        HttpContext context,
+        string format,
+        HttpContent content,
+        HttpResponseMessage response,
+        MeteringRequestState metering,
+        CancellationToken cancellationToken)
+    {
+        var mediaType = content.Headers.ContentType?.MediaType;
+        var reader = SelectReader(format, mediaType, out var selectionThrew);
+        if (reader is null)
+        {
+            // A selection that threw has already logged its own Warning naming the
+            // failure — nobody was actually asked there, so the no-reader line about
+            // the declined tuple would be noise. Only a declined selection logs it.
+            if (!selectionThrew)
+            {
+                LogUnmatchedFormat(context, format, mediaType);
+            }
+        }
+        else
+        {
+            try
+            {
+                var original = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                var peeked = new UsagePeekStream(original, reader, options.MaxUsageParseBytes);
+                var replacement = MeteringContent.Wrap(peeked, content.Headers);
+
+                // The peek forwards every byte, so unlike the scrubber's replacement the
+                // framing stays true: Content-Length (when the vendor sent one) describes
+                // exactly the bytes that will flow.
+                response.Content = replacement;
+                metering.Usage = reader;
+                metering.UsagePeek = peeked;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // fold INFO-1: the fail-closed promise in full — a metering failure
+                // can only lose token counts, never change the response. Same degrade
+                // shape as SelectReader above; the response content was not yet replaced
+                // so the caller keeps the upstream's bytes untouched (the forwarder still
+                // owns them). A cancellation is the caller's own abort, not a metering
+                // failure: it propagates.
+                logger.LogWarning(ex, "CredProx usage peek could not be installed; the response is metered without token usage.");
+            }
+        }
+    }
+
+    // Any Content-Encoding other than identity means the bytes on the wire are not the
+    // text a usage reader parses.
+    private static bool IsEncoded(HttpContent content)
+    {
+        // The typed ContentEncoding collection is created on first access; checking the raw
+        // store first keeps the common no-encoding response allocation-free.
+        if (!content.Headers.NonValidated.Contains("Content-Encoding"))
+        {
+            return false;
+        }
+
+        foreach (var encoding in content.Headers.ContentEncoding)
+        {
+            if (!string.IsNullOrWhiteSpace(encoding)
+                && !encoding.Trim().Equals("identity", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Same once-per-route-per-process discipline as the other route warnings: an encoded
+    // body is a property of the route's upstream and the pipeline in front of metering,
+    // not of one response.
+    private void LogEncodedBody(HttpContext context)
+    {
+        var route = context.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId
+            ?? MeteringDiagnostics.Unknown;
+        if (encodedRoutes.TryAdd(route, 0))
+        {
+            logger.LogWarning(
+                "CredProx metering on route '{Route}' received a response with a Content-Encoding; token usage is not read from encoded bodies, so these requests are counted without token usage. One line per route per process.",
+                route);
+        }
     }
 
     private void Record(HttpContext context, MeteringRequestState metering)

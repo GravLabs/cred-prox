@@ -380,6 +380,7 @@ public sealed class ConfigKeyValidationTests
         // for CredProx..."); the fold's String mutant emptied it while the Contains above
         // stayed green. Pin the name and the exact failure text.
         Assert.Equal("CredProx", ex.OptionsName);
+        Assert.Equal(typeof(CredProxErrorsOptions), ex.OptionsType);
         Assert.Equal(
             "CredProx:Errors:MaxNormalisedBodyBytes must be greater than 0.",
             Assert.Single(ex.Failures));
@@ -409,6 +410,7 @@ public sealed class ConfigKeyValidationTests
         // (4c): full pin - the exception name and the exact fix text. The fold's
         // String mutant on the "CredProx" argument survived every Contains above.
         Assert.Equal("CredProx", ex.OptionsName);
+        Assert.Equal(typeof(CredProxScrubbingOptions), ex.OptionsType);
         Assert.Equal(
             "CredProx:Scrubbing:FailClosed=true requires CredProx:Scrubbing:Enabled=true — "
             + "with scrubbing disabled nothing is inspected, so fail-closed can refuse nothing. "

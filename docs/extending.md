@@ -36,7 +36,7 @@ The single services, and how to replace each:
 | Built-in | What it does | Replace how | Turn off |
 |---|---|---|---|
 | `ITokenCache` (in-memory) | Caches vendor tokens, one flight per key, early refresh | Register your `ITokenCache` before `AddCredProx` | No switch — the credential path needs a cache; replace it rather than remove it |
-| `ISecretSource` (configuration-backed) | Resolves `secret:` references from `CredProx:Secrets` and reloads on config change | Register your `ISecretSource` before `AddCredProx` (your source owns its own reload) | No switch — it is the core's secret plumbing |
+| `ISecretSource` (configuration-backed) | Resolves `secret:` references from `CredProx:Secrets` and reloads on config change | Register your `ISecretSource` before `AddCredProx` (your source signals changes to its secret values; configuration edits rebind the registries through the configuration reload token either way) | No switch — it is the core's secret plumbing |
 | `TimeProvider.System` | The clock everything time-based reads | Register your `TimeProvider` before `AddCredProx` (a test clock just works) | No switch |
 | `ICallerStore` (caller keys) | Maps a presented caller key to its caller | Register your `ICallerStore` before `AddCredProx` | The caller-key feature is opt-in: without a key hash under `CredProx:Callers` there is nothing to turn off |
 | `ICallerTokenMapper` | Turns an authenticated caller token into a caller | Register your mapper before `.AddIdentity()` | No switch — a caller token that maps to nobody is refused |

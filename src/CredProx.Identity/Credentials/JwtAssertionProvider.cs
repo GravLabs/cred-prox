@@ -20,8 +20,10 @@ namespace CredProx;
 /// modes (<c>client_assertion</c>, RFC 7523 jwt-bearer grant, or GitHub-App-style bearer
 /// exchange). The exchanged token is cached per <c>(credential, partition)</c> through
 /// <see cref="ITokenCache"/>; the assertion itself is never cached because every assertion
-/// must carry a unique <c>jti</c>. Error messages never contain key material or response
-/// bodies.
+/// must carry a unique <c>jti</c>. The token's lifetime follows the rule every token provider
+/// shares, after a usable <see cref="JwtAssertionOptions.ExpiresAtField"/> expiry takes
+/// precedence (see <see cref="JwtAssertionOptions.ExpiresInField"/>). Error messages never
+/// contain key material or response bodies.
 /// </summary>
 [Experimental("CREDPROX001")]
 public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptions>
@@ -31,9 +33,10 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
     private readonly TimeProvider _time;
     private readonly ILogger<JwtAssertionProvider>? _logger;
 
-    // B: an empty 'expires_in' means "no stated expiry" (absent), but the credential deserves
-    // one loud notice — the OAuth zero-lifetime rule (LogZeroLifetime) mirrored. One dictionary
-    // per notice kind, so two different notices on one credential both land.
+    // Zero and the empty string mean "no stated expiry", but the credential deserves one
+    // loud notice. One gate per notice kind, so two different notices on one credential
+    // both land.
+    private readonly OnceGate _zeroExpiresInLogged = new();
     private readonly OnceGate _emptyExpiresInLogged = new();
     private readonly OnceGate _cappedLifetimeLogged = new();
     private readonly OnceGate _unparseableExpiresAtLogged = new();
@@ -55,8 +58,8 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
     /// <param name="httpClientFactory">The factory for exchange-endpoint clients.</param>
     /// <param name="time">The time source for claim timestamps and expiry decisions.</param>
     /// <param name="logger">
-    /// Optional log for per-credential lifetime notices (the empty-<c>expires_in</c> and
-    /// unparseable-<c>expires_at</c> warnings); <c>null</c> stays silent.
+    /// Optional log for per-credential lifetime notices (zero or empty lifetime, the 24-hour
+    /// cap and an unparseable absolute expiry); <c>null</c> stays silent.
     /// </param>
     public JwtAssertionProvider(
         ITokenCache cache,
@@ -181,31 +184,20 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             accessToken = ReadRequiredString(root, options.TokenField);
 
             // ExpiresAtField is consulted when ExpiresInField is absent OR unusable
-            // (zero, negative, non-finite, unparseable) - the documented precedence. A
-            // negative expires_in is UNUSABLE, not an instant throw: it still gives way
-            // to a valid expires_at, and only rejects - nothing cached - when nothing
-            // usable remains, because the only path left would cache on DefaultLifetime
-            // with nothing in the response supporting that lifetime. The same
-            // defer-then-reject treatment covers every unusable expires_in: non-finite
-            // thousands-grouped, and any other non-empty non-numeric string
-            // (InvalidExpiresInRejectedException).
-            // Zero and the empty string are the two branches that never reject: zero falls to a
-            // valid expires_at, else DefaultLifetime (JwtAssertionProviderTests pins both); "" is
-            // absent-with-notice - the same fallback plus one warning per credential.
+            // (zero, empty, negative, non-finite, grouped or non-numeric) - the documented
+            // precedence, specific to this provider. An unusable expires_in is not an instant
+            // throw: it gives way to a valid expires_at, and only once nothing usable remains
+            // does the shared rule apply - the same rejections and the same zero and empty
+            // fallbacks as every other token provider.
             var resolvedExpiry = false;
-            var negativeExpiresIn = false;
-            var invalidExpiresIn = false;
-            var emptyExpiresIn = false;
+            var expiresInKind = LifetimeKind.Absent;
             var pastExpiresAt = false;
-            if (options.ExpiresInField is { } expiresInField &&
+            var expiresInField = options.ExpiresInField;
+            if (expiresInField is not null &&
                 root.TryGetProperty(expiresInField, out var expiresIn))
             {
-                // Every unusable kind defers to expires_at; none rejects here. Grouped
-                // strings count as invalid, not as their own case.
                 var (kind, seconds) = VendorLifetime.Classify(expiresIn);
-                emptyExpiresIn = kind == LifetimeKind.Empty;
-                negativeExpiresIn = kind == LifetimeKind.Negative;
-                invalidExpiresIn = kind is LifetimeKind.NonFinite or LifetimeKind.Grouped or LifetimeKind.Invalid;
+                expiresInKind = kind;
                 if (kind == LifetimeKind.Positive)
                 {
                     expiresAt = _time.GetUtcNow() + CapLifetime(seconds, credentialName);
@@ -265,7 +257,12 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                     {
                         // C: the cap rides after the precedence, so a far-future absolute
                         // expiry is clamped to now + 24 h too (one notice, same as the seconds cap).
-                        expiresAt = absolute - now > VendorLifetime.MaxLifetime ? CapAbsolute(now, credentialName) : absolute;
+                        expiresAt = VendorLifetime.CapAbsolute(absolute, now, out var capped);
+                        if (capped)
+                        {
+                            LogLifetimeCapped(credentialName);
+                        }
+
                         resolvedExpiry = true;
                     }
                 }
@@ -274,20 +271,16 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                     LogUnparseableExpiresAt(credentialName);
                 }
             }
-            if (!resolvedExpiry && negativeExpiresIn)
+            if (!resolvedExpiry &&
+                expiresInField is not null &&
+                VendorLifetime.Rejection(
+                    expiresInKind,
+                    $"The JWT assertion exchange endpoint for credential '{credentialName}'",
+                    expiresInField) is { } rejection)
             {
-                throw new NegativeExpiresInRejectedException(
-                    $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a negative 'expires_in' value; the token response was rejected.");
-            }
-            if (!resolvedExpiry && invalidExpiresIn)
-            {
-                // A non-finite, thousands-grouped or non-numeric
-                // expires_in is a protocol violation like the negative case, but the
-                // precedence above stands - it only rejects once no usable expires_at resolved the
-                // expiry. Nothing cached; the message names the field and the credential id
-                // never the value or the token.
-                throw new InvalidExpiresInRejectedException(
-                    $"The JWT assertion exchange endpoint for credential '{credentialName}' returned an invalid 'expires_in' value; the token response was rejected.");
+                // Nothing usable resolved the expiry, so the unusable expires_in is the
+                // protocol violation it is. Nothing cached.
+                throw rejection;
             }
             if (!resolvedExpiry && pastExpiresAt)
             {
@@ -295,13 +288,17 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                 // reject exactly like the unusable expires_in cases. Nothing cached; the
                 // message names the field and the credential id, never the value.
                 throw new InvalidExpiresInRejectedException(
-                    $"The JWT assertion exchange endpoint for credential '{credentialName}' returned an 'expires_at' that is already past; the token response was rejected.");
+                    $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a '{options.ExpiresAtField}' value that is already past; the token response was rejected.");
             }
             if (!resolvedExpiry)
             {
-                if (emptyExpiresIn)
+                if (expiresInField is not null && expiresInKind == LifetimeKind.Empty)
                 {
-                    LogEmptyExpiresIn(credentialName);
+                    LogEmptyExpiresIn(expiresInField, credentialName);
+                }
+                else if (expiresInField is not null && expiresInKind == LifetimeKind.Zero)
+                {
+                    LogZeroExpiresIn(expiresInField, credentialName);
                 }
 
                 expiresAt = _time.GetUtcNow() + options.DefaultLifetime;
@@ -432,19 +429,34 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
         return value;
     }
 
-    private void LogEmptyExpiresIn(string credentialName)
+    private void LogEmptyExpiresIn(string field, string credentialName)
     {
-        // Some vendors send "" to mean "no stated expiry" - serving the fallback is intended
-        // but an empty lifetime field deserves one loud notice per
-        // credential, exactly like the OAuth zero-lifetime rule it mirrors.
+        // Some vendors send "" to mean "no stated expiry": serving the fallback is intended,
+        // but an empty lifetime field deserves one loud notice per credential.
         if (_logger is null || !_emptyExpiresInLogged.First(credentialName))
         {
             return;
         }
 
         _logger.LogWarning(
-            "The JWT assertion exchange endpoint for credential '{Credential}' returned an empty 'expires_in' value; the token expiry fell back to the configured fields.",
-            credentialName);
+            "The JWT assertion exchange endpoint for credential '{Credential}' returned an empty '{Field}' value; the token expiry fell back to the configured fields.",
+            credentialName,
+            field);
+    }
+
+    private void LogZeroExpiresIn(string field, string credentialName)
+    {
+        // Some IdPs send 0 to mean "no stated expiry": serving the fallback is intended
+        // (rejecting would break them), but the credential deserves one loud notice.
+        if (_logger is null || !_zeroExpiresInLogged.First(credentialName))
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "The JWT assertion exchange endpoint for credential '{Credential}' returned '{Field}' 0; the token expiry fell back to the configured fields.",
+            credentialName,
+            field);
     }
 
     private TimeSpan CapLifetime(double seconds, string credentialName)
@@ -456,13 +468,6 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
         }
 
         return lifetime;
-    }
-
-    private DateTimeOffset CapAbsolute(DateTimeOffset now, string credentialName)
-    {
-        // C: a far-future absolute expiry capped to now + 24 h (early refresh re-mints).
-        LogLifetimeCapped(credentialName);
-        return now + VendorLifetime.MaxLifetime;
     }
 
     private void LogLifetimeCapped(string credentialName)

@@ -27,6 +27,9 @@ A credential entry uses `Type: TokenCredential` with `Scope` and the optional
 `TokenTypeName` (default `Bearer`) — see the
 [`MicrosoftGraph` sample](https://github.com/GravLabs/cred-prox/tree/main/samples/MicrosoftGraph),
 which runs both the secret-based and secretless styles against Microsoft Graph.
+The token is cached until its `ExpiresOn`, capped at 24 hours from the time it is
+fetched (one warning per credential when the cap applies), the same cap every
+CredProx token provider applies.
 
 ## Host pattern: Key Vault feeding the config
 

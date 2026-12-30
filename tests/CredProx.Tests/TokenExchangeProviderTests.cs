@@ -785,6 +785,77 @@ public sealed class TokenExchangeProviderTests
         Assert.DoesNotContain("down-tok", logger.Messages.Single(m => m.Contains("expires_in")));
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("\"0\"")]
+    public async Task ZeroExpiresIn_FallsBackWithOneWarning(string json)
+    {
+        // The shared lifetime rule: 0 means "no stated expiry" (DefaultLifetime), with one
+        // warning per credential across mints, as OAuth does.
+        var time = new FakeTimeProvider();
+        var handler = new StubHttpHandler(Route(jwks: JwksJson(),
+            tokenBody: $$"""{"access_token":"down-tok","expires_in":{{json}}}"""));
+        var logger = new CollectingLogger();
+        var cache = new InMemoryTokenCache(Options.Create(new TokenCacheOptions()), time);
+        var provider = new TokenExchangeProvider(cache, new StubHttpClientFactory(handler), time, logger);
+        var inbound = IssueToken(IssuerRsa, lifetime: TimeSpan.FromHours(3));
+
+        Assert.Equal("down-tok", await provider
+            .GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), Context(inbound), default));
+        time.Advance(TimeSpan.FromMinutes(50));             // past 80 % of the 1 h default -> second mint
+        Assert.Equal("down-tok", await provider
+            .GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), Context(inbound), default));
+        Assert.Equal(2, ExchangeCalls(handler));
+
+        var notice = Assert.Single(logger.Messages);
+        Assert.Contains("'expires_in' 0", notice, StringComparison.Ordinal);
+        Assert.Contains("test", notice, StringComparison.Ordinal);
+        Assert.DoesNotContain("down-tok", notice, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("-30", "negative")]
+    [InlineData("\"1,000\"", "thousands-grouped")]
+    [InlineData("\"abc\"", "unusable")]
+    [InlineData("\"Infinity\"", "non-finite")]
+    public async Task RenamedExpiresInField_RejectionNamesTheConfiguredField(string json, string reason)
+    {
+        var (provider, _) = CreateProvider(Route(jwks: JwksJson(),
+            tokenBody: $$"""{"access_token":"down-tok","ttl_seconds":{{json}}}"""));
+        var options = ExchangeOptions();
+        options.ExpiresInField = "ttl_seconds";
+        var inbound = IssueToken(IssuerRsa, lifetime: TimeSpan.FromHours(3));
+
+        var ex = await Record.ExceptionAsync(() => provider
+            .GetCredentialAsync(options, TestSecrets.AccessorFor([]), Context(inbound), default)
+            .AsTask());
+
+        Assert.NotNull(ex);
+        Assert.Contains("'ttl_seconds'", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("expires_in", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(reason, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RenamedExpiresInField_WarningNamesTheConfiguredField()
+    {
+        var time = new FakeTimeProvider();
+        var handler = new StubHttpHandler(Route(jwks: JwksJson(),
+            tokenBody: """{"access_token":"down-tok","ttl_seconds":""}"""));
+        var logger = new CollectingLogger();
+        var cache = new InMemoryTokenCache(Options.Create(new TokenCacheOptions()), time);
+        var provider = new TokenExchangeProvider(cache, new StubHttpClientFactory(handler), time, logger);
+        var options = ExchangeOptions();
+        options.ExpiresInField = "ttl_seconds";
+        var inbound = IssueToken(IssuerRsa, lifetime: TimeSpan.FromHours(3));
+
+        await provider.GetCredentialAsync(options, TestSecrets.AccessorFor([]), Context(inbound), default);
+
+        var notice = Assert.Single(logger.Messages);
+        Assert.Contains("'ttl_seconds'", notice, StringComparison.Ordinal);
+        Assert.DoesNotContain("expires_in", notice, StringComparison.Ordinal);
+    }
+
     private sealed class CollectingLogger : ILogger<TokenExchangeProvider>
     {
         public List<string> Messages { get; } = [];

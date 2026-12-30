@@ -211,7 +211,8 @@ public static class CredProxServiceCollectionExtensions
         services.TryAddSingleton(sp => new CredentialRegistryProvider(
             sp.GetRequiredService<CredentialBinder>(),
             sp.GetRequiredService<ISecretSource>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredentialRegistryProvider>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredentialRegistryProvider>>(),
+            configuration));
         services.AddTransient(sp => sp.GetRequiredService<CredentialRegistryProvider>().Current);
         return services;
     }
@@ -304,12 +305,9 @@ public static class CredProxServiceCollectionExtensions
 
         services.AddLogging();
 
-        // keys the options type does not declare are silently dropped by Bind —
-        // rejected here, like the value validators below that already fail startup eagerly.
-        ConfigKeyValidator.RejectUnknownKeysAtStartup(configuration, "CredProx:Audit", typeof(CredProxAuditOptions));
-
-        var options = new CredProxAuditOptions();
-        configuration.GetSection("CredProx:Audit").Bind(options);
+        // keys the options type does not declare are silently dropped by Bind, so they
+        // refuse startup here; the section has no value rules of its own.
+        var options = ConfigSectionBinder.BindAtStartup<CredProxAuditOptions>(configuration, "CredProx:Audit");
         services.TryAddSingleton(options);
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IAuditSink, LoggerAuditSink>());

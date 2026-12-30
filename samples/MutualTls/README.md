@@ -1,6 +1,6 @@
 # MutualTls: a client certificate per cluster
 
-## What it demonstrates
+## What it shows
 
 `CredProx.Connection` on a YARP cluster attaches a **client certificate** to every TLS
 connection that cluster makes — the certificate is a connection property, not a request
@@ -14,12 +14,21 @@ header, so it never touches the caller or the route logic. Two variants:
 
 Plus a **certificate-rotation walkthrough** that swaps the live certificate with no restart.
 
-## What you need
+## When to use it
 
-- Local variant: Docker and `openssl`.
-- BadSSL variant: nothing (internet for the one download).
+- Your vendor requires **mutual TLS**: it refuses connections that do not present a client
+  certificate, and you want the certificate attached per cluster in config.
+- You need the certificate to survive **rotation without a restart** — the key-per-file
+  secret provider reloads it and the next connection presents the new one.
+- You want the certificate to stay a connection property: callers never see or hold it,
+  and route logic never touches it.
 
-## Run it — local variant
+## Run it
+
+You need Docker and `openssl` for the local variant; the BadSSL variant needs nothing
+(internet for the one download).
+
+### Local variant
 
 ```bash
 cd samples/MutualTls
@@ -41,10 +50,7 @@ curl -s http://localhost:5083/
 CN=client-alpha
 ```
 
-nginx verified the client certificate CredProx presented and echoed its subject. Callers
-over plain HTTP never see or hold the certificate.
-
-## Run it — BadSSL variant
+### BadSSL variant
 
 BadSSL publishes its test client certificate for exactly this purpose. Download it into the
 key-per-file secret directory (not committed — `secrets.d/` is gitignored):
@@ -61,11 +67,29 @@ ASPNETCORE_ENVIRONMENT=Badssl dotnet run
 curl -s http://localhost:5083/ | head -3
 ```
 
-`client.badssl.com` confirms the certificate in its page. The only difference between the
-variants is one config file (`appsettings.Badssl.json` changes the cluster address); the
-connection, the secret reference and the route are identical.
+### Certificate rotation, live
 
-## The exact config
+With the proxy and nginx still running:
+
+```bash
+./generate-certs.sh client-beta     # rewrites secrets.d/CredProx__Secrets__client-cert
+curl -s http://localhost:5083/      # → CN=client-beta
+```
+
+No restart. The key-per-file provider watches the directory and reloads configuration; the
+connection registry sees the new secret value, rebuilds the certificate, and the next
+connection to that cluster presents the new client certificate. nginx (still trusting the
+same CA) echoes the new subject.
+
+## Expected output
+
+nginx verified the client certificate CredProx presented and echoed its subject — callers
+over plain HTTP never see or hold the certificate. `client.badssl.com` confirms the
+certificate in its page. The only difference between the variants is one config file
+(`appsettings.Badssl.json` changes the cluster address); the connection, the secret
+reference and the route are identical.
+
+## Configuration
 
 ```jsonc
 "CredProx": {
@@ -93,31 +117,16 @@ The certificate itself is the file `secrets.d/CredProx__Secrets__client-cert`, l
 `AddKeyPerFile` — a directory of files is a normal `IConfiguration` provider, so
 `secret:client-cert` resolves from it like any other source.
 
-## Certificate rotation, live
+## Production notes
 
-With the proxy and nginx still running:
-
-```bash
-./generate-certs.sh client-beta     # rewrites secrets.d/CredProx__Secrets__client-cert
-curl -s http://localhost:5083/      # → CN=client-beta
-```
-
-No restart. The key-per-file provider watches the directory and reloads configuration; the
-connection registry sees the new secret value, rebuilds the certificate, and the next
-connection to that cluster presents the new client certificate. nginx (still trusting the
-same CA) echoes the new subject.
-
-## Verify it
-
-One cell, driving the real host over real sockets from `tests/CredProx.SampleSmokes`:
-it generates the PKI, starts nginx from `docker-compose.yml`, and checks that nginx
-echoes the subject of the client certificate the proxy presented.
-
-```bash
-dotnet test tests/CredProx.SampleSmokes --filter Sample=MutualTls
-# or the one-line wrapper (what CI runs):
-cd samples/MutualTls && ./smoke.sh
-```
+- Use a real CA in production; the sample CA and `SSL_CERT_FILE` exist only so the offline
+  run can trust nginx.
+- Rotate by rewriting the key-per-file secret: the provider watches the directory, the
+  connection registry rebuilds the certificate, and the next connection presents the new
+  one — no restart.
+- An encrypted PKCS#8 key needs `ClientCertificatePassword`, also behind a `secret:` ref.
+- The certificate is a connection property: it never appears in caller-visible bytes or
+  route logic.
 
 ## What just happened
 
@@ -131,3 +140,15 @@ Tracing `curl http://localhost:5083/`:
    sample CA and accepts the connection.
 4. nginx returns `$ssl_client_s_dn` — `CN=client-alpha` — so the response body is the
    upstream's own record of which certificate CredProx used.
+
+## Verify it
+
+One cell, driving the real host over real sockets from `tests/CredProx.SampleSmokes`:
+it generates the PKI, starts nginx from `docker-compose.yml`, and checks that nginx
+echoes the subject of the client certificate the proxy presented.
+
+```bash
+dotnet test tests/CredProx.SampleSmokes --filter Sample=MutualTls
+# or the one-line wrapper (what CI runs):
+cd samples/MutualTls && ./smoke.sh
+```

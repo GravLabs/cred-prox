@@ -5,7 +5,7 @@ machine, when you choose to. They never run in CI and never run with a plain
 `dotnet test CredProx.slnx` — the project `tests/CredProx.LiveTests` is kept out of
 the solution the same way the vendor stub projects are, and guard cells in
 `CredProx.Tests` fail CI if that ever changes. Run evidence lands in
-`docs/live-validation-report.md` when a run happens.
+`docs/project/live-validation-report.md` when a run happens.
 
 ## One command
 

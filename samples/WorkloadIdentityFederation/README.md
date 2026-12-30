@@ -1,5 +1,7 @@
 # Workload identity federation: outside Azure, still holding no secret
 
+## What it shows
+
 Your service does not run in Azure — it runs in GitHub Actions, on a Kubernetes
 cluster, in another cloud — and the API it must reach is Entra-protected. Managed
 identity does not exist there, so the usual answer is an app secret: a value that
@@ -55,7 +57,19 @@ reads the token file the AKS workload-identity injector mounts at
 [Entra workload identity federation](https://learn.microsoft.com/entra/workload-id/workload-identity-federation),
 [GitHub's Azure federation guide](https://docs.github.com/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-azure).
 
-## Offline check
+## When to use it
+
+- Your service runs **outside Azure** (GitHub Actions, AKS, another cloud) and must
+  reach an Entra-protected API, and you refuse to store an app secret.
+- You want the platform's own signed identity token — GitHub's OIDC token, the pod's
+  projected service-account token — exchanged for an Entra access token through a
+  federated credential, with neither token ever touching your code.
+- You want a **multi-tenant** Entra app reachable from another tenant's workload the
+  same secretless way.
+
+## Run it
+
+Offline check:
 
 ```bash
 ./smoke.sh
@@ -65,26 +79,37 @@ The cells ([tests/CredProx.SampleSmokes](../../tests/CredProx.SampleSmokes)) dri
 a stand-in world: a local OIDC stand-in issues the platform token (signed with a
 key generated fresh per run — the private half is never committed), and a stand-in
 Entra endpoint verifies the presentation the way the real verifier does — RS256
-signature, issuer, audience, lifetime — before exchanging it. The cells prove: the
-platform token is presented as the client assertion (the stand-in's own witness of
-the last assertion), the exchanged access token reaches the vendor byte-exact, the
-caller sees neither token (the echoed header is redacted by the response scrubber),
-an expired or wrong-audience platform token fails the call closed with
-`502 credprox.credential_unavailable` and the vendor's journal proves no call left,
-and the exchanged token is cached across calls. `Wif:Authority` redirects Entra's
-authority host for the offline run (the tenant is composed on top of it); real
-runs leave it unset.
+signature, issuer, audience, lifetime — before exchanging it.
+
+For the live demo, set up first (see the two setup sections below), then run the
+workflow. `Wif:Authority` redirects Entra's authority host for the offline run (the
+tenant is composed on top of it); real runs leave it unset.
+
+## Expected output
+
+The cells prove: the platform token is presented as the client assertion (the
+stand-in's own witness of the last assertion), the exchanged access token reaches the
+vendor byte-exact, the caller sees neither token (the echoed header is redacted by the
+response scrubber), an expired or wrong-audience platform token fails the call closed
+with `502 credprox.credential_unavailable` and the vendor's journal proves no call
+left, and the exchanged token is cached across calls.
+
+## Configuration
+
+The credential is the two-key `TokenCredential` block above; the platform shape is
+chosen by `Wif__Platform` (`github-actions` or `aks`). The live demo's app
+registration, federated credential and role assignment are minted by
+`scripts/live-workload-identity.sh` (`create` / `destroy` / `--dry-run`): app
+`credprox-m60-wif-demo`, a federated identity credential with issuer
+`https://token.actions.githubusercontent.com`, subject
+`repo:GravLabs/cred-prox:environment:workload-identity-demo`, audience
+`api://AzureADTokenExchange`, plus **Storage Blob Data Reader** on your storage
+account.
 
 ## Setup for GitHub Actions (the live demo)
 
 One app registration, one federated credential, one data-plane role — no secret
-anywhere. [scripts/live-workload-identity.sh](../../scripts/live-workload-identity.sh)
-(`create` / `destroy` / `--dry-run`) mints them: app `credprox-m60-wif-demo`, a
-federated identity credential with issuer
-`https://token.actions.githubusercontent.com`, subject
-`repo:GravLabs/cred-prox:environment:workload-identity-demo`, audience
-`api://AzureADTokenExchange`, plus **Storage Blob Data Reader** on your storage
-account. The subject uses the **environment** form, not the bare-ref form: the
+anywhere. The subject uses the **environment** form, not the bare-ref form: the
 runner stamps the environment the job actually ran under, and the environment can
 gate approvals — a ref subject is steerable by whoever can push a branch. The
 workflow must therefore declare `environment: workload-identity-demo`.
@@ -121,16 +146,27 @@ tenant's consent on the app still governs what the token can do. What federation
 changes is only the credential: no secret crosses the tenant boundary, and one
 compromised platform still presents only the one subject its issuer stamps.
 
+## Production notes
+
+- Fail closed: an expired or wrong-audience platform token answers
+  `502 credprox.credential_unavailable` and the vendor's journal proves no call left.
+- Use the **environment** subject form for GitHub Actions, not the bare-ref form —
+  a ref subject is steerable by whoever can push a branch.
+- The exchanged token is cached across calls; the caller and your code never see
+  either token (the echoed header is redacted by the response scrubber).
+- Live-run teardown: destroy afterwards with `scripts/live-workload-identity.sh
+  destroy` — it deletes the app by the id recorded at create (never by display
+  name), drops the role assignment on the recorded scope, removes the storage
+  account only if this run minted it and it holds no containers, and a failed
+  read-back keeps the recorded handoff on disk so the retry can finish the job
+  instead of losing the proof of what it may delete. The deletes run before the
+  read-back, so a failed destroy can leave the app in place with the storage
+  account already gone; the retry then finishes the app. If create stopped
+  part-way (no app id or account recorded), destroy deletes nothing, lists what
+  the handoff holds and exits non-zero.
+
 ## Live run
 
-Set up first: run `scripts/live-workload-identity.sh create` once from an `az`
+Run `scripts/live-workload-identity.sh create` once from an `az`
 session with rights on the target subscription, then dispatch the workflow. Destroy
-afterwards with `scripts/live-workload-identity.sh destroy` — it deletes the app by
-the id recorded at create (never by display name), drops the role assignment on the
-recorded scope, removes the storage account only if this run minted it and it holds
-no containers, and a failed read-back keeps the recorded handoff on disk so the
-retry can finish the job instead of losing the proof of what it may delete. The
-deletes run before the read-back, so a failed destroy can leave the app in place
-with the storage account already gone; the retry then finishes the app. If create
-stopped part-way (no app id or account recorded), destroy deletes nothing, lists
-what the handoff holds and exits non-zero.
+afterwards with `scripts/live-workload-identity.sh destroy`.

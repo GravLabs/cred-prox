@@ -1305,6 +1305,69 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.Equal(2, handler.Requests.Count);            // clean mint after the TTL
     }
 
+    [Theory]
+    [InlineData("-30", "negative")]
+    [InlineData("\"1,000\"", "thousands-grouped")]
+    [InlineData("\"abc\"", "unusable")]
+    [InlineData("\"Infinity\"", "non-finite")]
+    public async Task UnusableExpiresIn_NoExpiryLeft_RejectsWithTheSharedSpecificMessage(string json, string reason)
+    {
+        // Once no expires_at resolved the expiry, the rejection is the one every token provider
+        // shares: the specific reason, and the field as configured.
+        var (provider, _, _) = CreateProvider(
+            new StubHttpHandler(HttpStatusCode.OK, $$"""{"access_token":"tok-1","ttl":{{json}}}"""));
+        var options = AssertionOptions();
+        options.ExpiresInField = "ttl";
+
+        var ex = await Record.ExceptionAsync(() =>
+            provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default).AsTask());
+
+        Assert.NotNull(ex);
+        Assert.Contains(reason, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("'ttl'", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("expires_in", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("tok-1", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PastExpiresAt_RejectionNamesTheConfiguredField()
+    {
+        var time = new FakeTimeProvider();
+        var past = time.GetUtcNow().UtcDateTime.AddHours(-1).ToString("O");
+        var (provider, _, _) = CreateProvider(new StubHttpHandler(
+            HttpStatusCode.OK, $$"""{"access_token":"tok-1","valid_until":"{{past}}"}"""), time);
+        var options = AssertionOptions();
+        options.ExpiresAtField = "valid_until";
+
+        var ex = await Record.ExceptionAsync(() =>
+            provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default).AsTask());
+
+        Assert.NotNull(ex);
+        Assert.Contains("'valid_until'", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("expires_at", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ZeroExpiresIn_NoExpiryLeft_FallsBackWithOneWarning()
+    {
+        // The shared lifetime rule: 0 with nothing else to go on is DefaultLifetime with one
+        // warning per credential, the same notice an empty string gets.
+        var time = new FakeTimeProvider();
+        var handler = new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1","expires_in":0}""");
+        var logger = new CollectingLogger();
+        var cache = new InMemoryTokenCache(Options.Create(new TokenCacheOptions()), time);
+        var provider = new JwtAssertionProvider(cache, new StubHttpClientFactory(handler), time, logger);
+
+        await provider.GetCredentialAsync(AssertionOptions(), Secrets(RsaPem(), EcPem()), Context(), default);
+        time.Advance(TimeSpan.FromMinutes(50));             // past 80 % of the 1 h default -> second mint
+        await provider.GetCredentialAsync(AssertionOptions(), Secrets(RsaPem(), EcPem()), Context(), default);
+        Assert.Equal(2, handler.Requests.Count);
+
+        var notice = Assert.Single(logger.Messages);
+        Assert.Contains("'expires_in' 0", notice, StringComparison.Ordinal);
+        Assert.Contains("test", notice, StringComparison.Ordinal);
+    }
+
     private sealed class CollectingLogger : ILogger<JwtAssertionProvider>
     {
         public List<string> Messages { get; } = [];

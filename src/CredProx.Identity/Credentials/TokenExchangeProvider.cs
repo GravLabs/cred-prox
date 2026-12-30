@@ -28,8 +28,10 @@ namespace CredProx;
 /// cache); the discovery/JWKS documents are fetched lazily and cached with key rotation
 /// the JwtBearer way. A rejected inbound token fails as
 /// <see cref="InboundTokenRejectedException"/> (401); an exchange-endpoint failure fails as
-/// <see cref="InvalidOperationException"/> (502, negative-cached). Messages never contain
-/// token values or response bodies.
+/// <see cref="InvalidOperationException"/> (502, negative-cached). The exchanged token's
+/// lifetime follows the rule every token provider shares (see
+/// <see cref="TokenExchangeOptions.ExpiresInField"/>). Messages never contain token values
+/// or response bodies.
 /// </remarks>
 [Experimental("CREDPROX001")]
 public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOptions>
@@ -43,10 +45,10 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
     private readonly ILogger<TokenExchangeProvider>? _logger;
     private readonly JsonWebTokenHandler _handler = new();
 
-    // B: an empty 'expires_in' means "no stated expiry" (absent), but the credential
-    // deserves one loud notice — the OAuth zero-lifetime rule (LogZeroLifetime) mirrored.
+    // Zero and the empty string mean "no stated expiry" (DefaultLifetime), and a lifetime
+    // over 24 h is capped; each deserves one loud notice per credential.
+    private readonly OnceGate _zeroLifetimeLogged = new();
     private readonly OnceGate _emptyLifetimeLogged = new();
-    // C: one notice per credential for a lifetime clamped to 24 h.
     private readonly OnceGate _cappedLifetimeLogged = new();
 
     // One configuration manager per Authority; each caches its discovery document and
@@ -86,7 +88,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
     /// <param name="httpClientFactory">The factory for token-endpoint clients.</param>
     /// <param name="time">The time source for expiry and token-clock decisions.</param>
     /// <param name="logger">
-    /// Optional log for per-credential lifetime notices (the empty-<c>expires_in</c> warning)
+    /// Optional log for per-credential lifetime notices (zero or empty lifetime and the 24-hour cap);
     /// <c>null</c> stays silent, as the three-parameter overload does.
     /// </param>
     public TokenExchangeProvider(
@@ -397,7 +399,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
             if (options.ExpiresInField is not null &&
                 document.RootElement.TryGetProperty(options.ExpiresInField, out var expiresIn))
             {
-                lifetime = ReadLifetime(expiresIn, options.DefaultLifetime, credentialName);
+                lifetime = ReadLifetime(expiresIn, options.ExpiresInField, options.DefaultLifetime, credentialName);
             }
         }
         catch (Exception ex) when (ex is (JsonException or InvalidOperationException or FormatException or OverflowException)
@@ -538,13 +540,14 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         return value;
     }
 
-    private TimeSpan ReadLifetime(JsonElement expiresIn, TimeSpan defaultLifetime, string credentialName)
+    private TimeSpan ReadLifetime(JsonElement expiresIn, string field, TimeSpan defaultLifetime, string credentialName)
     {
-        // OAuth's rejections: grouped, non-numeric, non-finite and negative values reject
-        // through the IdP-failure path, nothing cached. The empty string falls back with one
-        // warning per credential; zero, JSON null and other non-number kinds fall back silently.
+        // The shared rule: grouped, non-numeric, non-finite and negative values reject through
+        // the IdP-failure path, nothing cached. Zero and the empty string fall back to
+        // DefaultLifetime with one warning per credential; JSON null and other non-number
+        // kinds count as absent and fall back silently.
         var (kind, seconds) = VendorLifetime.Classify(expiresIn);
-        if (VendorLifetime.Rejection(kind, $"The token-exchange endpoint for credential '{credentialName}'") is { } rejection)
+        if (VendorLifetime.Rejection(kind, $"The token-exchange endpoint for credential '{credentialName}'", field) is { } rejection)
         {
             throw rejection;
         }
@@ -552,40 +555,59 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         switch (kind)
         {
             case LifetimeKind.Empty:
-                LogEmptyLifetime(credentialName);
+                LogEmptyLifetime(field, credentialName);
+                return defaultLifetime;
+            case LifetimeKind.Zero:
+                LogZeroLifetime(field, credentialName);
                 return defaultLifetime;
             case LifetimeKind.Positive:
-                return CapLifetime(seconds, credentialName);
+                return CapLifetime(seconds, field, credentialName);
             default:
                 return defaultLifetime;
         }
     }
 
-    private TimeSpan CapLifetime(double seconds, string credentialName)
+    private TimeSpan CapLifetime(double seconds, string field, string credentialName)
     {
         var lifetime = VendorLifetime.Cap(seconds, out var capped);
         if (capped && _logger is not null && _cappedLifetimeLogged.First(credentialName))
         {
             _logger.LogWarning(
-                "The token-exchange endpoint for credential '{Credential}' returned an 'expires_in' longer than 24 hours; the token is cached for 24 hours.",
-                credentialName);
+                "The token-exchange endpoint for credential '{Credential}' returned a '{Field}' longer than 24 hours; the token is cached for 24 hours.",
+                credentialName,
+                field);
         }
 
         return lifetime;
     }
 
-    private void LogEmptyLifetime(string credentialName)
+    private void LogZeroLifetime(string field, string credentialName)
     {
-        // Some vendors send "" to mean "no stated expiry" — serving DefaultLifetime is the
-        // documented behaviour, but an empty lifetime field deserves one
-        // loud notice per credential, exactly like the OAuth zero-lifetime rule it mirrors.
+        // Some IdPs send 0 to mean "no stated expiry": serving DefaultLifetime is intended
+        // (rejecting would break them), but the credential deserves one loud notice.
+        if (_logger is null || !_zeroLifetimeLogged.First(credentialName))
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "The token-exchange endpoint for credential '{Credential}' returned '{Field}' 0; the token is cached for the configured DefaultLifetime.",
+            credentialName,
+            field);
+    }
+
+    private void LogEmptyLifetime(string field, string credentialName)
+    {
+        // Present-but-empty is how some gateways render "no stated expiry": it means absent,
+        // but the credential deserves one loud notice, like zero.
         if (_logger is null || !_emptyLifetimeLogged.First(credentialName))
         {
             return;
         }
 
         _logger.LogWarning(
-            "The token-exchange endpoint for credential '{Credential}' returned an empty 'expires_in' value; the token is cached for the configured DefaultLifetime.",
-            credentialName);
+            "The token-exchange endpoint for credential '{Credential}' returned an empty '{Field}' value; the token is cached for the configured DefaultLifetime.",
+            credentialName,
+            field);
     }
 }

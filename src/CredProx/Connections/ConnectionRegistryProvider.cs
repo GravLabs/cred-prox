@@ -1,12 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using CredProx.Abstractions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace CredProx;
 
 /// <summary>
 /// Holds the live <see cref="ConnectionRegistry"/> and rebinds it when the secret source's
-/// change token fires: a reload that adds a connection makes
+/// change token or the host configuration's reload token fires: a reload that adds a connection makes
 /// it resolvable without a restart, and one that removes a connection takes it out.
 /// Rebinding is incremental — a connection whose <c>ClientCertificate</c> and
 /// <c>ClientCertificatePassword</c> references are unchanged keeps its existing
@@ -33,13 +34,20 @@ public sealed class ConnectionRegistryProvider
     /// <param name="binder">The connection binder.</param>
     /// <param name="secretSource">The source whose change token triggers a rebind.</param>
     /// <param name="logger">Logs rebind outcomes; messages name references, never values.</param>
+    /// <param name="configuration">
+    /// The host configuration whose reload token also triggers a rebind, for hosts that replaced
+    /// <see cref="ISecretSource"/> with a source that does not watch configuration. Optional:
+    /// when null, or when the source already watches this same configuration, the secret
+    /// source's own change token stays the only trigger.
+    /// </param>
     /// <exception cref="Microsoft.Extensions.Options.OptionsValidationException">
     /// The initial bind fails — startup fails.
     /// </exception>
     internal ConnectionRegistryProvider(
         ConnectionBinder binder,
         ISecretSource secretSource,
-        ILogger<ConnectionRegistryProvider> logger)
+        ILogger<ConnectionRegistryProvider> logger,
+        IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(secretSource);
@@ -49,11 +57,13 @@ public sealed class ConnectionRegistryProvider
             binder.Bind(),
             binder.Rebind,
             secretSource,
-            configuration: null,
+            configuration,
             _ => logger.LogInformation("CredProx connections rebound after a configuration change."),
+            // The reason only where it is known to be value-free; a foreign exception logs its
+            // type alone, and the exception object never rides along (its rendering is its message).
             ex => logger.LogError(
-                ex,
-                "CredProx connections failed to rebind after a configuration change; keeping the previous registry."));
+                "CredProx connections failed to rebind after a configuration change ({Reason}); keeping the previous registry.",
+                RebindFailure.Describe(ex)));
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>

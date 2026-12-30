@@ -1,6 +1,6 @@
 # PerCallerCredentials: one route, one credential, one vendor account per caller
 
-## What it demonstrates
+## What it shows
 
 Three inbound callers share **one route and one credential definition**, yet each is served
 by a **different Keycloak account**: the credential is partitioned `caller:`, and its
@@ -10,16 +10,24 @@ pass and its POST is blocked with 403 before anything is forwarded. Every call �
 rejected — lands in the audit sink with the caller identity, the credential NAME (never a
 value), status, latency and bytes.
 
-## What you need
+## When to use it
 
-Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
+- Several callers share one route, but each must reach the vendor with **its own account**
+  — one credential definition, partitioned by caller, no per-caller config duplication.
+- You want an operation allow-list per caller (this one's read-only caller gets GETs and
+  a 403 on POST) enforced before anything is forwarded.
+- You want every call — proxied or rejected — in the audit trail with the caller identity
+  and the credential name, never a secret value.
+
+## Run it
+
+You need Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
 builds the sample's proxy and stand-in images from the repo tree
 (`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
 Keycloak runs locally with an imported realm.
+
 The caller keys and client secrets here are throwaway demo values inside containers that
 exist only for this example.
-
-## Run it
 
 ```bash
 cd samples/PerCallerCredentials
@@ -40,22 +48,11 @@ Caller app-a through the proxy:
 curl -s -H "X-CredProx-Key: $KEY_A" http://localhost:5100/
 ```
 
-```
-credprox-app-a
-```
-
 Caller app-b, same route, same credential config:
 
 ```bash
 curl -s -H "X-CredProx-Key: $KEY_B" http://localhost:5100/
 ```
-
-```
-credprox-app-b
-```
-
-The protected API echoes the `azp` claim — the Keycloak client the token was minted for.
-Two callers, two vendor accounts, zero code.
 
 The read-only caller: GET allowed, POST blocked by its allow-list:
 
@@ -64,22 +61,43 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "X-CredProx-Key: $KEY_RO" http://loc
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "X-CredProx-Key: $KEY_RO" http://localhost:5100/
 ```
 
-```
-200
-403
-```
-
 And with no key at all:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5100/
 ```
 
+## Expected output
+
 ```
-401
+credprox-app-a
 ```
 
-## The exact config
+```
+credprox-app-b
+```
+
+The protected API echoes the `azp` claim — the Keycloak client the token was minted for.
+Two callers, two vendor accounts, zero code. The read-only caller answers `200` then
+`403`, and the keyless request answers `401`.
+
+Watch the audit records:
+
+```bash
+docker compose logs proxy | grep credprox.audit
+```
+
+```
+credprox.audit credprox.proxied_call: caller=app-a keyId=app-a-key-1 route=api vendor=api method=GET pathTemplate=/{**catch-all} status=200 latencyMs=41.2 bytes=15 credential=keycloak traceId=…
+credprox.audit credprox.proxied_call: caller=app-b …
+credprox.audit credprox.proxied_call: caller=app-readonly method=GET status=200 …
+credprox.audit credprox.rejected_call: caller=app-readonly … method=POST status=403 …
+```
+
+Records carry the credential NAME (`keycloak`), never a secret value; the caller key value
+never appears in any field even if its header is captured.
+
+## Configuration
 
 ```jsonc
 "CredProx": {
@@ -113,28 +131,30 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5100/
 The route carries `CredProx.Credential=keycloak`. `{partition}` is the whole trick: the
 token cache keys per partition too, so app-a and app-b never see each other's tokens.
 
-## Watch the audit records
+## Production notes
 
-```bash
-docker compose logs proxy | grep credprox.audit
-```
+- Caller keys must be **high-entropy random values** (128+ bits) — they are bearer secrets.
+  The registry stores them as **unsalted SHA-256 hashes**: that is a lookup index, not a
+  password store. A leaked config is only safe against offline cracking as long as the keys
+  themselves are unguessable; rotate by adding a second key entry and retiring the old one.
+- The token cache is keyed per (credential, partition), so one caller's token never serves
+  another.
+- Audit records carry the credential name and never a secret value; the caller key value
+  never appears in any field even if its header is captured.
 
-```
-credprox.audit credprox.proxied_call: caller=app-a keyId=app-a-key-1 route=api vendor=api method=GET pathTemplate=/{**catch-all} status=200 latencyMs=41.2 bytes=15 credential=keycloak traceId=…
-credprox.audit credprox.proxied_call: caller=app-b …
-credprox.audit credprox.proxied_call: caller=app-readonly method=GET status=200 …
-credprox.audit credprox.rejected_call: caller=app-readonly … method=POST status=403 …
-```
+## What just happened
 
-Records carry the credential NAME (`keycloak`), never a secret value; the caller key value
-never appears in any field even if its header is captured.
+Tracing `curl -H "X-CredProx-Key: $KEY_A" http://localhost:5100/`:
 
-## About the demo keys
-
-Caller keys must be **high-entropy random values** (128+ bits) — they are bearer secrets.
-The registry stores them as **unsalted SHA-256 hashes**: that is a lookup index, not a
-password store. A leaked config is only safe against offline cracking as long as the keys
-themselves are unguessable; rotate by adding a second key entry and retiring the old one.
+1. Caller auth hashes the key and resolves it to `app-a` (constant-time over the hash).
+2. The route's allow-list check passes (app-a has no restrictions; app-readonly's POST
+   would stop here with 403).
+3. The credential is partitioned `caller:` → partition value `app-a`; `ClientId` and
+   `ClientSecret` templates expand `{partition}` to `credprox-app-a` / its secret.
+4. CredProx fetches and caches a token **per partition** and forwards with it; the API
+   validates the JWT and echoes `azp=credprox-app-a`.
+5. The audit sink receives one record — caller, route, vendor, method, path template,
+   status, latency, bytes, credential name, trace id — after the response completes.
 
 ## Verify it
 
@@ -152,17 +172,3 @@ cd samples/PerCallerCredentials && ./smoke.sh
 The cells: both callers hit their own Keycloak account; the read-only allow-list
 (200 GET / 403 POST); keyless → silent 401; and the proxy's own audit sink writes a
 proxied_call record for app-a and app-b and a rejected_call record for app-readonly.
-
-## What just happened
-
-Tracing `curl -H "X-CredProx-Key: $KEY_A" http://localhost:5100/`:
-
-1. Caller auth hashes the key and resolves it to `app-a` (constant-time over the hash).
-2. The route's allow-list check passes (app-a has no restrictions; app-readonly's POST
-   would stop here with 403).
-3. The credential is partitioned `caller:` → partition value `app-a`; `ClientId` and
-   `ClientSecret` templates expand `{partition}` to `credprox-app-a` / its secret.
-4. CredProx fetches and caches a token **per partition** and forwards with it; the API
-   validates the JWT and echoes `azp=credprox-app-a`.
-5. The audit sink receives one record — caller, route, vendor, method, path template,
-   status, latency, bytes, credential name, trace id — after the response completes.

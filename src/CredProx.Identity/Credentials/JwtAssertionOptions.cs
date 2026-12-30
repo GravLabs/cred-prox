@@ -86,20 +86,21 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     /// <summary>
     /// The JSON field carrying the lifetime in seconds; <see langword="null"/> skips it.
     /// Default <c>expires_in</c>. Parsed as a JSON number independently of the machine
-    /// culture; a finite positive value sets the lifetime. Zero and an empty string are
-    /// ABSENT (the empty string logs one warning per credential) and fall through to
-    /// <see cref="ExpiresAtField"/> and then <see cref="DefaultLifetime"/>. A negative
-    /// non-finite, thousands-grouped or otherwise non-numeric value is a protocol violation:
-    /// it gives way to a usable <see cref="ExpiresAtField"/> expiry, but
-    /// otherwise rejects the response with nothing cached. An accepted lifetime
-    /// above 24 hours is capped to 24 hours with one warning per credential.
+    /// culture; a finite positive value sets the lifetime. Any other value gives way to a
+    /// usable <see cref="ExpiresAtField"/> expiry first; when none resolves, the rule every
+    /// token provider shares applies. Missing or JSON null falls back to
+    /// <see cref="DefaultLifetime"/> silently; <c>0</c> or an empty string falls back with one
+    /// warning per credential; a negative, non-finite, thousands-grouped or otherwise
+    /// non-numeric value is a protocol violation that rejects the response with nothing
+    /// cached. A lifetime above 24 hours is capped to 24 hours with one warning per
+    /// credential. Messages and warnings name the field as configured here.
     /// </summary>
     public string? ExpiresInField { get; set; } = "expires_in";
 
     /// <summary>
     /// The JSON field carrying an absolute expiry (GitHub App's <c>expires_at</c>)
-    /// consulted when <see cref="ExpiresInField"/> is absent or unusable (zero, negative
-    /// non-finite or unparseable). Read culture-invariantly: an offset-less text value is
+    /// consulted when <see cref="ExpiresInField"/> is absent or unusable (zero, empty,
+    /// negative, non-finite or unparseable). Read culture-invariantly: an offset-less text value is
     /// UTC (never host-local), a JSON number is epoch seconds, and a present-but-unparseable
     /// value falls back with one warning per credential. An expiry already at or before
     /// the current time is unusable — like a negative <see cref="ExpiresInField"/>, it rejects
@@ -114,8 +115,8 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     /// <see cref="ExpiresInField"/> that is zero or an empty string, and no usable
     /// <see cref="ExpiresAtField"/>. An unusable-but-invalid value (negative, non-finite
     /// thousands-grouped, non-numeric) does not fall back; it rejects the response when no
-    /// expiry field resolved. <see cref="DefaultLifetime"/> itself is never capped.
-    /// Default one hour.
+    /// expiry field resolved. <see cref="DefaultLifetime"/> itself is never capped. Must be
+    /// positive. Default one hour.
     /// </summary>
     public TimeSpan DefaultLifetime { get; set; } = TimeSpan.FromHours(1);
 

@@ -209,13 +209,13 @@ public sealed class ProviderErrorLogDisciplineTests
         reloadable.Reload();
 
         // Exactly one line: no exception object is attached, so no provider renders its
-        // text (a real provider appends every attached exception in full). The line names
-        // the failure kind — a message that still carried the binder's own text would
-        // name the missing type.
+        // text (a real provider appends every attached exception in full). A validation
+        // failure names keys and types, never values, so the line carries it: the operator
+        // sees why the edit was refused.
         var line = Assert.Single(logs);
-        Assert.Contains("failed to rebind after a configuration change (", line, StringComparison.Ordinal);
+        Assert.Contains("failed to rebind after a configuration change (OptionsValidationException: ", line, StringComparison.Ordinal);
         Assert.Contains("); keeping the previous registry.", line, StringComparison.Ordinal);
-        Assert.DoesNotContain("NoSuchType", line, StringComparison.Ordinal);
+        Assert.Contains("NoSuchType", line, StringComparison.Ordinal);
         factory.Dispose();
     }
 }

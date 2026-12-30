@@ -437,7 +437,7 @@ def main():
     tfm_sentence = (
         f"Per-TFM enumeration is single-valued: every library targets `{'`, `'.join(tfms)}` "
         "only (the maintainers' M5-gate decision, 2026-10-14: .NET 8 dropped; see "
-        "`Directory.Build.props:9` and `docs/credprox-plan.md:917`). No net8.0 assets exist "
+        "`Directory.Build.props:9` and `docs/project/credprox-plan.md:917`). No net8.0 assets exist "
         "and none are shipped, so the absence of further per-TFM tables is the fact, not an omission."
     )
 
@@ -562,7 +562,7 @@ def main():
         for (pid, ver, lic, flag), carriers in sorted(by_key.items(), key=lambda r: r[0][0].lower()):
             out.append(f"| {pid} | {ver} | {lic} | {flag} | {', '.join(sorted(carriers))} |")
         out.append("")
-        out.append("Every flag is decided in `docs/release/owner-decisions.md` or is a "
+        out.append("Every flag is decided in `docs/project/owner-decisions.md` or is a "
                    "documented verification; none is resolved by this file alone.")
         if any(f[0].lower() == "xunit.abstractions" and f[3] == "LEGACY-LICENSEURL" for f in flags):
             out.append("")
@@ -582,7 +582,7 @@ def main():
                        "every consumer of CredProx.Testing. Decided by the owner on 2026-11-28: "
                        "accepted and documented (permissive licence, form-only flag); moving "
                        "CredProx.Testing to xunit v3 is on the backlog "
-                       "(`docs/credprox-plan.md` §8.6).")
+                       "(`docs/project/credprox-plan.md` §8.6).")
     else:
         out.append("None.")
     out.append("")

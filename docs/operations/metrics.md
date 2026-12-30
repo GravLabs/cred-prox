@@ -55,7 +55,9 @@ configuration reload, naming the route id and the value — metering configurati
 cannot be served never sits inert.
 
 The `anthropic` format reads reports out of the box, both non-streaming (`usage` on the
-JSON response) and streaming (`message_start` / `message_delta` events). An SSE event with
+JSON response) and streaming (`message_start` / `message_delta` events; input tokens come
+from either, output tokens only from `message_delta`, because the count on `message_start`
+is a placeholder). An SSE event with
 no `type` field is not metered: a `usage` object on an untyped event is ignored and the
 response stays unmetered for tokens — a vendor variant that reports usage on untyped
 events registers its own `IUsageReader`; CredProx does not guess an event's kind. The
@@ -67,7 +69,11 @@ event — the default unless the caller sets `stream_options.include_usage` — 
 normally for bytes but stays unmetered for tokens. A response that carries no
 usage is counted normally but stays unmetered for tokens. The peek is bounded by
 `CredProx:Metering:MaxUsageParseBytes` (default 1 MiB): reading stops at the window, the
-caller's bytes are unaffected, and the request stays unmetered. Other vendors add tokens by
+caller's bytes are unaffected, and the request stays unmetered. A response body that still
+carries a `Content-Encoding` other than `identity` when metering sees it (gzip, br, zstd:
+for example scrubbing is off or had nothing to scrub, so nothing decoded it) is not read
+for usage at all: `credprox.requests` and the byte histograms count it, the token counters
+do not, and a warning names the route once per process. Other vendors add tokens by
 registering their own `IUsageReader` (`CredProx.Operations`, experimental) — no core change.
 
 Raising the window is not free: the non-streaming JSON reader is single-pass — every byte

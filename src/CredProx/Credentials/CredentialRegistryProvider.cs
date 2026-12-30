@@ -7,7 +7,7 @@ namespace CredProx;
 
 /// <summary>
 /// Holds the live <see cref="CredentialRegistry"/> and rebinds it when the secret source's
-/// change token fires (config reload). Rebinding
+/// change token or the host configuration's reload token fires (config reload). Rebinding
 /// recreates each credential's scoped <see cref="ISecretAccessor"/>, so a reload that adds
 /// a <c>secret:</c> reference to a credential's section takes effect without a restart —
 /// the accessor allow-lists are snapshots by design. The config-backed secret source
@@ -30,13 +30,20 @@ public sealed class CredentialRegistryProvider
     /// <param name="binder">The credential binder.</param>
     /// <param name="secretSource">The source whose change token triggers a rebind.</param>
     /// <param name="logger">Logs rebind outcomes; messages name references, never values.</param>
+    /// <param name="configuration">
+    /// The host configuration whose reload token also triggers a rebind, for hosts that replaced
+    /// <see cref="ISecretSource"/> with a source that does not watch configuration. Optional:
+    /// when null, or when the source already watches this same configuration, the secret
+    /// source's own change token stays the only trigger.
+    /// </param>
     /// <exception cref="Microsoft.Extensions.Options.OptionsValidationException">
     /// The initial bind fails — startup fails.
     /// </exception>
     internal CredentialRegistryProvider(
         CredentialBinder binder,
         ISecretSource secretSource,
-        ILogger<CredentialRegistryProvider> logger)
+        ILogger<CredentialRegistryProvider> logger,
+        IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(secretSource);
@@ -46,14 +53,13 @@ public sealed class CredentialRegistryProvider
             binder.Bind(),
             _ => binder.Bind(),
             secretSource,
-            configuration: null,
+            configuration,
             _ => logger.LogInformation("CredProx credentials rebound after a configuration change."),
-            // A binding failure can surface a provider or secret-source message, so the log
-            // carries the failure kind only: no exception object (its text lands in the log
-            // entry) and no message.
+            // The reason only where it is known to be value-free; a foreign exception logs its
+            // type alone, and the exception object never rides along (its rendering is its message).
             ex => logger.LogError(
-                "CredProx credentials failed to rebind after a configuration change ({ErrorType}); keeping the previous registry.",
-                ex.GetType().Name));
+                "CredProx credentials failed to rebind after a configuration change ({Reason}); keeping the previous registry.",
+                RebindFailure.Describe(ex)));
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>

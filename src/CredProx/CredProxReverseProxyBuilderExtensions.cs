@@ -148,41 +148,18 @@ public static class CredProxReverseProxyBuilderExtensions
 
         // response secret scrubbing — on by default (the caller never sees
         // the credential, reflected responses included); CredProx:Scrubbing:Enabled=false
-        // opts out. Unknown keys inside the section would bind to nothing — rejected.
-        ConfigKeyValidator.RejectUnknownKeysAtStartup(
-            configuration, "CredProx:Scrubbing", typeof(CredProxScrubbingOptions));
-        var scrubbingOptions = new CredProxScrubbingOptions();
-        configuration.GetSection("CredProx:Scrubbing").Bind(scrubbingOptions);
-        // FailClosed without Enabled is a contradiction — with
-        // scrubbing off nothing is ever inspected, so the fail-closed knob can refuse
-        // nothing. It used to bind silently and forward every echo; refused at startup
-        // like the Errors cap below (FailClosed is new in 0.14, no existing host hits
-        // this).
-        if (scrubbingOptions.FailClosed && !scrubbingOptions.Enabled)
-        {
-            throw new Microsoft.Extensions.Options.OptionsValidationException(
-                "CredProx", typeof(object),
-                ["CredProx:Scrubbing:FailClosed=true requires CredProx:Scrubbing:Enabled=true — with scrubbing disabled nothing is inspected, so fail-closed can refuse nothing. Set CredProx:Scrubbing:Enabled=true, or remove the FailClosed setting."]);
-        }
-
+        // opts out. Unknown keys inside the section would bind to nothing, and FailClosed
+        // without Enabled could refuse nothing — both refuse startup.
+        var scrubbingOptions = ConfigSectionBinder.BindAtStartup(
+            configuration, "CredProx:Scrubbing", new CredProxScrubbingOptionsValidator());
         services.TryAddSingleton(scrubbingOptions);
 
         // vendor error normalisation — on by default, the caller's error
         // payload preserved in the vendor_detail member; CredProx:Errors:Enabled=false
         // opts out globally, route metadata CredProx.ErrorNormalisation="off" per route.
-        // Unknown keys inside the section would bind to nothing — rejected. A
-        // non-positive cap would mean "normalise nothing" by a confusing route; refused
-        // at startup instead.
-        ConfigKeyValidator.RejectUnknownKeysAtStartup(
-            configuration, "CredProx:Errors", typeof(CredProxErrorsOptions));
-        var errorsOptions = new CredProxErrorsOptions();
-        configuration.GetSection("CredProx:Errors").Bind(errorsOptions);
-        if (errorsOptions.MaxNormalisedBodyBytes <= 0)
-        {
-            throw new Microsoft.Extensions.Options.OptionsValidationException(
-                "CredProx", typeof(object), ["CredProx:Errors:MaxNormalisedBodyBytes must be greater than 0."]);
-        }
-
+        // Unknown keys inside the section and a non-positive cap refuse startup.
+        var errorsOptions = ConfigSectionBinder.BindAtStartup(
+            configuration, "CredProx:Errors", new CredProxErrorsOptionsValidator());
         services.TryAddSingleton(errorsOptions);
 
         // The audit recorder: always resolvable so the transform
@@ -208,7 +185,8 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddSingleton(sp => new DestinationRegistryProvider(
             sp.GetRequiredService<DestinationBinder>(),
             sp.GetRequiredService<ISecretSource>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DestinationRegistryProvider>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DestinationRegistryProvider>>(),
+            configuration));
         services.AddTransient(sp => sp.GetRequiredService<DestinationRegistryProvider>().Current);
 
         services.TryAddSingleton(sp => new ConnectionBinder(
@@ -218,7 +196,8 @@ public static class CredProxReverseProxyBuilderExtensions
         services.TryAddSingleton(sp => new ConnectionRegistryProvider(
             sp.GetRequiredService<ConnectionBinder>(),
             sp.GetRequiredService<ISecretSource>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConnectionRegistryProvider>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConnectionRegistryProvider>>(),
+            configuration));
         services.AddTransient(sp => sp.GetRequiredService<ConnectionRegistryProvider>().Current);
 
         // The kill switch: clusters and callers taken out of service by config

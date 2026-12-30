@@ -194,9 +194,61 @@ public sealed class CallerRebindSurvivorTests
         });
         token.Fire();
 
-        Assert.Contains(
-            "CredProx callers failed to rebind after a configuration change; keeping the previous registry.",
-            logs);
+        // The validation failures name keys, never values, so the line carries them; the
+        // exception object never rides along.
+        Assert.Contains(logs, static line =>
+            line!.StartsWith("CredProx callers failed to rebind after a configuration change (OptionsValidationException: ", StringComparison.Ordinal)
+            && line.EndsWith("); keeping the previous registry.", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs, static line =>
+            line!.StartsWith("Microsoft.Extensions.Options.OptionsValidationException", StringComparison.Ordinal));
         Assert.Equal("app-a", provider.Current.Get("app-a").CallerId);
+    }
+
+    [Fact]
+    public void RebindFailure_ForeignException_LogsTheTypeOnly()
+    {
+        // A host contributor's own exception (here an HTTP failure whose message echoes a
+        // value) refuses the rebind; its message is not CredProx's to vouch for, so the log
+        // names the type and nothing else.
+        var source = new MutableSource();
+        source.Provider.SetData(new Dictionary<string, string?>
+        {
+            ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
+            ["CredProx:Callers:app-a:Keys:0:KeyHash"] = "sha256:" + new string('a', 64),
+        });
+        var config = new ConfigurationBuilder().Add(source).Build();
+        var binder = new CallerBinder(
+            config,
+            new SecretAccessorFactory(new ConfigurationSecretSource(config)),
+            [new CallerKeyRules()]);
+        var logs = new List<string?>();
+        var token = new ManualChangeToken();
+        var contributor = new FailingOnRebindContributor();
+        var provider = new CallerRegistryProvider(
+            binder,
+            [contributor],
+            configuration: null,
+            new StubSecretSource(token),
+            new LoggerFactory([new CapturingLoggerProvider(logs)]).CreateLogger<CallerRegistryProvider>());
+
+        contributor.Fail = true;
+        token.Fire();
+
+        Assert.Contains(
+            "CredProx callers failed to rebind after a configuration change (HttpRequestException); keeping the previous registry.",
+            logs);
+        Assert.DoesNotContain(logs, static line => line!.Contains(FailingOnRebindContributor.FakeSecret, StringComparison.Ordinal));
+        Assert.Equal("app-a", provider.Current.Get("app-a").CallerId);
+    }
+
+    private sealed class FailingOnRebindContributor : ICallerRegistryContributor
+    {
+        public const string FakeSecret = "fake-secret-7731";
+
+        public bool Fail { get; set; }
+
+        public object Contribute(CallerRegistry registry) => Fail
+            ? throw new HttpRequestException($"upstream rejected token {FakeSecret}")
+            : new object();
     }
 }

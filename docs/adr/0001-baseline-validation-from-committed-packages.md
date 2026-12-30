@@ -112,7 +112,7 @@ prep (2026-11-25, owner release approval d-9ce00ea4): those registry-served `0.1
 bytes — all six, sha256 verified 6/6 equal to the published artifacts recorded in
 PUBLISHING.md's release history — replace the `0.15.0` set, whose entries are in git
 history at that commit. `0.15.2` rotated at the `0.16.0` prep (2026-12-01, owner
-decision 8 in `docs/release/owner-decisions.md`): those registry-served `0.15.2` bytes —
+decision 8 in `docs/project/owner-decisions.md`): those registry-served `0.15.2` bytes —
 all six, downloaded through a scratch restore with an isolated cache and sha256 verified
 6/6 equal to the pushed artifacts recorded in PUBLISHING.md's release history, then
 disclosure-scanned member by member (no home path, no internal reference id, no private

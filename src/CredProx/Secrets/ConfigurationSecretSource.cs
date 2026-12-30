@@ -104,7 +104,9 @@ internal sealed class ConfigurationSecretSource : ISecretSource, IConfigurationB
         // file failed to load, the live configuration is partial - capturing it would push
         // gutted values into the snapshot the kept registries resolve. The previous snapshot
         // stands until the file loads cleanly again.
-        if (_completeness.ShouldHold())
+        // Check, read, check again: a file failing while the values are read leaves them
+        // partial, and that capture is discarded.
+        if (!_completeness.BeginBind(out var completenessStamp))
         {
             return;
         }
@@ -118,6 +120,11 @@ internal sealed class ConfigurationSecretSource : ISecretSource, IConfigurationB
         foreach (var child in _configuration.GetSection(SecretsSection).GetChildren())
         {
             captured[child.Key] = child.Value;
+        }
+
+        if (!_completeness.BindStillValid(completenessStamp))
+        {
+            return;
         }
 
         _captured = captured.ToImmutable();

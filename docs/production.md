@@ -6,7 +6,8 @@ Written for operators. Every name below is a real option, config key, meter or m
 call in this page stops existing at source. For rotating credentials see
 [docs/operations/credential-rotation.md](operations/credential-rotation.md); for the usage
 meter instruments and tags see [docs/operations/metrics.md](operations/metrics.md); for version
-steps see [docs/upgrading.md](upgrading.md).
+steps see [docs/upgrading.md](upgrading.md); for the machine, network and process hardening
+around the host see [docs/secure-hosting.md](secure-hosting.md).
 
 ## 1. Hosting
 
@@ -101,6 +102,9 @@ steps see [docs/upgrading.md](upgrading.md).
   With `CredProx:Health:Enabled=false` neither the probe loop nor the check is registered —
   off means off (ADR-0006). `CredProx:Health:ProbeInterval` (default 5 min) and
   `CredProx:Health:CertWarningDays` (default 30) bound the loop and the expiry warning.
+  `CredProx:Health:ProbeTimeout` (default 10 s) bounds each probe: one that has not
+  answered by then is reported Unhealthy ("the probe timed out after 10 s") and the round
+  moves on, so a hanging token endpoint cannot freeze `/health` at its last result.
 - One meter scope: meter name **`CredProx`** (version 0.1.0), instrumented:
   `credprox.token.cache` (hit|miss), `credprox.token.fetches` (success|failure),
   `credprox.token.fetch.duration` (seconds), `credprox.caller_throttle.rejections` (429s),
@@ -219,6 +223,18 @@ steps see [docs/upgrading.md](upgrading.md).
   rate limits against N times the single-instance fetch rate before scaling out
   (`tests/CredProx.Tests/InMemoryTokenCacheTests.cs` pins single-flight and expiry
   inside one instance; multi-instance behaviour is not tested — measure your own).
+- **One token-lifetime rule for every token provider.** `OAuthClientCredentials`,
+  `TokenExchange` and `JwtAssertion` read the response's `expires_in` (RFC 6749 §5.1:
+  recommended, a lifetime in seconds; the field name is configurable where the type has
+  `ExpiresInField`, and messages name the configured field). Absent or JSON null: the
+  credential's `DefaultLifetime`, silently. `0` or an empty string: `DefaultLifetime`
+  with one warning per credential. Negative, non-finite (`Infinity`, `NaN`),
+  thousands-grouped (`"1,000"`) or any other non-numeric string: the response is rejected
+  (`credprox.credential_unavailable`, nothing cached). Over 24 hours: capped at 24 hours
+  with one warning per credential, and that includes `JwtAssertion`'s absolute
+  `ExpiresAtField` and the Azure `TokenCredential` type's absolute `ExpiresOn`.
+  `JwtAssertion` consults a usable `ExpiresAtField` before applying the rule to an
+  unusable `expires_in`. `DefaultLifetime` must be positive and is never capped.
 - **Refresh timing is identical in every instance and unjittered.** Defaults:
   refresh at 80 % of lifetime (`RefreshFraction`) with a 30 s `Skew`, and a failed
   fetch remembered for a 5 s `NegativeCacheTtl` (`TokenCacheOptions`). These are
@@ -279,13 +295,15 @@ steps see [docs/upgrading.md](upgrading.md).
   held, and a provider registered after `AddCredProx` is named at startup as not protected. What the hold does **not** cover: other
   consumers of the same file - the host's own `IOptionsMonitor` bindings and any other library
   reading it rebind from the cleared data. Keep host settings that must survive a broken file
-  out of that file, or apply the same hold pattern there. Callers additionally watch the configuration reload
-  token when their secret source does not already cover the configuration
-  (`CallerRegistryProvider`): a host that replaces the secret source with one
-  that does not fire on configuration reload therefore still sees config-only
-  edits land for Callers — the four others (Credentials, KillSwitch,
-  Destinations, Connections) rebind only on the source's change token and would
-  need a source that fires, or a restart, in that shape.
+  out of that file, or apply the same hold pattern there. All five registries additionally
+  watch the configuration reload token when their secret source does not already cover the
+  configuration: a host that replaces the secret source with one that does not fire on
+  configuration reload therefore still sees configuration edits land for every area, and a
+  configuration-backed host still rebinds each registry once per reload. A refused rebind
+  logs one Error per registry with the reason when it is known to be value-free (the
+  validation failures, or a CredProx exception's message, both naming keys and ids only) and
+  only the exception type for anything else (a host secret source, IO, the runtime), whose
+  message can carry values.
   Everything else is read once at startup: `CredProx:Scrubbing`, `CredProx:Errors`,
   `CredProx:Audit`, `CredProx:Health`, `CredProx:Throttling`, `CredProx:Resilience`,
   `CredProx:CallerAuth` and `CredProx:CallerToken` — changing those across a fleet
@@ -339,11 +357,22 @@ cleared data; keep host settings that must survive a broken file in another
 file.
 
 You can still add your own `OnLoadException` handler — CredProx keeps and
-calls yours. Never set `context.Ignore`: by the time the callback runs the
-provider has ALREADY cleared the file's data, and letting the reload through
-fires the change token against a configuration missing the whole file. If your
-handler does set `Ignore`, that is your call and CredProx steps back from the
-hold for it. `tests/CredProx.Tests/ConfigurationCompletenessHoldTests.cs`
+calls yours, and a handler you assign after CredProx armed is chained onto
+again at the next configuration change (until then, the hold still engages on
+the cleared data itself). Setting `context.Ignore = true` does not bypass the
+hold: `Ignore` only stops the exception. By the time the callback runs the
+provider has ALREADY cleared the file's data, and the reload it lets through
+fires the change token against a configuration missing the whole file, so
+CredProx records the failure and holds exactly as without `Ignore`, keeping the
+last good registries, secrets and routes. That reload does not count as a
+recovery; the next clean load of the file releases the hold.
+
+A required file (`optional: false`) that reloads on change and is deleted at
+runtime also holds, until its data is loaded again: .NET reloads a deleted
+file as empty without an error. The file reappearing on disk is not enough on
+its own; if the watcher misses the recopy, CredProx reloads that provider once
+itself (logged at Information) and releases after that load. A file with `reloadOnChange: false` never reloads, so it
+keeps its data and its absence from disk does not hold. `tests/CredProx.Tests/ConfigurationCompletenessHoldTests.cs`
 asserts all of it — hold, recovery, two files recovering one at a time, host
 handlers, callback order, chained roots, late-added files;
 `tests/CredProx.Tests/YarpRouteTableCompletenessHoldTests.cs` covers the route

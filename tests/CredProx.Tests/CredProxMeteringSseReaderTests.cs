@@ -74,10 +74,31 @@ public sealed class CredProxMeteringSseReaderTests
         Assert.Null(output);
 
         // Cumulative output: a zero that arrives after a positive does not overwrite it.
-        var kept = Feed(new AnthropicSseUsageReader(), StartEvent + "\n\n"
+        var kept = Feed(new AnthropicSseUsageReader(), StartEvent + "\n\n" + DeltaEvent + "\n\n"
             + "data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":0}}\n\n");
         Assert.Equal(100, kept.In);
-        Assert.Equal(1, kept.Out);
+        Assert.Equal(25, kept.Out);
+    }
+
+    [Fact]
+    public void StreamCutOffBeforeMessageDelta_LeavesOutputUnmetered()
+    {
+        // message_start's output_tokens is a placeholder, not a count: a stream that ends
+        // (or passes the parse window) before any message_delta records input only.
+        var (input, output) = Feed(new AnthropicSseUsageReader(), StartEvent + "\n\n"
+            + """data: {"type":"content_block_delta","delta":{"text":"hi"}}""" + "\n\n");
+        Assert.Equal(100, input);
+        Assert.Null(output);
+    }
+
+    [Fact]
+    public void InputTokensOnMessageDelta_AreStillRead()
+    {
+        // Only the output side is restricted; input reported on message_delta still counts.
+        var (input, output) = Feed(new AnthropicSseUsageReader(),
+            """data: {"type":"message_delta","usage":{"input_tokens":12,"output_tokens":3}}""" + "\n\n");
+        Assert.Equal(12, input);
+        Assert.Equal(3, output);
     }
 
     [Fact]

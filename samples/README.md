@@ -1,8 +1,9 @@
 # CredProx examples
 
-Each example is a small, runnable ASP.NET Core host with its own README: what it
-demonstrates, what you need, the exact config, and a `curl` showing the request **without**
-a credential going in and the upstream receiving one. Vendor integrations are **config
+Each example is a small, runnable ASP.NET Core host with its own README in one shape:
+what it shows, when to use it, how to run it, the expected output, the exact config, and
+production notes — including a `curl` showing the request **without** a credential going
+in and the upstream receiving one. Vendor integrations are **config
 only**, with no vendor-specific C#.
 
 One rule about Docker: on every page except the three Keycloak ones,

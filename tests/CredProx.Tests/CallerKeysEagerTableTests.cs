@@ -433,7 +433,7 @@ public sealed class CallerKeysEagerTableTests
         var accessorFactory = new SecretAccessorFactory(source);
         var registry = new CallerBinder(config, accessorFactory, []).Bind();
         var contributor = new CallerKeyTableContributor(config, accessorFactory);
-        var ex = Assert.Throws<InvalidOperationException>(() => contributor.Contribute(registry));
+        var ex = Assert.Throws<CallerKeyBindException>(() => contributor.Contribute(registry));
         Assert.Contains("acme", ex.Message, StringComparison.Ordinal);
         Assert.Contains("k1", ex.Message, StringComparison.Ordinal);
         Assert.Contains("(source exception InvalidOperationException)", ex.Message, StringComparison.Ordinal);
@@ -613,7 +613,7 @@ public sealed class CallerKeysEagerTableTests
         var registry = new CallerBinder(config, accessorFactory, []).Bind();
         var contributor = new CallerKeyTableContributor(config, accessorFactory);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => contributor.Contribute(registry));
+        var ex = Assert.Throws<CallerKeyBindException>(() => contributor.Contribute(registry));
 
         Assert.Contains("acme", ex.Message, StringComparison.Ordinal);
         Assert.Contains("k1", ex.Message, StringComparison.Ordinal);
@@ -638,7 +638,7 @@ public sealed class CallerKeysEagerTableTests
         var registry = new CallerBinder(config, accessorFactory, []).Bind();
         var contributor = new CallerKeyTableContributor(config, accessorFactory);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => contributor.Contribute(registry));
+        var ex = Assert.Throws<CallerKeyBindException>(() => contributor.Contribute(registry));
 
         Assert.Contains("acme", ex.Message, StringComparison.Ordinal);
         Assert.Contains("k1", ex.Message, StringComparison.Ordinal);
@@ -661,7 +661,7 @@ public sealed class CallerKeysEagerTableTests
         var registry = new CallerBinder(config, accessorFactory, []).Bind();
         var contributor = new CallerKeyTableContributor(config, accessorFactory);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => contributor.Contribute(registry));
+        var ex = Assert.Throws<CallerKeyBindException>(() => contributor.Contribute(registry));
 
         Assert.Contains("acme", ex.Message, StringComparison.Ordinal);
         Assert.Contains("k1", ex.Message, StringComparison.Ordinal);
@@ -685,7 +685,7 @@ public sealed class CallerKeysEagerTableTests
         var registry = new CallerBinder(config, accessorFactory, []).Bind();
         var contributor = new CallerKeyTableContributor(config, accessorFactory);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => contributor.Contribute(registry));
+        var ex = Assert.Throws<CallerKeyBindException>(() => contributor.Contribute(registry));
 
         Assert.Contains("acme", ex.Message, StringComparison.Ordinal);
         Assert.Contains("k1", ex.Message, StringComparison.Ordinal);

@@ -181,6 +181,47 @@ public sealed class CallerTokenOptionsTests
     }
 
     [Fact]
+    public void TwoProblems_AreBothReportedInOneRefusal()
+    {
+        // A missing Audience and an unusable MaxTokenAge are refused together, each with
+        // its own message, so the operator fixes the section in one pass.
+        var services = new ServiceCollection();
+        var config = Config(
+            Row("CredProx:CallerToken:Authority", "https://login.microsoftonline.com/tenant-id/v2.0"),
+            Row("CredProx:CallerToken:MaxTokenAge", "15"));
+
+        var ex = Assert.Throws<OptionsValidationException>(
+            () => services.AddCredProxCallerTokenAuthentication(config));
+
+        Assert.Equal(
+            [
+                "The CallerToken section requires 'Audience' — a caller token minted for any other API "
+                    + "would otherwise pass.",
+                "The CallerToken section sets 'MaxTokenAge' to '15.00:00:00', which is not a usable maximum "
+                    + "token age — it must be greater than zero and less than 24 h. Write the value as "
+                    + "d.HH:mm:ss; a bare number is read as days, so 15 minutes is '00:15:00'.",
+            ],
+            ex.Failures);
+    }
+
+    [Fact]
+    public void MissingAuthority_UnderTheOfflineOptOut_IsReportedOnce()
+    {
+        // The opt-out check reads the Authority; with none set, the missing-Authority
+        // failure already says what to fix, so no second message about the same key.
+        var services = new ServiceCollection();
+        var config = Config(
+            Row("CredProx:CallerToken:Audience", "api://credprox"),
+            Row("CredProx:CallerToken:RequireHttpsMetadata", "false"));
+
+        var ex = Assert.Throws<OptionsValidationException>(
+            () => services.AddCredProxCallerTokenAuthentication(config));
+
+        var failure = Assert.Single(ex.Failures);
+        Assert.StartsWith("The CallerToken section requires 'Authority'", failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UnknownKey_FailsRegistration_NamingTheKey()
     {
         // shape: "Audiencee" must not silently keep the (refused) default — the whole
@@ -196,10 +237,42 @@ public sealed class CallerTokenOptionsTests
 
         // Full text: the unknown key named AND the known-key guidance — half a message
         // reads like a different mistake.
-        Assert.Contains(
-            ex.Failures,
-            f => f.Contains("'Audiencee'", StringComparison.Ordinal)
-                && f.Contains("Audience", StringComparison.Ordinal));
+        var failure = Assert.Single(ex.Failures);
+        Assert.Equal(
+            "The 'CredProx:CallerToken' section declares the unknown configuration key 'Audiencee' under "
+                + "'CredProx:CallerToken'. Known keys at that level: Audience, Authority, ClientClaimNames, "
+                + "MaxTokenAge, RequireHttpsMetadata, ScopeClaimNames. An unknown key is ignored by the binder, "
+                + "which would silently drop the setting it was meant to control — fix the spelling or remove "
+                + "the key.",
+            failure);
+    }
+
+    [Fact]
+    public void SeveralUnknownKeys_AreAllReportedAtOnce_WithoutTheirValues()
+    {
+        // One refusal names every unknown key, so the operator fixes the section in one
+        // pass; only key paths appear, never the values written under them.
+        var services = new ServiceCollection();
+        var config = Config(
+            Row("CredProx:CallerToken:Authority", "https://login.microsoftonline.com/tenant-id/v2.0"),
+            Row("CredProx:CallerToken:Audience", "api://credprox"),
+            Row("CredProx:CallerToken:Audiencee", "value-must-not-leak-1"),
+            Row("CredProx:CallerToken:ForwardDefault", "value-must-not-leak-2"),
+            Row("CredProx:CallerToken:Authority:Foo", "value-must-not-leak-3"),
+            Row("CredProx:CallerToken:ClientClaimNames:primary", "value-must-not-leak-4"));
+
+        var ex = Assert.Throws<OptionsValidationException>(
+            () => services.AddCredProxCallerTokenAuthentication(config));
+
+        Assert.Equal(4, ex.Failures.Count());
+        Assert.Contains(ex.Failures, f => f.Contains("unknown configuration key 'Audiencee'", StringComparison.Ordinal));
+
+        // An authentication base member is set in code, never from this section.
+        Assert.Contains(ex.Failures, f => f.Contains("unknown configuration key 'ForwardDefault'", StringComparison.Ordinal));
+        Assert.Contains(ex.Failures, f => f.Contains("nested block under 'Authority'", StringComparison.Ordinal));
+        Assert.Contains(ex.Failures, f => f.Contains("'ClientClaimNames:primary' inside the list", StringComparison.Ordinal));
+        Assert.DoesNotContain("value-must-not-leak", ex.Message, StringComparison.Ordinal);
+        Assert.All(ex.Failures, f => Assert.DoesNotContain("value-must-not-leak", f, StringComparison.Ordinal));
     }
 
     [Fact]

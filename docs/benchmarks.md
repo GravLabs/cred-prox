@@ -301,3 +301,9 @@ run after the change, on a heavily loaded host, measured `Metered` at 11,401 B,
 `MeteredUsage` at 20,810 B and `OpsNoMetering` at 11,041 B, each at or below the 0.18.1
 baseline plus the +32 B allowance. The baseline rotates to the `0.19.0` bytes at the
 post-publish refresh, so the next release gate should read these arms about 40 B lower.
+
+BDN's single-iteration allocation figure varies by up to about 80 B per op on the
+loopback arms on a loaded host, so a gate that fails on a few tens of bytes is noise,
+not a regression: the 0.20.0 gate was decided with a 10,000-op x 5 probe, which showed
+every CredProx arm at or below the 0.19.0 baseline. The benchmark baseline rotates to
+the `0.20.0` bytes at the post-publish refresh.

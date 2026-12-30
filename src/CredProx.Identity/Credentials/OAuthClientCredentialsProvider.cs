@@ -20,7 +20,9 @@ namespace CredProx;
 /// violations, nothing cached), as is any other non-empty string that is not a number. An absent,
 /// empty or zero <c>expires_in</c>, or one that is neither a number nor a string, falls back to
 /// <see cref="OAuthClientCredentialsOptions.DefaultLifetime"/>
-/// (zero and empty each log one warning per credential). String <c>expires_in</c> parses with the canonical
+/// (zero and empty each log one warning per credential), and a lifetime over 24 hours is
+/// capped at 24 hours with one warning per credential: the lifetime rule every token
+/// provider shares. String <c>expires_in</c> parses with the canonical
 /// JSON-number grammar (<see cref="NumberStyles.Float"/>, <see cref="CultureInfo.InvariantCulture"/>)
 /// so the cached lifetime never depends on the machine's current culture. Error messages
 /// never contain secret values or response bodies. <c>TokenEndpoint</c>, <c>ClientId</c>
@@ -57,11 +59,11 @@ public sealed class OAuthClientCredentialsProvider : ICredentialProvider<OAuthCl
     {
     }
 
-    /// <summary>Creates the provider with logging for the <c>expires_in: 0</c> fallback.</summary>
+    /// <summary>Creates the provider with logging for the lifetime notices.</summary>
     /// <param name="cache">The token cache keyed by <c>(credential, partition)</c>.</param>
     /// <param name="httpClientFactory">The factory for token-endpoint clients.</param>
     /// <param name="time">The time source for expiry decisions.</param>
-    /// <param name="logger">Logs the zero-lifetime fallback once per credential.</param>
+    /// <param name="logger">Logs the zero, empty and capped lifetime notices once per credential.</param>
     public OAuthClientCredentialsProvider(
         ITokenCache cache,
         IHttpClientFactory httpClientFactory,
@@ -232,7 +234,7 @@ public sealed class OAuthClientCredentialsProvider : ICredentialProvider<OAuthCl
         // value stamps would serve a guaranteed vendor 401. The empty string and zero are how
         // some IdPs say "no stated expiry": DefaultLifetime, with one warning per credential.
         var (kind, seconds) = VendorLifetime.Classify(expiresIn);
-        if (VendorLifetime.Rejection(kind, $"The OAuth token endpoint for credential '{credentialName}'") is { } rejection)
+        if (VendorLifetime.Rejection(kind, $"The OAuth token endpoint for credential '{credentialName}'", "expires_in") is { } rejection)
         {
             throw rejection;
         }

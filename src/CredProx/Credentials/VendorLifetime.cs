@@ -4,8 +4,14 @@ using System.Text.Json;
 namespace CredProx;
 
 /// <summary>
-/// Reads a vendor-stated token lifetime. Each provider decides which kinds reject, warn or
-/// fall back; this type only says what the value is and applies the 24-hour cap.
+/// The one token-lifetime rule every token provider follows (RFC 6749 §5.1: <c>expires_in</c>
+/// is recommended and counts seconds). Absent means the configured DefaultLifetime, silently.
+/// Zero and the empty string mean the same, with one warning per credential, because some
+/// IdPs send them for "no stated expiry". Negative, non-finite, thousands-grouped and other
+/// non-numeric values are protocol violations and reject the response. Anything over
+/// 24 hours, relative or absolute, is capped at 24 hours with one warning per credential.
+/// This type classifies the value, applies the cap and builds the rejection; each provider
+/// logs its own warnings.
 /// </summary>
 internal static class VendorLifetime
 {
@@ -70,21 +76,32 @@ internal static class VendorLifetime
     }
 
     /// <summary>
-    /// The rejection for a kind the OAuth-grammar providers refuse (grouped, other invalid
-    /// strings, non-finite and negative values), or null for a kind they accept.
-    /// <paramref name="subject"/> starts the message, which names the field and the
-    /// credential id, never the value or the token.
+    /// Caps an absolute <paramref name="expiresAt"/> at <paramref name="now"/> plus
+    /// <see cref="MaxLifetime"/>, for sources that state an expiry instant rather than a
+    /// lifetime.
     /// </summary>
-    internal static InvalidOperationException? Rejection(LifetimeKind kind, string subject) => kind switch
+    internal static DateTimeOffset CapAbsolute(DateTimeOffset expiresAt, DateTimeOffset now, out bool capped)
+    {
+        capped = expiresAt - now > MaxLifetime;
+        return capped ? now + MaxLifetime : expiresAt;
+    }
+
+    /// <summary>
+    /// The rejection for a kind the rule refuses (grouped, other invalid strings, non-finite
+    /// and negative values), or null for a kind it accepts. <paramref name="subject"/> starts
+    /// the message and <paramref name="field"/> is the response field as configured; the
+    /// message names the field and the credential id, never the value or the token.
+    /// </summary>
+    internal static InvalidOperationException? Rejection(LifetimeKind kind, string subject, string field) => kind switch
     {
         LifetimeKind.Grouped => new InvalidExpiresInRejectedException(
-            $"{subject} returned a thousands-grouped 'expires_in' value; the token response was rejected."),
+            $"{subject} returned a thousands-grouped '{field}' value; the token response was rejected."),
         LifetimeKind.Invalid => new InvalidExpiresInRejectedException(
-            $"{subject} returned an unusable 'expires_in' string; the token response was rejected."),
+            $"{subject} returned an unusable '{field}' string; the token response was rejected."),
         LifetimeKind.NonFinite => new InvalidExpiresInRejectedException(
-            $"{subject} returned a non-finite 'expires_in' value; the token response was rejected."),
+            $"{subject} returned a non-finite '{field}' value; the token response was rejected."),
         LifetimeKind.Negative => new NegativeExpiresInRejectedException(
-            $"{subject} returned a negative 'expires_in' value; the token response was rejected."),
+            $"{subject} returned a negative '{field}' value; the token response was rejected."),
         _ => null,
     };
 

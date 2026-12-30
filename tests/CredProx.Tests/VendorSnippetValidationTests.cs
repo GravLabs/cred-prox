@@ -89,7 +89,7 @@ public sealed class VendorSnippetValidationTests
             .ToArray();
 
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "docs", "credprox-plan.md")))
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CredProx.slnx")))
         {
             root = root.Parent;
         }
@@ -292,7 +292,7 @@ public sealed class VendorSnippetValidationTests
     private static string VendorsDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "docs", "credprox-plan.md")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CredProx.slnx")))
         {
             dir = dir.Parent;
         }

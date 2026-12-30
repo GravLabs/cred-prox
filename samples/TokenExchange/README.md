@@ -1,6 +1,6 @@
 # TokenExchange: the caller's user token, exchanged per user for a downstream token
 
-## What it demonstrates
+## What it shows
 
 The `TokenExchange` credential type in `Rfc8693` mode against a **real
 Keycloak**: a caller presents a user token minted for the proxy (`aud credprox-proxy`),
@@ -22,17 +22,25 @@ Four properties the smoke checks:
 - **the caller key is still required** — a valid user token without it is 401.
 - **the inbound token sent straight to the downstream is refused** — wrong audience.
 
-## What you need
+## When to use it
 
-Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
+- Your callers hold **user tokens** (minted for the proxy) and the downstream needs a
+  token minted for *it* — the classic RFC 8693 token-exchange shape.
+- You want the exchange **per user**, cached per user, with a downstream 401
+  invalidating exactly that user's entry and nobody else's.
+- You want the inbound token validated (signature, issuer, audience, lifetime) before
+  anything leaves the proxy, and the downstream's own audience check to prove the
+  inbound token never reaches it.
+
+## Run it
+
+You need Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
 builds the sample's proxy and stand-in images from the repo tree
 (`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
 Keycloak 26 runs locally with an imported realm (standard token exchange is
 built in since 26.2). Users `alice`/`alice` and
 `bob`/`bob`; every secret here is a throwaway demo value inside containers that exist
 only for this example.
-
-## Run it
 
 ```bash
 cd samples/TokenExchange
@@ -56,12 +64,7 @@ curl -s -H "X-CredProx-Key: e14a7c3f9b2d48015ae6c8b4d7f29e53" \
      -H "Authorization: Bearer $ALICE" http://localhost:5092/
 ```
 
-```
-alice|credprox-proxy
-```
-
-`alice` is the user from the validated inbound token; `credprox-proxy` is the
-authorized party of the **exchanged** token. Bob gets his own:
+Bob gets his own:
 
 ```bash
 BOB=$(curl -s -X POST -d "grant_type=password" -d "client_id=credprox-frontend" \
@@ -72,18 +75,10 @@ curl -s -H "X-CredProx-Key: e14a7c3f9b2d48015ae6c8b4d7f29e53" \
      -H "Authorization: Bearer $BOB" http://localhost:5092/
 ```
 
-```
-bob|credprox-proxy
-```
-
 The inbound token is useless at the downstream directly — its audience is the proxy:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $ALICE" http://localhost:5102/
-```
-
-```
-401
 ```
 
 And a valid user token without the caller key never reaches the exchange:
@@ -92,11 +87,18 @@ And a valid user token without the caller key never reaches the exchange:
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $ALICE" http://localhost:5092/
 ```
 
+## Expected output
+
 ```
-401
+alice|credprox-proxy
 ```
 
-## The exact config
+`alice` is the user from the validated inbound token; `credprox-proxy` is the
+authorized party of the **exchanged** token. Bob's call answers `bob|credprox-proxy`.
+The inbound token at the downstream directly answers `401` (wrong audience), and a
+valid user token without the caller key answers `401` before the exchange.
+
+## Configuration
 
 ```jsonc
 "CredProx": {
@@ -151,25 +153,16 @@ that user's entry.
   scope uses) — without it the tokens have no `sub` and CredProx correctly refuses them
   (`missing-subject`).
 
-## Verify it
+## Production notes
 
-One cell per check, driving the real proxy over real sockets from
-`tests/CredProx.SampleSmokes`. Keycloak and the protected API run as containers from
-`docker-compose.yml` — the API must resolve the realm's advertised issuer URLs, which
-only the compose network provides; the proxy runs as a host process with
-`ASPNETCORE_ENVIRONMENT=Development`, whose `appsettings.Development.json` points it at
-the exposed ports while the stable `KC_HOSTNAME` issuer keeps its value:
-
-```bash
-dotnet test tests/CredProx.SampleSmokes --filter Sample=TokenExchange
-# or the one-line wrapper:
-cd samples/TokenExchange && ./smoke.sh
-```
-
-The cells check that alice and bob each get their own exchanged downstream token, that a
-forged (HS256, attacker-secret) inbound token gets `401 credprox.inbound_token_invalid`
-with no exchange attempted (401 not 502), that a keyless request gets 401, and that the
-inbound token is refused by the downstream audience check.
+- Keep `RequireHttpsMetadata` at its default `true` in production: the JWKS document is
+  the key material that validates inbound user tokens.
+- `InboundAudience` is mandatory — inbound tokens must be minted for THIS proxy; a
+  token for another audience is refused before the exchange.
+- The exchanged token replaces `Authorization` — the inbound token never leaves the
+  proxy.
+- A downstream 401 invalidates exactly that user's cache entry (the provider recorded
+  `CachePartition`), not everyone's.
 
 ## What just happened
 
@@ -189,3 +182,23 @@ Tracing `curl -H "X-CredProx-Key: …" -H "Authorization: Bearer $ALICE" http://
    validates its own audience and echoes `alice|credprox-proxy`.
 5. On a downstream 401, the refresh handler invalidates exactly alice's cache entry
    (the provider recorded `CachePartition`), not everyone's.
+
+## Verify it
+
+One cell per check, driving the real proxy over real sockets from
+`tests/CredProx.SampleSmokes`. Keycloak and the protected API run as containers from
+`docker-compose.yml` — the API must resolve the realm's advertised issuer URLs, which
+only the compose network provides; the proxy runs as a host process with
+`ASPNETCORE_ENVIRONMENT=Development`, whose `appsettings.Development.json` points it at
+the exposed ports while the stable `KC_HOSTNAME` issuer keeps its value:
+
+```bash
+dotnet test tests/CredProx.SampleSmokes --filter Sample=TokenExchange
+# or the one-line wrapper:
+cd samples/TokenExchange && ./smoke.sh
+```
+
+The cells check that alice and bob each get their own exchanged downstream token, that a
+forged (HS256, attacker-secret) inbound token gets `401 credprox.inbound_token_invalid`
+with no exchange attempted (401 not 502), that a keyless request gets 401, and that the
+inbound token is refused by the downstream audience check.

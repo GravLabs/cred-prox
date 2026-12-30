@@ -211,7 +211,7 @@ public sealed class ToolsConfigBindingGuardTests
     private static string RepoFile(string relativePath)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "docs", "credprox-plan.md")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CredProx.slnx")))
         {
             dir = dir.Parent;
         }

@@ -69,6 +69,13 @@ internal abstract class SseUsageReader(CredProxMeteringOptions? options) : IUsag
     /// </summary>
     protected abstract bool TryGetTrustedUsage(JsonElement root, out JsonElement usage);
 
+    /// <summary>
+    /// Whether the usage object found in this event may report output tokens. A provider
+    /// whose stream opens with a placeholder output count overrides this so the
+    /// placeholder never stands in for the final count when the stream ends early.
+    /// </summary>
+    protected virtual bool ReportsOutputTokens(JsonElement root) => true;
+
     public bool CanRead(string? mediaType) =>
         mediaType is not null && mediaType.Equals("text/event-stream", StringComparison.OrdinalIgnoreCase);
 
@@ -358,12 +365,12 @@ internal abstract class SseUsageReader(CredProxMeteringOptions? options) : IUsag
             if (TryGetTrustedUsage(document.RootElement, out var usage)
                 && usage.ValueKind == JsonValueKind.Object)
             {
-                ApplyUsage(usage);
+                ApplyUsage(usage, ReportsOutputTokens(document.RootElement));
             }
         }
     }
 
-    private void ApplyUsage(JsonElement usage)
+    private void ApplyUsage(JsonElement usage, bool reportsOutput)
     {
         // A non-positive count is not a report: the field stays as it was (null when never
         // reported), the stance the counter descriptions advertise. A hostile or buggy
@@ -392,7 +399,8 @@ internal abstract class SseUsageReader(CredProxMeteringOptions? options) : IUsag
             }
         }
 
-        if (usage.TryGetProperty(OutputTokensProperty, out var output)
+        if (reportsOutput
+            && usage.TryGetProperty(OutputTokensProperty, out var output)
             && output.ValueKind == JsonValueKind.Number
             && output.TryGetInt64(out var outputTokens)
             && outputTokens > 0)

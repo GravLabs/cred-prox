@@ -93,6 +93,18 @@ jobs:
       - name: Audit package metadata
         run: python3 build/package-metadata-audit.py artifacts/packages
 
+      - name: Config reference is up to date
+        run: python3 build/config-reference.py --check
+
+      - name: Error catalogue covers every code in src
+        run: python3 build/error-catalogue-check.py
+
+      - name: llms-full.txt is up to date
+        run: python3 build/llms-full.py --check
+
+      - name: Markdown links resolve
+        run: python3 build/link-check.py
+
       - name: Restore
         run: dotnet restore CredProx.slnx
 

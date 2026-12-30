@@ -23,6 +23,7 @@ internal sealed class ReloadingRegistry<T>
     private readonly ISecretSource _secretSource;
     private readonly Action<T> _onRebound;
     private readonly Action<Exception> _onRebindFailed;
+    private readonly object _rebindGate = new();
     private volatile T _current;
 
     /// <summary>Starts serving <paramref name="initial"/> and arms the reload triggers.</summary>
@@ -66,23 +67,43 @@ internal sealed class ReloadingRegistry<T>
 
     private void RebindUnlessHeld()
     {
-        // Completeness hold: while a watched config file failed to load, this trigger comes
-        // from some other provider's successful reload, and binding now would rebuild the
-        // registry without everything the broken file defines. The hold's own lines name
-        // the episode; the previous registry serves.
-        if (_secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
+        // One rebind at a time, bind and swap together: the two triggers fire on different
+        // threads (the secret source's signal, the root's reload), and two overlapping binds
+        // could otherwise commit the OLDER configuration over the newer one. Each bind starts
+        // from the current state after the previous one committed, so the last trigger's bind
+        // is the last to commit. Same discipline as CallerRegistryProvider.
+        lock (_rebindGate)
         {
-            return;
-        }
+            // Completeness hold: while a watched config file failed to load, this trigger
+            // comes from some other provider's successful reload, and binding now would
+            // rebuild the registry without everything the broken file defines. The hold's own
+            // lines name the episode; the previous registry serves.
+            // Check, bind, check again: a file that fails WHILE the bind reads leaves a
+            // partial result, which is discarded so the previous registry keeps serving.
+            var completeness = (_secretSource as IConfigurationBackedSecretSource)?.Completeness;
+            try
+            {
+                // Inside the try: nothing about the hold check may escape into the change-token
+                // callback; a throw there is reported as a failed rebind, previous registry kept.
+                long stamp = 0;
+                if (completeness is not null && !completeness.BeginBind(out stamp))
+                {
+                    return;
+                }
 
-        try
-        {
-            _current = _rebind(_current);
-            _onRebound(_current);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _onRebindFailed(ex);
+                var next = _rebind(_current);
+                if (completeness is not null && !completeness.BindStillValid(stamp))
+                {
+                    return;
+                }
+
+                _current = next;
+                _onRebound(_current);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _onRebindFailed(ex);
+            }
         }
     }
 }

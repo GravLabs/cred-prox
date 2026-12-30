@@ -1,6 +1,6 @@
 # GitHub App installation tokens, as configuration
 
-## What it demonstrates
+## What it shows
 
 GitHub's whole authentication shape in explicit config — no vendor-specific C#, no
 presets. The generic `JwtAssertion` credential in `BearerExchange` mode is exactly the
@@ -16,14 +16,27 @@ GitHub App flow:
 - Every forwarded request carries the cached installation token
   (`Authorization: Bearer ghs_…`), attached at `Stage.AttachCredential` for the route.
 
-## What you need
+With no credential in and one out, the caller sees the installation token **only as a
+redaction marker** (the response scrubber): a reflecting upstream is scrubbed
+caller-side. The raw token still verifiably reaches the vendor — the stand-in's
+`/exact` endpoint answers `ok` only when the header that arrived is byte-exactly
+`Bearer <installation token>`, and never echoes it.
 
-Nothing for the offline check — `StubApi/` is a GitHub stand-in the cells run (it
-verifies the app JWT with an independent implementation: RS256 signature against the
-generated public key plus `iss`/`aud`/`exp`/`jti`, the same checks GitHub's verifier
-makes). A real GitHub App for the live run.
+## When to use it
+
+- Your service authenticates to GitHub as a **GitHub App** (installation tokens), and you
+  want the whole flow — app JWT, exchange, caching, attachment — in config, not code.
+- You want the caller to see GitHub's responses without ever holding the installation
+  token: it rides the wire, and the scrubber keeps it out of the caller's view.
+- The same `JwtAssertion` + `BearerExchange` shape works for any vendor whose token
+  endpoint takes a bearer JWT and answers with a token field and an expiry field.
 
 ## Run it
+
+Nothing is needed for the offline check — `StubApi/` is a GitHub stand-in the cells run
+(it verifies the app JWT with an independent implementation: RS256 signature against the
+generated public key plus `iss`/`aud`/`exp`/`jti`, the same checks GitHub's verifier
+makes). A real GitHub App is needed for the live run.
 
 ```bash
 cd samples/GitHubApp
@@ -43,13 +56,7 @@ Then call through the proxy — GitHub answers as the App installation:
 curl -s http://localhost:5081/github/repos/octocat/hello-world
 ```
 
-With no credential in and one out, the caller sees the installation token **only as a
-redaction marker** (the response scrubber): a reflecting upstream is scrubbed
-caller-side. The raw token still verifiably reaches the vendor — the stand-in's
-`/exact` endpoint answers `ok` only when the header that arrived is byte-exactly
-`Bearer <installation token>`, and never echoes it.
-
-## Run it right now, without an App key
+### The credential-failure path, with nothing else
 
 The full exchange needs the stand-in the cells run, but the credential-failure path is
 consumer-checkable with nothing but the sample: start the host with no key in the
@@ -68,7 +75,15 @@ curl -s http://localhost:5081/github/repos/octocat/hello-world
 With no signing key the app JWT cannot be minted, so CredProx answers the 502 above and
 nothing leaves the machine — the host log carries no `Proxying` line for the request.
 
-## The exact config
+## Expected output
+
+The offline smoke drives five cells against the stand-in: the exchanged installation
+token arrives at the vendor byte-exactly, a reflecting JSON echo comes back redacted,
+the token is cached across requests (one exchange for many calls), the keyless host
+answers the credential problem without leaking values, and a foreign key is refused by
+the stand-in exactly as the real vendor would refuse it.
+
+## Configuration
 
 ```jsonc
 "CredProx": {
@@ -109,16 +124,19 @@ set above.
 4. Call `GET /github/repos/<owner>/<repo>` through the proxy — GitHub answers as the
    App installation.
 
-GitHub requires a `User-Agent` on **every** API call — a request without one is refused
-403 at the administrative edge, before the credential is even read. Your caller must send
-one (curl and every standard HTTP client do); CredProx forwards the caller's unchanged
-and sends its own (`CredProx/<version>`) on the token exchange it originates.
+## Production notes
 
-Until the key is set, the host starts but every request answers
-`credprox.credential_unavailable` — a cell pins that refusal (and that no key or token
-material leaks into the host's output). A key GitHub does not know is refused the same
-way: the stand-in's 401 on the token exchange surfaces as the static credential problem,
-never as the vendor's body.
+- GitHub requires a `User-Agent` on **every** API call — a request without one is refused
+  403 at the administrative edge, before the credential is even read. Your caller must send
+  one (curl and every standard HTTP client do); CredProx forwards the caller's unchanged
+  and sends its own (`CredProx/<version>`) on the token exchange it originates.
+- Until the key is set, the host starts but every request answers
+  `credprox.credential_unavailable` — a cell pins that refusal (and that no key or token
+  material leaks into the host's output). A key GitHub does not know is refused the same
+  way: the stand-in's 401 on the token exchange surfaces as the static credential problem,
+  never as the vendor's body.
+- The app JWT is minted fresh at each exchange and never cached; only the exchanged
+  installation token is cached, until GitHub's own `expires_at`.
 
 ## Verify it
 
@@ -127,9 +145,3 @@ cd samples/GitHubApp && ./smoke.sh
 # or directly:
 dotnet test tests/CredProx.SampleSmokes --filter Sample=GitHubApp
 ```
-
-Five cells drive the real host against the stand-in: the exchanged installation token
-arrives at the vendor byte-exactly, a reflecting JSON echo comes back redacted, the
-token is cached across requests (one exchange for many calls), the keyless host answers
-the credential problem without leaking values, and a foreign key is refused by the
-stand-in exactly as the real vendor would refuse it.

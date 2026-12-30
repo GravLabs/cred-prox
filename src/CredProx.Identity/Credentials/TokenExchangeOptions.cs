@@ -140,23 +140,23 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     public string TokenField { get; set; } = "access_token";
 
     /// <summary>
-    /// The JSON field carrying the lifetime in seconds; <see langword="null"/> skips it.
-    /// Default <c>expires_in</c>. Parsed as a JSON number independently of the machine
-    /// culture; a finite positive value sets the lifetime. The value is ABSENT when the
-    /// field is missing, JSON null, an empty string (one warning per credential) or
-    /// <c>0</c>, and then <see cref="DefaultLifetime"/> applies; a negative, non-finite
-    /// thousands-grouped or otherwise non-numeric value is a protocol violation: the
-    /// response is rejected and nothing is cached. An accepted lifetime above 24 hours is
-    /// capped to 24 hours with one warning per credential; <see cref="DefaultLifetime"/>
-    /// itself is never capped.
+    /// The JSON field carrying the lifetime in seconds (RFC 6749 <c>expires_in</c>);
+    /// <see langword="null"/> skips it. Default <c>expires_in</c>. Parsed as a JSON number
+    /// independently of the machine culture; a finite positive value sets the lifetime.
+    /// Missing or JSON null falls back to <see cref="DefaultLifetime"/> silently; <c>0</c> or
+    /// an empty string falls back with one warning per credential. A negative, non-finite,
+    /// thousands-grouped or otherwise non-numeric value is a protocol violation: the response
+    /// is rejected and nothing is cached. A lifetime above 24 hours is capped to 24 hours
+    /// with one warning per credential. Messages and warnings name the field as configured
+    /// here; <see cref="DefaultLifetime"/> itself is never capped.
     /// </summary>
     public string? ExpiresInField { get; set; } = "expires_in";
 
     /// <summary>
-    /// Lifetime assumed when the response carries no usable expiry: the expiry field absent
-    /// JSON null, an empty string, or <c>0</c>. A negative, non-finite, thousands-grouped or
-    /// otherwise non-numeric value does not fall back; it rejects the response.
-    /// Default one hour.
+    /// Lifetime assumed when the response carries no usable expiry: the expiry field absent,
+    /// JSON null, an empty string, or <c>0</c> (the last two log one warning per credential).
+    /// A negative, non-finite, thousands-grouped or otherwise non-numeric value does not fall
+    /// back; it rejects the response. Must be positive. Default one hour.
     /// </summary>
     public TimeSpan DefaultLifetime { get; set; } = TimeSpan.FromHours(1);
 

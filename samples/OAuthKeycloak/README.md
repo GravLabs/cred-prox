@@ -1,6 +1,6 @@
 # OAuthKeycloak: OAuth client credentials, end to end
 
-## What it demonstrates
+## What it shows
 
 The full OAuth loop with a **real Keycloak**: CredProx fetches client-credentials tokens,
 caches them (one token serves a concurrent burst — single-flight), attaches them to
@@ -9,16 +9,20 @@ forwarded requests, and transparently refreshes when the upstream rejects a revo
 validates the tokens with ordinary ASP.NET JwtBearer — the sample itself is only the
 CredProx host, and the proxy side is pure configuration.
 
-## What you need
+## When to use it
 
-Docker (`docker compose up`), **from a clone of the repo** — the `--build` step
-builds the sample's proxy and stand-in images from the repo tree
-(`context: ../..`), so it fails at a `COPY` outside a clone. No accounts —
-Keycloak runs locally with an imported realm.
-The client secret here is a throwaway value inside a container that exists only for this
-example.
+When your vendor authenticates with OAuth 2.0 client credentials and you want CredProx to
+hold the client secret, fetch and cache the token, and refresh it without the caller ever
+seeing a 401. The same shape works against any conformant token endpoint; Keycloak here
+is the local stand-in.
 
 ## Run it
+
+Docker (`docker compose up`), **from a clone of the repo** — the `--build` step builds
+the sample's proxy and stand-in images from the repo tree (`context: ../..`), so it fails
+at a `COPY` outside a clone. No accounts — Keycloak runs locally with an imported realm.
+The client secret here is a throwaway value inside a container that exists only for this
+example.
 
 ```bash
 cd samples/OAuthKeycloak
@@ -37,13 +41,24 @@ Bearer [redacted]
 
 That is the protected API echoing the `Authorization` header it received, with one
 difference: the JWT CredProx obtained from Keycloak and attached is a secret, so response
-scrubbing removes it from the caller's view before the body ever reaches them. The
-raw token is the API's to know — `curl -s http://localhost:5082/seen` shows what it
-actually received. Hitting the protected API directly with the same path returns 401 —
-the API is genuinely protected; only CredProx holds the client secret. (Keycloak itself
-answers 404 for that path — the 401 is the API refusing an untokened request.)
+scrubbing removes it from the caller's view before the body ever reaches them. The raw
+token is the API's to know — `curl -s http://localhost:5082/seen` shows what it actually
+received. Hitting the protected API directly with the same path returns 401 — the API is
+genuinely protected; only CredProx holds the client secret. (Keycloak itself answers 404
+for that path — the 401 is the API refusing an untokened request.)
 
-## The exact config
+## Expected output
+
+- First request: `Bearer [redacted]` — the token arrived and was scrubbed from the
+  caller's view.
+- The API's own record (`/seen`, `/seen-count`) shows the real token and how many
+  distinct tokens it has accepted.
+- After `/revoke`, the next request still returns 200 — CredProx refreshed and retried
+  before the caller ever saw the 401 — and `/seen-count` rises by one: a NEW token
+  arrived.
+- A 10-request concurrent burst all carry one token.
+
+## Configuration
 
 ```jsonc
 "CredProx": {
@@ -63,21 +78,24 @@ answers 404 for that path — the 401 is the API refusing an untokened request.)
 
 The route carries `CredProx.Credential=keycloak`. That is the entire vendor integration.
 
+## Production notes
+
+Put the client secret in your secret store (`CredProx__Secrets__keycloak-secret` or a
+vault), not in `appsettings.json`. The `/revoke` endpoint in the stand-in is a deliberate
+stand-in for vendor-side revocation (real vendors each have their own mechanism); what it
+demonstrates is CredProx's reaction to any 401: invalidate the cached token, fetch a
+fresh one, retry once.
+
 ## Watch the interesting parts
 
 ```bash
 # Same token on every request (cache) — the API's record, since the caller's echo is redacted:
 curl -s http://localhost:5099/secrets >/dev/null; curl -s http://localhost:5082/seen-count   # 1
-
 # Refresh-on-401: tell the API to reject the token it last accepted, then request again.
 curl -s -X POST http://localhost:5082/revoke
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5099/secrets   # 200 — CredProx refreshed
 curl -s http://localhost:5082/seen-count                                 # 2 — a NEW token arrived
 ```
-
-The `/revoke` endpoint is a deliberate stand-in for vendor-side revocation (real vendors
-each have their own mechanism); what it demonstrates is CredProx's reaction to any 401:
-invalidate the cached token, fetch a fresh one, retry once — the caller never sees the 401.
 
 ## Verify it
 

@@ -1,12 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using CredProx.Abstractions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace CredProx;
 
 /// <summary>
 /// Holds the live <see cref="DestinationRegistry"/> and rebinds it when the secret source's
-/// change token fires: a reload that adds a destination
+/// change token or the host configuration's reload token fires: a reload that adds a destination
 /// makes it resolvable without a restart, and one that removes a destination takes it out.
 /// Destination entries are plain data, so a rebind replaces the whole registry. The
 /// config-backed secret source refreshes its snapshot only from a completely-loaded
@@ -17,8 +18,9 @@ namespace CredProx;
 /// <remarks>
 /// The initial bind happens in the constructor — the startup validator resolves this
 /// service, so destination configuration is fully validated before the proxy serves
-/// traffic. The change signal is <see cref="ISecretSource.GetChangeToken"/>, the same
-/// reload signal the credential and connection registries follow.
+/// traffic. The change signals are <see cref="ISecretSource.GetChangeToken"/> and, for a
+/// host whose secret source does not watch configuration, the configuration's reload token:
+/// the same signals every registry follows.
 /// </remarks>
 [Experimental("CREDPROX001")]
 internal sealed class DestinationRegistryProvider
@@ -29,13 +31,20 @@ internal sealed class DestinationRegistryProvider
     /// <param name="binder">The destination binder.</param>
     /// <param name="secretSource">The source whose change token triggers a rebind.</param>
     /// <param name="logger">Logs rebind outcomes.</param>
+    /// <param name="configuration">
+    /// The host configuration whose reload token also triggers a rebind, for hosts that replaced
+    /// <see cref="ISecretSource"/> with a source that does not watch configuration. Optional:
+    /// when null, or when the source already watches this same configuration, the secret
+    /// source's own change token stays the only trigger.
+    /// </param>
     /// <exception cref="Microsoft.Extensions.Options.OptionsValidationException">
     /// The initial bind fails — startup fails.
     /// </exception>
     public DestinationRegistryProvider(
         DestinationBinder binder,
         ISecretSource secretSource,
-        ILogger<DestinationRegistryProvider> logger)
+        ILogger<DestinationRegistryProvider> logger,
+        IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(secretSource);
@@ -45,11 +54,13 @@ internal sealed class DestinationRegistryProvider
             binder.Bind(),
             _ => binder.Bind(),
             secretSource,
-            configuration: null,
+            configuration,
             _ => logger.LogInformation("CredProx destinations rebound after a configuration change."),
+            // The reason only where it is known to be value-free; a foreign exception logs its
+            // type alone, and the exception object never rides along (its rendering is its message).
             ex => logger.LogError(
-                ex,
-                "CredProx destinations failed to rebind after a configuration change; keeping the previous registry."));
+                "CredProx destinations failed to rebind after a configuration change ({Reason}); keeping the previous registry.",
+                RebindFailure.Describe(ex)));
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>

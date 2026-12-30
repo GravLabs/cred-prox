@@ -133,4 +133,49 @@ public sealed class ThrottleOptionsValidatorTests
         Assert.Contains("CredProx:Throttling:Clusters:wait:MaxQueueWait must be positive.", failures);
         Assert.Contains("CredProx:Throttling:Clusters:pause:MaxPause must be positive.", failures);
     }
+
+    // uint.MaxValue - 1 ms is the longest span a .NET timer accepts; one tick more throws
+    // inside the limiter, the queue-wait timeout or the pause delay on every request.
+    private static readonly TimeSpan TimerMax = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
+    private static string TooLong(string path) =>
+        $"{path} must be at most {TimerMax} (about 49.7 days, the longest span a .NET timer accepts).";
+
+    [Fact]
+    public void TimerSpans_AtTheTimerLimit_AreAccepted() =>
+        AssertAccepted(new ThrottleOptions { Interval = TimerMax, MaxQueueWait = TimerMax, MaxPause = TimerMax });
+
+    [Fact]
+    public void Interval_PastTheTimerLimit_Fails() =>
+        AssertFailure(
+            new ThrottleOptions { Interval = TimerMax + TimeSpan.FromMilliseconds(1) },
+            TooLong("CredProx:Throttling:Interval"));
+
+    [Fact]
+    public void MaxQueueWait_PastTheTimerLimit_Fails() =>
+        AssertFailure(
+            new ThrottleOptions { MaxQueueWait = TimeSpan.FromDays(50) },
+            TooLong("CredProx:Throttling:MaxQueueWait"));
+
+    [Fact]
+    public void MaxPause_PastTheTimerLimit_Fails() =>
+        AssertFailure(
+            new ThrottleOptions { MaxPause = TimeSpan.MaxValue },
+            TooLong("CredProx:Throttling:MaxPause"));
+
+    [Fact]
+    public void ClusterOverrides_PastTheTimerLimit_AllFail()
+    {
+        var options = new ThrottleOptions();
+        options.Clusters["interval"] = new ThrottleClusterOptions { Interval = TimeSpan.FromDays(50) };
+        options.Clusters["wait"] = new ThrottleClusterOptions { MaxQueueWait = TimeSpan.FromDays(50) };
+        options.Clusters["pause"] = new ThrottleClusterOptions { MaxPause = TimeSpan.FromDays(50) };
+
+        var failures = Validator().Validate(null, options).Failures!;
+
+        Assert.Equal(3, failures.Count());
+        Assert.Contains(TooLong("CredProx:Throttling:Clusters:interval:Interval"), failures);
+        Assert.Contains(TooLong("CredProx:Throttling:Clusters:wait:MaxQueueWait"), failures);
+        Assert.Contains(TooLong("CredProx:Throttling:Clusters:pause:MaxPause"), failures);
+    }
 }

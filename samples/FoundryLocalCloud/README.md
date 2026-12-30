@@ -1,5 +1,7 @@
 # FoundryLocalCloud: local plus cloud, one front
 
+## What it shows
+
 **This sample has no failover and no fallback.** It runs one CredProx front in front of
 two model routes: a local Foundry Local server on loopback and a cloud Anthropic route.
 Which route a request takes is decided twice and only by configuration — the URL the
@@ -23,7 +25,18 @@ FoundryLocalGateway sample: a streamed OpenAI-format call is metered only when t
 caller sends `stream_options.include_usage`, because CredProx never rewrites request
 bodies.
 
-## Run it offline (stub upstreams)
+## When to use it
+
+- You run a local model for everyday calls and a cloud model for the hard ones, and you
+  want one front, one meter and one allow-list story — with the route choice made by
+  config, not by code.
+- You want to prove that a dead local model fails the local call and never reroutes.
+- You want per-route usage metering: OpenAI-format counts on the local hop, Anthropic
+  counts on the cloud hop, one meter, tagged with the caller.
+
+## Run it
+
+Offline, with stub upstreams:
 
 ```bash
 dotnet run --project samples/FoundryLocalCloud/StubApi    # stand-in for both arms: 8103 local shape, 8104 Anthropic shape
@@ -44,26 +57,54 @@ curl -sS http://localhost:5106/gateway/v1/chat/completions \
   -d '{"model":"qwen3-4b-generic-cpu:3","messages":[{"role":"user","content":"hi"}],"stream":true,"stream_options":{"include_usage":true}}'
 ```
 
-`local-app` answering on the local route and `403` from the cloud route
-(`/cloud/v1/messages`), while `credprox-demo-key-dual` answers on both, is the whole
-demo. The demo keys and the demo cloud key are throwaway values committed on purpose;
-replace them and the cloud key in `appsettings.json` (or a secret source) before any
-real use.
-
-## Run it for real
-
-Set the Development override aside and point the cloud destination at a real Anthropic
-endpoint with a real key in the `CredProx:Secrets:anthropic-cloud-key` secret — the
-cloud leg then costs real money per call and the caller-key gate is still the only
-thing in front of it. The cloud route sets `anthropic-version: 2023-06-01` on the
-forwarded request itself (`RequestHeader`/`Set` transform in `appsettings.json`), so
-callers do not need to send it — without it Anthropic answers `400 anthropic-version:
-header is required` for every request. Keep the local destination on loopback: the
-Foundry Local port must stay reachable only from this host, because it authenticates
-nothing.
-
 `./smoke.sh` runs the offline cells (both routes' happy paths, the allow-list refusal
 proven before the cloud stand-in is touched, the 401, the metering line for both
 formats, the config-differential witness showing the 403 dies exactly when the
 allow-list entry does, and the stand-in's own version-then-key refusals driven direct
 past the gateway).
+
+For a real run, set the Development override aside and point the cloud destination at a
+real Anthropic endpoint with a real key in the `CredProx:Secrets:anthropic-cloud-key`
+secret — the cloud leg then costs real money per call and the caller-key gate is still
+the only thing in front of it. The cloud route sets `anthropic-version: 2023-06-01` on
+the forwarded request itself (`RequestHeader`/`Set` transform in `appsettings.json`), so
+callers do not need to send it — without it Anthropic answers `400 anthropic-version:
+header is required` for every request. Keep the local destination on loopback: the
+Foundry Local port must stay reachable only from this host, because it authenticates
+nothing.
+
+## Expected output
+
+`local-app` answering on the local route and `403` from the cloud route
+(`/cloud/v1/messages`), while `credprox-demo-key-dual` answers on both, is the whole
+demo. The demo keys and the demo cloud key are throwaway values committed on purpose;
+replace them and the cloud key in `appsettings.json` (or a secret source) before any
+real use. The meter prints one line per call carrying both vendors' token counts,
+tagged with the caller.
+
+## Configuration
+
+Two routes, two credentials, one meter. The local route (`/gateway/**`) carries no
+upstream credential and the `openai` usage format; the cloud route (`/cloud/**`)
+attaches the `StaticKey` credential and the `anthropic` usage format, and sets the
+`anthropic-version` header itself via a `RequestHeader`/`Set` transform. Callers are
+`local-app` (local route only) and `dual-app` (both routes) — the allow-list difference
+is the entire mechanism. See the sample's `appsettings.json`.
+
+## Production notes
+
+- There is no failover and no fallback by design: a dead local model fails the local
+  call; nothing reroutes it.
+- Keep the Foundry Local port loopback-only — it authenticates nothing.
+- The cloud key lives only in the `CredProx:Secrets:anthropic-cloud-key` secret and
+  rides only the cloud hop; replace the committed demo values before any real use.
+- Streamed calls meter only when the caller sends `stream_options.include_usage`;
+  CredProx never rewrites request bodies.
+
+## Verify it
+
+```bash
+./smoke.sh
+# or directly:
+dotnet test tests/CredProx.SampleSmokes --filter Sample=FoundryLocalCloud
+```

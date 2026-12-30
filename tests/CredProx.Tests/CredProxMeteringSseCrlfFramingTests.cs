@@ -33,9 +33,10 @@ public sealed class CredProxMeteringSseCrlfFramingTests
     private static string Tail(string kind) => kind == "openai" ? Ou + "\n\n" : Ad + "\n\n";
     private static string Prefix(string kind) => kind == "openai" ? Oc : As;
     // Values carried by Prefix(kind) itself: OpenAI's content event carries none;
-    // Anthropic's message_start already set 100/1 before any glue can corrupt the delta.
+    // Anthropic's message_start already set input 100 before any glue can corrupt the
+    // delta; its output_tokens is a placeholder, so output stays unmetered without a delta.
     private static long? PrefixIn(string kind) => kind == "openai" ? null : 100;
-    private static long? PrefixOut(string kind) => kind == "openai" ? null : 1;
+    private static long? PrefixOut(string kind) => null;
     private static long ExpIn(string kind) => kind == "openai" ? 13 : 100;
     private static long ExpOut(string kind) => kind == "openai" ? 32 : 25;
     private static int Cap(string kind) =>

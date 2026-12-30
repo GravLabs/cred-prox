@@ -69,29 +69,13 @@ internal static class CredProxCallerKeyServiceCollectionExtensions
 
         // Fail closed on a typo: an unknown key here (e.g. "Header" for "HeaderName")
         // would leave the default header configured while the host believes it set another —
-        // header hygiene would then strip the wrong header and the caller key could leak.
-        foreach (var child in callerAuthSection.GetChildren())
-        {
-            if (!string.Equals(child.Key, nameof(CallerKeyOptions.HeaderName), StringComparison.OrdinalIgnoreCase))
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerAuth",
-                    typeof(CallerKeyOptions),
-                    [$"The CallerAuth section declares the unknown configuration key '{child.Key}'. "
-                        + $"Known keys: {nameof(CallerKeyOptions.HeaderName)}."]);
-            }
-
-            // HeaderName must be a scalar: a nested CallerAuth:HeaderName:Foo binds it to
-            // null and silently keeps the default header - the same leak shape as a typo.
-            if (child.GetChildren().Any())
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerAuth",
-                    typeof(CallerKeyOptions),
-                    [$"The CallerAuth key '{nameof(CallerKeyOptions.HeaderName)}' must be a scalar value, "
-                        + "not a section."]);
-            }
-        }
+        // header hygiene would then strip the wrong header and the caller key could leak. A
+        // block under HeaderName (CallerAuth:HeaderName:Foo) binds it to null and keeps the
+        // default header the same way, so the walker refuses it as a nested scalar. Only the
+        // keys CallerKeyOptions declares count: the authentication base members are set in
+        // code, never read from this section.
+        ConfigKeyValidator.RejectUndeclaredKeysAtStartup(
+            configuration, "CredProx:CallerAuth", typeof(CallerKeyOptions));
 
         services.TryAddSingleton(callerKeyOptions);
 

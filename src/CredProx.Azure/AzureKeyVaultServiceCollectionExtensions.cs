@@ -28,6 +28,7 @@ internal static class AzureKeyVaultServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(credential);
 
         services.TryAddSingleton(credential);
+        services.TryAddSingleton(TimeProvider.System);
         services.AddCredProxCredentialType<AzureTokenCredentialProvider, TokenCredentialOptions>("TokenCredential");
         services.TryAddSingleton<Microsoft.Extensions.Options.IValidateOptions<TokenCredentialOptions>, TokenCredentialOptionsValidator>();
         return services;

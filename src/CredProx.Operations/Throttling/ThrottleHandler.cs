@@ -90,22 +90,37 @@ internal sealed class ThrottleHandler(
             remaining = state.PauseRemaining(time);
         }
 
-        return await SendPermittedAsync(request, cancellationToken).ConfigureAwait(false);
+        // The pause already spent part of the MaxQueueWait bound: the limiter queue gets
+        // only what is left, so the total wait never exceeds the bound. With no practical
+        // deadline the full bound applies. A pause that ended right at the deadline leaves
+        // nothing to queue for, but a permit that is free right now is still taken: the
+        // request has waited exactly its bound, not past it.
+        var queueWait = deadline == DateTimeOffset.MaxValue ? budget : deadline - time.GetUtcNow();
+        return await SendPermittedAsync(request, queueWait, queueAtAll: queueWait > TimeSpan.Zero, cancellationToken)
+            .ConfigureAwait(false);
     }
 
+    private Task<HttpResponseMessage> SendPermittedAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken) =>
+        SendPermittedAsync(request, _effective.MaxQueueWait, queueAtAll: true, cancellationToken);
+
     private async Task<HttpResponseMessage> SendPermittedAsync(
-        HttpRequestMessage request, CancellationToken cancellationToken)
+        HttpRequestMessage request, TimeSpan queueWait, bool queueAtAll, CancellationToken cancellationToken)
     {
         // 2. Permit: the limiters' own queues are count-bounded; the wait is time-bounded
         // here so "queue full or wait exceeded" both answer 429.
         RateLimitLease? lease = null;
-        if (state.Limiter is { } limiter)
+        if (state.Limiter is { } limiter && !queueAtAll)
         {
-            using var timeout = new CancellationTokenSource(_effective.MaxQueueWait, time);
+            lease = limiter.AttemptAcquire(1);
+        }
+        else if (state.Limiter is { } queued)
+        {
+            using var timeout = new CancellationTokenSource(queueWait, time);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
             try
             {
-                lease = await limiter.AcquireAsync(1, linked.Token).ConfigureAwait(false);
+                lease = await queued.AcquireAsync(1, linked.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

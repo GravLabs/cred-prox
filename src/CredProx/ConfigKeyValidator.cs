@@ -77,6 +77,35 @@ internal static class ConfigKeyValidator
         RejectUnknownKeys(
             configuration.GetSection(path), optionsType, $"'{path}' section", path, errors,
             addTypeAndPreset: false, trustedNames);
+        ThrowIfAny(optionsType, errors);
+    }
+
+    /// <summary>
+    /// Startup-time rejection for an options type that derives from a framework base whose
+    /// members are set in code, never bound from this section (authentication scheme
+    /// options): only the properties <paramref name="optionsType"/> declares itself are
+    /// keys, so a base member's name written under the section is refused instead of being
+    /// read as a setting. Blocks under the declared keys are walked like any other.
+    /// </summary>
+    public static void RejectUndeclaredKeysAtStartup(
+        IConfiguration configuration,
+        string path,
+        Type optionsType)
+    {
+        var errors = new List<string>();
+        RejectRecursive(
+            configuration.GetSection(path),
+            AllowedKeys(optionsType, addTypeAndPreset: false, declaredOnly: true),
+            $"'{path}' section",
+            path,
+            path: null,
+            trustedNames: null,
+            errors);
+        ThrowIfAny(optionsType, errors);
+    }
+
+    private static void ThrowIfAny(Type optionsType, List<string> errors)
+    {
         if (errors.Count > 0)
         {
             throw new OptionsValidationException(optionsType.Name, optionsType, errors);
@@ -176,7 +205,7 @@ internal static class ConfigKeyValidator
         }
     }
 
-    private static Dictionary<string, Type?> AllowedKeys(Type levelType, bool addTypeAndPreset)
+    private static Dictionary<string, Type?> AllowedKeys(Type levelType, bool addTypeAndPreset, bool declaredOnly = false)
     {
         var allowed = new Dictionary<string, Type?>(StringComparer.OrdinalIgnoreCase);
 
@@ -187,7 +216,13 @@ internal static class ConfigKeyValidator
             allowed["Preset"] = null;
         }
 
-        foreach (var property in levelType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        var flags = BindingFlags.Public | BindingFlags.Instance;
+        if (declaredOnly)
+        {
+            flags |= BindingFlags.DeclaredOnly;
+        }
+
+        foreach (var property in levelType.GetProperties(flags))
         {
             if (property.GetIndexParameters().Length > 0)
             {

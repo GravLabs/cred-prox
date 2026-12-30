@@ -107,6 +107,47 @@ public sealed class ThrottlePauseDeadlineTests
     }
 
     [Fact]
+    public async Task VendorPauseThenLimiterQueue_TotalWaitStaysWithinMaxQueueWait()
+    {
+        // A 2 s pause inside a 3 s bound, then an exhausted limiter whose next window opens
+        // at 10 s: the limiter queue may only use the 1 s left, so the request is answered
+        // once the fake clock reaches 3 s, not after a fresh 3 s limiter wait (5 s in total).
+        var fake = new FakeTimeProvider();
+        var time = new EarlyTimerTimeProvider(fake);
+        var options = new ThrottleOptions
+        {
+            PermitsPerInterval = 1,
+            Interval = TimeSpan.FromSeconds(10),
+            QueueLimit = 20,
+            MaxQueueWait = TimeSpan.FromSeconds(3),
+        };
+        var (handler, registry) = MakeHandler(options, out var transport, time);
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("https://vendor.example/api")).StatusCode); // spends the window's permit
+
+        var start = fake.GetUtcNow();
+        registry.GetOrCreate(Cluster).PauseUntil(start + TimeSpan.FromSeconds(2));
+        var request = client.GetAsync("https://vendor.example/api");
+
+        // Advance the fake clock to just past the 3 s bound and no further, then give the
+        // handler wall-clock time to answer: reading the clock after completion would
+        // measure how far this loop ran ahead, not when the handler decided.
+        var stop = start + TimeSpan.FromSeconds(3.05);
+        while (!request.IsCompleted && fake.GetUtcNow() < stop)
+        {
+            fake.Advance(TimeSpan.FromMicroseconds(100));
+            await Task.Yield();
+        }
+
+        var answered = await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(5))) == request;
+        Assert.True(answered, "the request was still waiting with the fake clock past MaxQueueWait (3 s).");
+        var response = await request;
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal("credprox.throttled", await ReadProblemCodeAsync(response));
+        Assert.Equal(1, transport.Arrivals);
+    }
+
+    [Fact]
     public void EarlyTimerTimeProvider_RejectsSubFloorDueTimes()
     {
         // The seam's own contract: a due time below the early-fire offset would shift

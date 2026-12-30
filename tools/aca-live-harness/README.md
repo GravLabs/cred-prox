@@ -1,6 +1,6 @@
 # ACA live harness — one image, several roles
 
-The Azure live-test host (`docs/azure-live-test-plan.md`): one
+The Azure live-test host (`docs/project/azure-live-test-plan.md`): one
 container image that can act as the CredProx **proxy**, the **counterparty**
 (three independent verifiers), or the in-cluster **battery**. The live run
 deploys proxy + counterparty as one internal-only Container App and drives the
@@ -32,7 +32,7 @@ docker run --rm credprox-m29:latest --mode proxy --smoke
 ```
 
 `P5 PASS … P9 PASS` + `SMOKE OK` is the G1 offline gate. The full live gate
-list lives in `docs/azure-live-test-plan.md`; `scripts/live-*.sh` drive it — **only**
+list lives in `docs/project/azure-live-test-plan.md`; `scripts/live-*.sh` drive it — **only**
 after the maintainer's gate, nothing here mutates Azure by itself.
 
 The offline **reload** proof (no Azure, no tenant; Linux docker):

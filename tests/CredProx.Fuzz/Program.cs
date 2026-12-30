@@ -197,7 +197,8 @@ static void HeaderAttach(string input)
 }
 
 // Final-batch scrubbing: a registered secret never survives a batch that covers the
-// whole pending buffer, and a body with no match passes through byte-identical.
+// whole pending buffer, and a body with no match passes through byte-identical. The same
+// input then drives the JSON-escaped path (ScrubEscaped below).
 static void Scrub(string input)
 {
     var bytes = Encoding.UTF8.GetBytes(input);
@@ -228,7 +229,42 @@ static void Scrub(string input)
         throw new InvariantViolation("no-match body not byte-identical");
     }
 
+    ScrubEscaped(bytes, emitted, patterns, pool);
     pool.Return(batch, clearArray: true);
+}
+
+// The JSON-escaped sibling over the same input: it matches a decoded view on top of the
+// raw bytes, so it must remove at least every secret the plain path removes, and with no
+// backslash in the input (the view is then the raw bytes) it must emit exactly what the
+// plain path emitted.
+static void ScrubEscaped(byte[] bytes, ReadOnlySpan<byte> plainEmitted, byte[][] patterns, ArrayPool<byte> pool)
+{
+    var (batch, length, consumed) = SecretScrubber.ScrubBatchEscaped(bytes, bytes.Length, patterns, SecretScrubber.Replacement, pool);
+    try
+    {
+        var emitted = batch.AsSpan(0, length);
+        if (consumed != bytes.Length)
+        {
+            throw new InvariantViolation($"escaped final batch consumed {consumed} of {bytes.Length}");
+        }
+
+        foreach (var secret in Probe.Secrets)
+        {
+            if (Probe.ContainsSequence(emitted, Encoding.UTF8.GetBytes(secret)))
+            {
+                throw new InvariantViolation($"secret survived escaped final scrub: {secret}");
+            }
+        }
+
+        if (bytes.AsSpan().IndexOf((byte)'\\') < 0 && !emitted.SequenceEqual(plainEmitted))
+        {
+            throw new InvariantViolation("escaped scrub diverged from plain scrub on a body with no escape");
+        }
+    }
+    finally
+    {
+        pool.Return(batch, clearArray: true);
+    }
 }
 
 // SSE scrubbing: per-event scrubbing may let a secret split across an event boundary

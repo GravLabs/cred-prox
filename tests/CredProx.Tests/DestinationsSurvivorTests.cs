@@ -354,9 +354,13 @@ public sealed class DestinationsSurvivorTests
         reloadable.Reload();
         token.Fire();
 
-        Assert.Contains(
-            "CredProx destinations failed to rebind after a configuration change; keeping the previous registry.",
-            logs);
+        // The validation failures name keys, never values, so the line carries them; the
+        // exception object never rides along.
+        Assert.Contains(logs, static line =>
+            line!.StartsWith("CredProx destinations failed to rebind after a configuration change (OptionsValidationException: ", StringComparison.Ordinal)
+            && line.EndsWith("); keeping the previous registry.", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs, static line =>
+            line!.StartsWith("Microsoft.Extensions.Options.OptionsValidationException", StringComparison.Ordinal));
         Assert.Same(serving, provider.Current.Get("acme"));
     }
 }

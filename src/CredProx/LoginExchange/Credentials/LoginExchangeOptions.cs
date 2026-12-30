@@ -46,8 +46,9 @@ public sealed class LoginExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     public string? ResponseField { get; set; }
 
     /// <summary>
-    /// Assumed token lifetime; the login response carries no expiry. Default one hour
-    /// (the cayuse example configures <c>00:55:00</c>).
+    /// Assumed token lifetime; the login response carries no expiry. Default one hour.
+    /// Set it a little below the vendor's real session lifetime (for example
+    /// <c>00:55:00</c> for a one-hour session) so the token is renewed before it expires.
     /// </summary>
     public TimeSpan DefaultLifetime { get; set; } = TimeSpan.FromHours(1);
 
@@ -65,7 +66,7 @@ public sealed class LoginExchangeOptions : IHasAttachment, IHasPartitionConfig, 
 
     /// <summary>
     /// The scheme written before the token in the Authorization header. Default empty —
-    /// the raw token, as the cayuse exchange returns. Not supported when
+    /// the raw token, as many login endpoints return it. Not supported when
     /// <see cref="Location"/> is <see cref="CredentialLocation.Cookie"/>: a cookie carries
     /// the raw value.
     /// </summary>

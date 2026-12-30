@@ -7,6 +7,168 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [0.21.0] - 2026-12-30
+
+### Changed
+
+- **One token-lifetime rule for every token provider.** `OAuthClientCredentials`,
+  `TokenExchange`, `JwtAssertion` and the Azure `TokenCredential` type now treat a token's
+  stated lifetime the same way. Absent: `DefaultLifetime`, no warning. `expires_in` of `0`
+  or an empty string: `DefaultLifetime` with one warning per credential (`TokenExchange` and
+  `JwtAssertion` used to fall back to it silently for `0`). Negative, non-finite,
+  thousands-grouped or other non-numeric values: the response is rejected. Over 24 hours:
+  capped at 24 hours with one warning. `JwtAssertion` still tries `ExpiresAtField` first.
+- **Lifetime messages name the configured field.** When `ExpiresInField` is renamed,
+  `TokenExchange` and `JwtAssertion` rejections and warnings name that field instead of
+  `expires_in`, and `JwtAssertion` rejections say what was wrong (thousands-grouped,
+  non-numeric, non-finite) instead of a generic "invalid".
+- **`CredProx:CallerAuth` and `CredProx:CallerToken` report every unknown key at once.**
+  Both sections now use the same unknown-key check as the rest of the configuration: one
+  startup error lists every unknown key, in the same wording the other sections use, where
+  before startup stopped at the first one. The check is also stricter in the same way as
+  elsewhere: a nested block under a single-value key (`CallerToken:Authority:Foo`) and a
+  key that is not an index inside `ClientClaimNames` or `ScopeClaimNames` now refuse
+  startup instead of being dropped. The error names keys only, never their values.
+- **`CredProx:CallerToken` reports every invalid value at once.** A missing `Authority`
+  or `Audience`, a `RequireHttpsMetadata: false` with a non-loopback `Authority`, and an
+  unusable `MaxTokenAge` are now listed together in one startup error, each with the same
+  message as before. Before, startup stopped at the first one.
+- **Startup errors for `CredProx:Scrubbing` and `CredProx:Errors` name their options type.**
+  The message is unchanged; the exception's `OptionsType` is now `CredProxScrubbingOptions`
+  or `CredProxErrorsOptions` instead of `object`.
+- **New option `CredProx:Health:ProbeTimeout`** (default 10 seconds) bounds each health
+  probe. See the fix below.
+- **Throttle and health time spans have an upper bound.** `CredProx:Throttling:Interval`,
+  `MaxQueueWait` and `MaxPause` (top level and per cluster), and
+  `CredProx:Health:ProbeInterval`, are refused at startup above about 49.7 days
+  (`uint.MaxValue - 1` milliseconds, the longest span a .NET timer accepts). Before, such a
+  value was accepted and then made every throttled request, or the health loop, fail.
+
+### Fixed
+
+- **A held configuration no longer costs work on every secret read.** While the completeness
+  hold was up, each secret read re-walked the configuration providers, probed their data and
+  checked required files on disk. The held answer is now reused until the configuration
+  reloads, a file provider completes a load or a new failure is recorded.
+
+- **A misbehaving configuration file provider cannot break the completeness hold check.**
+  Only "collection was modified" was tolerated from a provider's reads; any other exception
+  from a custom provider escaped into rebinds and secret reads. Any non-fatal exception now
+  counts as data present, so it neither throws nor invents a hold; likewise a host file
+  provider that throws when asked whether a required file exists counts the file as present.
+
+- **Overlapping rebinds can no longer commit older configuration over newer.** With a host
+  secret source, credential, destination, connection and kill-switch registries rebind on
+  two signals that fire on different threads; two binds could overlap and the slower, older
+  one commit last. Rebinds are now serialized, as caller rebinds already were.
+
+- **Configuration edits reach every registry with a custom secret source.** A host that
+  registers its own `ISecretSource` (one that does not watch configuration) now sees
+  destination, connection and credential edits land on a configuration reload, as caller and
+  kill-switch edits already did. Hosts on the default configuration-backed source still
+  rebind once per reload.
+- **Azure `TokenCredential` tokens are cached for at most 24 hours.** A token whose
+  `ExpiresOn` is more than a day out is cached until 24 hours from now, with one warning
+  per credential. `AzureTokenCredentialProvider` gains constructors that take a
+  `TimeProvider` and an optional logger.
+- **Metering skips token usage on compressed responses and says so.** A metered response
+  whose body still carries a `Content-Encoding` (gzip, br, zstd and so on) used to make the
+  usage reader fail, and the request lost its token usage without a word. The usage reader
+  is now skipped for such a body: the request and its bytes are still counted, the token
+  counters stay untouched, and a warning names the route once per process.
+- **Anthropic streams take output tokens only from `message_delta`.** The
+  `output_tokens` on `message_start` is a placeholder (usually 1). A stream that was cut
+  off, or whose usage arrived past `CredProx:Metering:MaxUsageParseBytes`, used to record
+  that placeholder as its output count. Such a request now records its input tokens and
+  leaves output unmetered, as the metrics documentation already said.
+- **`MaxQueueWait` bounds the whole throttle wait.** A request that waited out a vendor
+  pause then started a fresh `MaxQueueWait` in the limiter queue, so it could wait almost
+  twice the bound. The limiter queue now gets only the time the pause left over.
+- **A hanging health probe no longer freezes `/health`.** The health snapshot updated only
+  after every probe answered, so one probe stuck on an unresponsive token endpoint kept
+  `/health` at its last result indefinitely. Each probe now has `ProbeTimeout` to answer;
+  past it the probe is reported Unhealthy ("the probe timed out after 10 s") and the other
+  probes' results still land.
+- **Unscrubbable `Content-Encoding` warnings are logged once per route.** The warning for a
+  response whose encoding the scrubber cannot decode (zstd, for example) or whose encodings
+  are chained was written on every response, flooding the log on a busy route, although
+  the documentation said once. It now follows the other "cannot be inspected" warnings:
+  one line per route and class per process.
+
+### Security
+
+- **The configuration completeness hold closes a timing gap.** When a watched configuration
+  file failed to reload, its data was cleared a moment before the failure was recorded; a
+  reload from another configuration source in that moment could rebind credentials,
+  destinations, connections, callers or routes from the partial configuration. The hold now
+  also engages when a watched file's data goes empty without a successful reload, so the
+  previous configuration keeps serving.
+
+- **A configuration file that fails during a rebind no longer leaves a partial registry.**
+  The hold was checked only before a rebind or secret capture read the configuration; a
+  watched file failing while it read produced a registry or secret snapshot missing that
+  file's entries, kept until the file recovered. Every rebind and capture now checks again
+  afterwards and discards a result that overlapped a load failure.
+
+- **Deleting a required configuration file no longer rebinds from partial configuration.**
+  .NET reloads a deleted `optional: false` file as empty, with no load error, so the
+  deletion rebound every registry without that file's entries. The completeness hold now
+  engages while a required file that reloads on change is missing and releases when it is
+  back. A required file with `reloadOnChange: false` never reloads, so it keeps its data and
+  its absence from disk does not hold. The hold releases only once the file's data is loaded
+  again, not merely when the file is back on disk; if no reload arrives for a returned file,
+  CredProx reloads that provider once itself. Deleting an optional file still applies as a
+  normal change.
+
+- **The completeness hold can no longer stick after a failed `ConfigurationManager` rebuild.**
+  Editing a `ConfigurationManager`'s sources loads new providers before swapping them in;
+  when one failed, the swap was aborted but its failure stayed recorded against a provider
+  that never joined the configuration, holding every rebind until restart. Failures are now
+  dropped once their provider is not part of the configuration. A failure the host ignored,
+  which does not abort the rebuild, is kept until a configuration change has passed with its
+  provider still absent, so the provider joining empty still holds.
+
+- **`context.Ignore = true` no longer bypasses the completeness hold.** A host
+  `OnLoadException` handler that set `Ignore` let the reload through over the cleared data,
+  and CredProx rebound every registry from it. `Ignore` now only stops the exception: the
+  failure is recorded and held, and the next clean load releases it. A handler the host
+  assigns after CredProx started is chained onto again at the next configuration change.
+
+- **Refused rebinds never log a foreign exception's message.** When a configuration reload
+  is refused, every registry (credentials, destinations, connections, callers, kill switch)
+  logs one line: the validation failures, or the message of a CredProx exception, which
+  name keys and ids only, so the operator sees why; for any other exception (a host secret
+  source, IO, the runtime) only its type, because its message can carry values. The
+  exception object is never attached.
+
+### Documentation
+
+- **Configuration reference generated from the code.**
+  [docs/reference/configuration.md](docs/reference/configuration.md) lists every `CredProx`
+  section and key with its type, default, allowed values and description. It is generated
+  from the options types and CI fails when it falls behind the code.
+- **Error-code catalogue.** [docs/reference/errors.md](docs/reference/errors.md) lists every
+  `credprox.*` problem code, its HTTP status and what to do about it. CI fails when a code in
+  the source is missing from it.
+- **Architecture page.** [docs/architecture.md](docs/architecture.md) walks the request path
+  stage by stage and explains the token cache and the live-reload rules.
+- **Files for AI tools.** `llms.txt` is a short map of the documentation, `llms-full.txt`
+  carries the documentation in one file (CI checks it is current), and `AGENTS.md` tells a
+  coding agent how the repository is laid out, built and tested.
+- **A documentation index.** [docs/README.md](docs/README.md) lists the user documentation,
+  starting from where a new user begins. Internal project records (plans, test reports,
+  evaluations) moved to `docs/project`, out of the way of user pages.
+- **Sample READMEs follow one layout**: what the sample shows, when to use it, how to run
+  it, the expected output, its configuration and production notes.
+- **README additions**: how CredProx works, when not to use it (including exactly how it
+  changes responses), a first request against Microsoft Graph, and links to the new
+  reference pages.
+- **Secure hosting guide.** [docs/secure-hosting.md](docs/secure-hosting.md) covers running
+  CredProx safely in production: network isolation and outbound restriction, TLS, host
+  identity, protecting the health and metrics endpoints, secret rotation, log retention,
+  rate limits and the kill switch, container hardening, patching and monitoring, with
+  notes for Azure Container Apps, AKS and generic Kubernetes.
+
 ## [0.20.0] - 2026-12-30
 
 ### Changed

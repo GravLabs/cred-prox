@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Net;
 using System.Net.Http;
 using CredProx;
 using Microsoft.AspNetCore.Authentication;
@@ -73,87 +72,25 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         var callerTokenSection = configuration.GetSection("CredProx:CallerToken");
         callerTokenSection.Bind(callerTokenOptions);
 
-        // Fail closed: a typo here would silently validate
-        // against the wrong issuer or audience — every token in the tenant would pass.
-        // Array keys legitimately nest, so only unknown parents are rejected; a nested
-        // scalar (Authority:Foo) binds null and is caught by the required-value checks.
-        var knownKeys = new[]
-        {
-            nameof(CallerTokenOptions.Authority),
-            nameof(CallerTokenOptions.Audience),
-            nameof(CallerTokenOptions.RequireHttpsMetadata),
-            nameof(CallerTokenOptions.MaxTokenAge),
-            nameof(CallerTokenOptions.ClientClaimNames),
-            nameof(CallerTokenOptions.ScopeClaimNames),
-        };
-        foreach (var child in callerTokenSection.GetChildren())
-        {
-            if (!knownKeys.Contains(child.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerToken",
-                    typeof(CallerTokenOptions),
-                    [$"The CallerToken section declares the unknown configuration key '{child.Key}'. "
-                        + $"Known keys: {string.Join(", ", knownKeys)}."]);
-            }
-        }
+        // Fail closed: a typo here would silently validate against the wrong issuer or
+        // audience — every token in the tenant would pass. The walker also refuses a block
+        // under a scalar (Authority:Foo binds null) and a non-index key inside the claim-name
+        // lists, both of which the binder would drop. Only the keys CallerTokenOptions
+        // declares count: the authentication base members are set in code, never read from
+        // this section.
+        ConfigKeyValidator.RejectUndeclaredKeysAtStartup(
+            configuration, "CredProx:CallerToken", typeof(CallerTokenOptions));
 
-        // Missing Authority or Audience is not a defaultable choice: without an authority
-        // nothing pins who signs, and without an audience a token minted for any other
-        // API passes. Refuse registration naming what is missing. These are checks on the
-        // DEFAULT handler only: with registerScheme the host validates, so pinning who
-        // signs and for which API is the host's own decision.
-        if (registerScheme is null)
-        {
-            if (string.IsNullOrWhiteSpace(callerTokenOptions.Authority))
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerToken",
-                    typeof(CallerTokenOptions),
-                    [$"The CallerToken section requires '{nameof(CallerTokenOptions.Authority)}' — "
-                        + "the OIDC authority whose published keys validate caller tokens."]);
-            }
-
-            if (string.IsNullOrWhiteSpace(callerTokenOptions.Audience))
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerToken",
-                    typeof(CallerTokenOptions),
-                    [$"The CallerToken section requires '{nameof(CallerTokenOptions.Audience)}' — "
-                        + "a caller token minted for any other API would otherwise pass."]);
-            }
-
-            // The offline opt-out must not survive the copy: false is accepted
-            // only for an http Authority on a loopback host — the local issuer stub this
-            // key exists for. Any other Authority keeps the https requirement, so a dev
-            // setting left in a production config refuses startup instead of quietly
-            // accepting a forged key set.
-            if (!callerTokenOptions.RequireHttpsMetadata && !IsLoopbackHttpAuthority(callerTokenOptions.Authority))
-            {
-                throw new OptionsValidationException(
-                    "CredProx:CallerToken",
-                    typeof(CallerTokenOptions),
-                    [$"'{nameof(CallerTokenOptions.RequireHttpsMetadata)}' is false but '{nameof(CallerTokenOptions.Authority)}' "
-                        + $"is '{callerTokenOptions.Authority}' — the opt-out holds only for an http Authority on a loopback "
-                        + "host (localhost, 127.0.0.1, ::1). It exists for a local issuer stub; any other issuer must be "
-                        + "reached over https."]);
-            }
-        }
-
-        // A MaxTokenAge the operator cannot have meant is worse than none: the config
-        // binder reads a bare "15" as 15 DAYS (~1440x the intended minutes), a zero or
-        // negative limit 401s every caller token forever behind a generic detail, and a
-        // day-scale limit is not the short-lived bound this knob exists to enforce
-        // Refused at startup like the unknown-key family above.
-        if (callerTokenOptions.MaxTokenAge is { } maxAge
-            && (maxAge <= TimeSpan.Zero || maxAge >= TimeSpan.FromDays(1)))
+        // Every value problem is refused at registration, all of them in one exception. The
+        // issuer, audience and opt-out checks guard the DEFAULT handler only: with
+        // registerScheme the host validates, so pinning who signs and for which API is the
+        // host's own decision.
+        var validation = new CallerTokenOptionsValidator(defaultHandler: registerScheme is null)
+            .Validate(null, callerTokenOptions);
+        if (validation.Failed)
         {
             throw new OptionsValidationException(
-                "CredProx:CallerToken",
-                typeof(CallerTokenOptions),
-                [$"The CallerToken section sets '{nameof(CallerTokenOptions.MaxTokenAge)}' to '{maxAge}', "
-                    + "which is not a usable maximum token age — it must be greater than zero and less than 24 h. "
-                    + "Write the value as d.HH:mm:ss; a bare number is read as days, so 15 minutes is '00:15:00'."]);
+                "CredProx:CallerToken", typeof(CallerTokenOptions), validation.Failures);
         }
 
         // This package matches client ids verbatim, so the entry-shape rules that keep a
@@ -251,30 +188,5 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
             ServiceDescriptor.Singleton<IHostedService, CallerTokenStartupGuard>());
 
         return services;
-    }
-
-    // The only Authority shape the RequireHttpsMetadata opt-out serves: an explicit http
-    // URL whose host is loopback — localhost, any 127/8 address, or::1. A relative or
-    // unparseable Authority is not that shape, so it refuses under the opt-out too.
-    private static bool IsLoopbackHttpAuthority(string? authority)
-    {
-        if (!Uri.TryCreate(authority, UriKind.Absolute, out var uri)
-            || !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var host = uri.Host;
-        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        if (host.Length > 2 && host[0] == '[')
-        {
-            host = host[1..^1]; // Uri.Host keeps the brackets of an IPv6 literal
-        }
-
-        return IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address);
     }
 }

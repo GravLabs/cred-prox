@@ -56,4 +56,5 @@ maliciously crafted configuration.
 - Attacks on the host machine or the configuration store you put CredProx in front of.
 - Vulnerabilities in dependencies (YARP, .NET) — report those upstream; CredProx updates
   its dependencies through normal servicing.
-- Hardening advice for your deployment (that lives in the sample READMEs).
+- Hardening advice for your deployment (that lives in the sample READMEs and in
+  [docs/secure-hosting.md](docs/secure-hosting.md)).

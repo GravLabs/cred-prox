@@ -1,7 +1,7 @@
 # Versioning and support policy
 
 M56 slice 6, item 4. **The owner adopted every recommendation in this file on
-2026-11-28** (entry 5 in `docs/release/owner-decisions.md`). Each section names the
+2026-11-28** (entry 5 in `docs/project/owner-decisions.md`). Each section names the
 committed text whose content the recommendation builds on, so the chain ends at a
 source, not at an assertion.
 
@@ -24,7 +24,7 @@ source, not at an assertion.
 
 **Recommendation (adopted by the owner, 2026-11-28):** keep this stance through 0.x,
 including 0.16.0 (renumbered from 0.15.3 on 2026-12-01 by entry 8 of
-`docs/release/owner-decisions.md`) and 0.17.0 (a minor, because it adds public API: the
+`docs/project/owner-decisions.md`) and 0.17.0 (a minor, because it adds public API: the
 opt-in caller key from a query parameter; owner approval 2026-12-02).
 
 ## Which versions get fixes
@@ -78,7 +78,7 @@ release preparation (2026-11-28) — an owner-check item at the go/no-go.
   or stay explicitly experimental — the mechanism itself stays either way, and a
   surface that is still experimental after 1.0 must say so with the stamp.
 - Author signing is revisited as a publisher-identity decision, not silently:
-  `docs/release/owner-decisions.md` entry 3 already prices it.
+  `docs/project/owner-decisions.md` entry 3 already prices it.
 - Framework support policy stays whatever `docs/consumer-compatibility.md`
   § Framework support measured true at the 1.0 commit — 1.0 does not widen it by
   itself.
@@ -91,5 +91,5 @@ the signing decision + a support-window re-check), with no calendar attached.
 
 Every owner call this file depends on — the 0.x breaking-change stance, the
 one-window support promise, the expedited-security path, and the unlist-and-deprecate
-rule — is carried as entry 5 of `docs/release/owner-decisions.md`, with the same
+rule — is carried as entry 5 of `docs/project/owner-decisions.md`, with the same
 three fields as the other entries.

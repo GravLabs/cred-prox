@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce the coverage gates from docs/credprox-plan.md §5.3.
+"""Enforce the coverage gates from docs/project/credprox-plan.md §5.3.
 
 Parses coverlet Cobertura XML, aggregates per-assembly line and branch
 counts across all matched coverage files, and fails when a gated assembly

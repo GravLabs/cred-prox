@@ -1,0 +1,36 @@
+# CredProx
+
+> CredProx is a .NET reverse proxy that sits between your callers and your vendor APIs.
+> It authenticates callers, enforces per-caller operation allow-lists and budgets,
+> attaches the right outbound credential to each request, throttles and retries
+> upstream calls, scrubs secrets from responses, normalises vendor errors, and meters
+> usage. It is a library you host: you configure it, run it, and it proxies.
+
+The full documentation in one file: [llms-full.txt](llms-full.txt).
+
+## Docs
+
+- [README](README.md): what CredProx is, the quick start, when not to use it.
+- [Architecture](docs/architecture.md): the request path stage by stage, the token
+  cache, live reload and the completeness hold.
+- [Configuration reference](docs/reference/configuration.md): every configuration key,
+  its type, default and allowed range, generated from the code.
+- [Error catalogue](docs/reference/errors.md): every problem code, its status, meaning,
+  typical cause and fix.
+- [Secure hosting guide](docs/secure-hosting.md): network isolation, outbound
+  restriction, TLS, host identity, endpoint protection, rotation, logging, rate limits,
+  container hardening, patching and monitoring.
+- [Production notes](docs/production.md): running CredProx in production.
+- [Upgrading](docs/upgrading.md): moving between versions.
+- [Extending](docs/extending.md): custom credentials, plugins and presets.
+- [Credential rotation](docs/operations/credential-rotation.md): rotating the secrets
+  and keys CredProx holds.
+- [Metrics](docs/operations/metrics.md): the metrics CredProx exports and what they mean.
+- [Benchmarks](docs/benchmarks.md): measured overhead and allocation behaviour.
+- [Vendor guides](docs/vendors/README.md): per-vendor setup for the supported vendors.
+
+## Optional
+
+- [Contributing](CONTRIBUTING.md): how to work on the repository.
+- [Security policy](SECURITY.md): how to report a vulnerability.
+- [Code standards](docs/code-standards.md): the standards code in this repo follows.

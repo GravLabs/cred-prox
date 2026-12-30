@@ -63,9 +63,11 @@ internal sealed class KillSwitchRegistryProvider
                 "CredProx kill switch rebound: {Clusters} cluster(s) and {Callers} caller(s) out of service.",
                 current.DisabledClusterCount,
                 current.DisabledCallerCount),
+            // The reason only where it is known to be value-free; a foreign exception logs its
+            // type alone, and the exception object never rides along (its rendering is its message).
             ex => logger.LogError(
-                ex,
-                "CredProx kill switch failed to rebind after a configuration change; keeping the previous switch state."));
+                "CredProx kill switch failed to rebind after a configuration change ({Reason}); keeping the previous switch state.",
+                RebindFailure.Describe(ex)));
     }
 
     /// <summary>The switch state to serve requests from; swapped atomically on rebind.</summary>

@@ -214,6 +214,68 @@ behaviour notes below are what a working setup can notice.
 - **Performance:** every caller-key route allocates 40 B less per request than the
   0.19.0 baseline; the bench gate prices that delta.
 
+## 0.20 → 0.21: stricter startup checks and safer reloads
+
+No public API is removed and no configuration key is renamed. A configuration that
+started on 0.20 can refuse to start on 0.21 only through the stricter checks below; the
+error names the key. The other items change what a working setup sees at run time.
+
+- **One token-lifetime rule for every token provider** (`OAuthClientCredentials`,
+  `TokenExchange`, `JwtAssertion` and the Azure `TokenCredential` type). A lifetime over
+  24 hours is capped at 24 hours with one warning per credential; for Azure that means a
+  token whose `ExpiresOn` is more than a day out is fetched again after a day. An
+  `expires_in` of `0` or an empty string now logs one warning per credential and uses
+  `DefaultLifetime` (`TokenExchange` and `JwtAssertion` used to do so silently). A
+  negative, non-finite, thousands-grouped or non-numeric value is rejected. *Check:* the
+  logs after upgrading for the new lifetime warnings. *Change:* if one appears, fix the
+  vendor field or set `ExpiresInField` to the field that carries the lifetime; nothing
+  is needed if the defaults suit you.
+- **With a custom `ISecretSource`, configuration reloads now reach every registry.**
+  Destination, connection and credential edits used to wait for a restart when the host
+  registered its own secret source; they now apply on the next configuration reload, like
+  caller and kill-switch edits. *Check:* that edits you make to a running host's
+  configuration are ones you want live. Hosts on the default source are unaffected.
+- **Unknown keys under `CredProx:CallerAuth` and `CredProx:CallerToken`** are now reported
+  all at once in the same wording as every other section, instead of stopping at the
+  first. The check is also stricter: a nested block under a single-value key (for example
+  `CredProx:CallerToken:Authority:Foo`) and a non-index key inside `ClientClaimNames` or
+  `ScopeClaimNames` now refuse startup instead of being ignored. *Change:* remove or
+  correct the keys the error lists.
+- **`CredProx:CallerToken` reports every invalid value at once.** A missing `Authority`
+  or `Audience`, `RequireHttpsMetadata: false` with a non-loopback `Authority`, and an
+  unusable `MaxTokenAge` come back together in one startup error. Nothing to change unless
+  you match on the error text; each message is the same as before.
+- **Metering skips token usage on responses that are still compressed.** When a metered
+  response carries a `Content-Encoding` (gzip, br, zstd and so on), the request and its
+  bytes are counted but its tokens are not, and one warning names the route. This happens
+  when nothing decoded the body first (scrubbing off, or nothing to scrub); before, the
+  usage reader failed on it without a word. *Check:* the logs for that warning;
+  *change:* if you need token counts on that route, have the vendor answer uncompressed.
+- **Anthropic streams take output tokens only from `message_delta`.** A stream that was
+  cut off, or whose usage arrived past `CredProx:Metering:MaxUsageParseBytes`, now
+  records its input tokens and no output tokens instead of the placeholder from
+  `message_start` (usually 1). Output token totals can drop slightly for such streams.
+- **`CredProx:Throttling:MaxQueueWait` bounds the whole wait.** Time spent waiting out a
+  vendor pause now counts against it, so a request that used to wait nearly twice the
+  bound is now rejected with 429 at the bound. *Check:* 429 rates on throttled routes
+  that see vendor pauses; *change:* raise `MaxQueueWait` if you relied on the longer wait.
+- **New option `CredProx:Health:ProbeTimeout`** (default 10 seconds, positive and at most
+  49 days). A health probe that does not answer in time is reported Unhealthy ("the probe
+  timed out") and the other probes still report. *Change:* raise it if a token endpoint
+  you probe is legitimately slower than 10 seconds.
+- **Time spans have an upper bound.** `CredProx:Throttling:Interval`, `MaxQueueWait` and
+  `MaxPause` (top level and per cluster) and `CredProx:Health:ProbeInterval` are refused at
+  startup above about 49.7 days, the longest span a .NET timer accepts. Such a value used
+  to start and then fail every throttled request or the health loop. *Change:* lower it.
+- **The configuration completeness hold covers two more cases.** A host
+  `OnLoadException` handler that sets `context.Ignore = true` no longer lets a failed
+  reload through: the failure is held and the previous configuration keeps serving until
+  the next clean load. And deleting a required (`optional: false`) file that reloads on
+  change now holds until the file is back and loaded, instead of rebinding without its
+  entries. *Check:* if you replace configuration files by delete-then-write, expect the
+  hold (and its log line) for the moment the file is missing; if you relied on `Ignore`
+  to accept a broken file, fix the file instead.
+
 ## 0.18 → 0.19: three new limits, on by default
 
 A dependency-and-bounds release. Three new limits are on by default and each answers

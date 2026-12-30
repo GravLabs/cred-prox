@@ -42,7 +42,7 @@ public sealed class CallerRegistryProvider
     // configuration values a rebind reads, and the secret-source token captured at the
     // attempt. A trigger whose inputs match this record is the same event arriving through
     // a second watch, not a new change.
-    private string _attemptStamp;
+    private string? _attemptStamp;
     private IChangeToken? _secretToken;
 
     /// <summary>
@@ -155,7 +155,9 @@ public sealed class CallerRegistryProvider
             // failed to load, bind against the partial configuration would drop the callers it
             // defines. Skipped BEFORE the stamp and token bookkeeping: the recovery reload's
             // next trigger still sees its own fresh signal and rebinds normally.
-            if (_secretSource is IConfigurationBackedSecretSource backed && backed.Completeness.ShouldHold())
+            var completeness = (_secretSource as IConfigurationBackedSecretSource)?.Completeness;
+            long completenessStamp = 0;
+            if (completeness is not null && !completeness.BeginBind(out completenessStamp))
             {
                 return;
             }
@@ -183,7 +185,7 @@ public sealed class CallerRegistryProvider
             // sees HasChanged and re-attempts. Capturing after the bind would swallow a
             // mid-bind signal until some unrelated trigger woke the provider.
             _secretToken = _secretSource.GetChangeToken();
-            Rebind();
+            Rebind(completeness, completenessStamp);
         }
     }
 
@@ -240,18 +242,31 @@ public sealed class CallerRegistryProvider
         return new CallerRegistryGeneration(registry, contributed);
     }
 
-    private void Rebind()
+    private void Rebind(ConfigurationCompleteness? completeness, long completenessStamp)
     {
         try
         {
-            _generation = Commit(_binder.Rebind(_generation.Registry));
+            var next = Commit(_binder.Rebind(_generation.Registry));
+            if (completeness is not null && !completeness.BindStillValid(completenessStamp))
+            {
+                // A config file failed while this bind read: the result is partial. Keep the
+                // previous generation, and forget this attempt's bookkeeping so the recovery
+                // trigger is never dropped as "already attempted".
+                _attemptStamp = null;
+                _secretToken = null;
+                return;
+            }
+
+            _generation = next;
             _logger.LogInformation("CredProx callers rebound after a configuration change.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // The reason only where it is known to be value-free; a foreign exception logs its
+            // type alone, and the exception object never rides along (its rendering is its message).
             _logger.LogError(
-                ex,
-                "CredProx callers failed to rebind after a configuration change; keeping the previous registry.");
+                "CredProx callers failed to rebind after a configuration change ({Reason}); keeping the previous registry.",
+                RebindFailure.Describe(ex));
         }
     }
 }
