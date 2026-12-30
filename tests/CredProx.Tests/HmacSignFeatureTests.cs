@@ -264,7 +264,7 @@ public sealed class HmacSignFeatureTests
         using var document = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             "credprox.body_too_large_to_sign",
-            document.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            document.RootElement.GetProperty("code").GetString());
         Assert.False(proxyRequest.Headers.Contains("X-Signature"));
     }
 
@@ -390,7 +390,7 @@ public sealed class HmacSignFeatureTests
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             "credprox.credential_unavailable",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.Equal(
             "The outbound credential could not be obtained.",
             problem.RootElement.GetProperty("title").GetString());
@@ -444,7 +444,7 @@ public sealed class HmacSignFeatureTests
         using var document = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         return (
             document.RootElement.GetProperty("status").GetInt32(),
-            document.RootElement.GetProperty("extensions").GetProperty("code").GetString()!,
+            document.RootElement.GetProperty("code").GetString()!,
             document.RootElement.GetProperty("title").GetString()!);
     }
 
@@ -654,7 +654,7 @@ public sealed class HmacSignFeatureTests
         using var document = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             "credprox.body_too_large_to_sign",
-            document.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            document.RootElement.GetProperty("code").GetString());
         Assert.False(proxyRequest.Headers.Contains("X-Signature"));
     }
 
@@ -710,7 +710,7 @@ public sealed class HmacSignFeatureTests
         using var document = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             "credprox.body_too_large_to_sign",
-            document.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            document.RootElement.GetProperty("code").GetString());
         Assert.False(proxyRequest.Headers.Contains("X-Signature"));
     }
 

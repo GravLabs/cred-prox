@@ -29,6 +29,7 @@ internal sealed class CallerKeyRules : ICallerRegistryValidator
     private static readonly HashSet<string> KeyEntryKeys =
         new(StringComparer.OrdinalIgnoreCase) { "KeyId", "KeyHash", "ExpiresAt" };
 
+    // Kept whole: one ordered pass per caller and key that collects every problem, where later rules depend on what earlier ones already reported.
     public IReadOnlyList<string> Validate(IReadOnlyList<CallerRegistryEntry> callers)
     {
         var errors = new List<string>();

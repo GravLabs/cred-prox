@@ -49,7 +49,7 @@ internal sealed class KillSwitchFeature(KillSwitchRegistryProvider switches) : I
 
             return state.AbortAsync(
                 StatusCodes.Status503ServiceUnavailable,
-                "credprox.caller_disabled",
+                ProblemCodes.CallerDisabled,
                 "The caller is temporarily out of service.");
         }
 
@@ -64,7 +64,7 @@ internal sealed class KillSwitchFeature(KillSwitchRegistryProvider switches) : I
 
             return state.AbortAsync(
                 StatusCodes.Status503ServiceUnavailable,
-                "credprox.vendor_disabled",
+                ProblemCodes.VendorDisabled,
                 "The destination is temporarily out of service.");
         }
 

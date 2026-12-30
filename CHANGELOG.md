@@ -7,6 +7,195 @@ change between minor versions; `[Experimental]` APIs may change at any time.
 For package id moves and per-version migration steps, see
 [docs/upgrading.md](docs/upgrading.md).
 
+## [Unreleased]
+
+## [0.22.0] - 2026-12-30
+
+### Security
+- **The scrubber holds back enough of the body to catch a credential whose first
+  escaped character is split across reads.** A read boundary inside the secret's
+  trailing escape (JSON `\uXXXX`, an HTML character reference) left the raw prefix
+  emittable while the escape re-decoded it, so the credential could reach the
+  caller in two pieces; the hold-back is now the raw floor plus the partial
+  escape's length in both the byte-stream and the event-stream framing.
+- **`JwtAssertion` no longer puts a hash of the signing key in the assertion header.** The
+  `x5t#S256` and `kid` header values were a SHA-256 of the configured key material (the
+  PKCS #12 blob or the PEM private key), so every exchange request carried a hash of secret
+  material, and the thumbprint never matched the certificate Microsoft Entra has registered.
+  With `SigningCertificate`, the header now carries `x5t` and `x5t#S256`: the SHA-1 and
+  SHA-256 thumbprints of the certificate's DER bytes (RFC 7515 §4.1.7, §4.1.8), which Entra
+  matches against the uploaded certificate. With a bare `SigningKey` there is no certificate,
+  so the header carries no thumbprint. The header no longer carries a `kid` derived from the
+  key material, in either mode. If your identity provider picks the verification key by
+  `kid` (Okta and Auth0 do with several keys registered), set the new `KeyId` option to the
+  id it registered for the key.
+- **`JwtAssertion` keeps the certificate's private key in memory on Windows.** The signing
+  certificate now loads with `EphemeralKeySet` on Windows, where the default flags wrote the
+  private key to disk on every load. Linux and macOS keep their defaults.
+- **A reload can no longer send a credential to a retargeted upstream.** YARP could apply a
+  reload's route and cluster changes while the credential, destination or connection
+  registry still served the previous configuration, because that registry's rebind failed
+  or had not run yet. A route naming a `CredProx.Credential`, or a cluster naming a
+  `CredProx.Connection`, now loads only once all three registries have bound the same
+  configuration: a registry that has not yet seen the reload binds it first, and while a
+  rebind has failed YARP keeps its previous route table. Startup is unchanged.
+- **The secure hosting guide describes the state callers share.** The per-cluster circuit
+  breaker counts every caller's failures, so one caller whose requests make the vendor
+  fail or stall can open it for all callers of that cluster. This is by design; the new
+  "State that callers share" section lists the settings that limit one caller's reach:
+  caller budgets, the breaker settings per cluster, and a separate cluster per caller.
+  It also covers `CredProx:MaxAggregateBodyBytes`: the bound is per instance and first
+  come, first served, so one caller holding many buffered bodies can make other callers'
+  buffered requests fail with `413`; set caller budgets and `Limits:MaxHeldInbound` so one
+  caller's share stays well below it.
+- **A caller allow-list written as a single value is refused.** `Operations`, an
+  `Operations` entry, its `Methods` or `Paths`, `Limits`, `Limits:Clusters` or a
+  `Limits:Clusters` entry written as one string (for example `"Paths": "/v1/reports/*"`,
+  or the environment variable `CredProx__Callers__acme__Operations__0__Paths=/v1/reports/*`)
+  used to bind as an empty list, which means no restriction. Startup and live reload now
+  refuse it with an error naming the key; write it as a list or a block. A blank value is
+  still read as absent.
+- **The `caller:` partition reads only the caller CredProx authenticated.** It used to fall
+  back to a `credprox.caller` claim on `HttpContext.User`, so on a route with
+  `CredProx.Caller` set to `anonymous` a claim from host authentication could select a
+  configured caller's vendor account. Such a request now has no partition and is answered
+  `403 credprox.operation_not_allowed`.
+- **The plain-text audit line quotes values that could forge fields.** A captured header
+  value such as `x} caller=admin status=200` was written bare into the `CredProx.Audit`
+  message, where it read as extra fields. A value holding a space, `=`, `,`, `{`, `}`, a
+  quote, a backslash or a control character is now written in double quotes with `"`, `\`
+  and control characters escaped; an empty value is written `""` and a literal `-` as `"-"`,
+  so neither reads as the null marker. Plain values are unchanged, and so are the structured
+  log properties.
+- **`TokenExchange` refuses an http `Authority` or `JwksUri` written with backslashes.**
+  With `RequireHttpsMetadata` on (the default), a value such as `http:\\idp.example/jwks`
+  passed the https check, yet the URI parser reads it as `http://idp.example/jwks`. Any
+  value with the `http:` scheme is now refused at startup and at fetch time.
+- **Carried `credprox.*` claims are removed whatever their case.** When an authenticator
+  hands its own principal over (a caller token does), CredProx removes any caller claims it
+  already carries before adding the verified ones. The removal matched exact case only, while
+  `ClaimsPrincipal.FindFirst` ignores case, so a token claim named `CredProx.Caller` could
+  answer ahead of the verified caller for host code that read `HttpContext.User`.
+- **A caller token that fails validation is refused, not skipped.** A bearer token with a
+  bad signature, the wrong audience or an expired lifetime counted as no credential, so the
+  next registered caller authenticator was asked. It now ends in `401
+  credprox.caller_unauthenticated`, as the authenticator contract states, and the warning
+  log names the reason `invalid`. A request with no bearer token is unchanged. If the
+  caller-token authenticator is registered before another one, a request that carries a
+  non-caller bearer token alongside that other credential is now refused.
+- **The response scrubber reads every JSON media type.** A subtype that names `json` anywhere
+  (`application/x-amz-json-1.1`, `application/jsonl`, `application/json-seq` and other
+  vendor forms) is now text to the scrubber and the error normaliser, and its body is
+  matched through JSON escapes. These bodies used to pass unscrubbed as binary, or were
+  refused with `FailClosed` on.
+- **Method- and URL-override headers no longer reach the upstream.** Header hygiene removes
+  `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override`, `X-Original-URL` and
+  `X-Rewrite-URL` on every route. An upstream that honoured one ran a method or path the
+  caller's operation allow-list had not admitted, with the attached credential.
+  `CredProx.CallerHeaderStrip=off` does not keep them.
+- **A caller can no longer steer a response past the scrubber.** On a route that attaches a
+  credential, with scrubbing on, the caller's `Accept-Encoding` is narrowed to `gzip`,
+  `deflate`, `br` and `identity` (a request for `zstd` alone becomes `identity`), its
+  `Accept-Charset` to the charsets the scrubber reads, and `Range` and `If-Range` are
+  removed. A caller could otherwise ask for an encoding or charset the scrubber forwards
+  unread, or fetch a reflected credential in pieces. The same narrowing keeps usage
+  metering on such routes from being switched off with `Accept-Encoding`. `Accept` is not
+  narrowed; see the production guide.
+- **The scrubber matches credentials an encoder escaped.** In HTML and XML bodies it now
+  reads through character references (`&#43;`, `&#x2B;`, `&plus;`), which HTML encoders
+  use for the `+`, `/` and `=` of base64 keys. In `text/event-stream` events it now reads
+  through JSON escapes, as it already did in JSON bodies. Such echoes used to reach the
+  caller in an easily reversed form.
+- **Refresh-on-401 no longer lets callers force token fetches.** An upstream 401 drops the
+  cached token only if it still holds the value the rejected request carried, and one
+  credential and partition is force-refreshed at most once every 30 seconds. Inside that
+  window a 401 on the current token goes back to the caller without a fetch or a retry.
+  A custom `ITokenCache` keeps the old unconditional drop until it implements the new
+  `TryInvalidate` method.
+- **Credential-endpoint responses are read through a 64 KiB bound.** Token, login,
+  exchange, discovery and key-set responses were buffered whole, so an endpoint could make
+  each acquisition allocate up to 2 GB. A larger body, declared or streamed, is now refused
+  before it is buffered, on the shared token client and on every per-connection client.
+- **`TokenExchange` with a direct `JwksUri` no longer refetches keys for every unknown
+  `kid`.** A token signed with a key not in the cached set still evicts the set so a real
+  key rotation heals on the next request, but at most once every 5 minutes per key-set
+  URL. Before, every inbound token with a made-up `kid` cost a JWKS fetch.
+- **A delegated caller token gets its client's scopes, not the user's app roles.** Microsoft
+  Entra puts the signed-in user's app roles in `roles` on delegated tokens next to `scp`.
+  With the default `CallerToken:ScopeClaimNames` order, `roles` won, so a client
+  application consented only for some scopes was granted the operations its user's roles
+  named. A delegated scope claim (`scp` or `scope`) now wins whatever its position in
+  `ScopeClaimNames`; tokens without one still read `roles`.
+- **A connection certificate that fails to load is no longer quoted in errors.** The
+  startup and reload error for `CredProx:Connections:<name>:ClientCertificate` copied the
+  loader's message, which quotes a literal PEM or base64 certificate value, key included.
+  It now names the connection, the failure type and, for a `secret:` reference, the
+  reference.
+- **HMAC signing refuses a method that carries the configured separator.** An extension
+  method is any HTTP token, so with a custom `Separator` such as `|` a caller could send a
+  method like `GET|x` and move a component boundary in the canonical string. The method is
+  now checked like the path, query and headers, and the request answers
+  `credprox.canonical_ambiguous`.
+
+### Added
+
+- **`JwtAssertion` reads a password-protected `SigningCertificate`.** The new optional
+  `SigningCertificatePassword` (a `secret:` reference or a literal) unlocks the PKCS #12
+  blob. It is valid only with `SigningCertificate`, and it never appears in logs or errors.
+- **`JwtAssertion` can send a `kid`.** The new optional `KeyId` is sent as the assertion
+  header's `kid` with either `SigningKey` or `SigningCertificate`; with a certificate, `x5t`
+  and `x5t#S256` are still sent alongside it.
+
+- **`samples/Pagination`, an example extension.** A host whose `IPipelineFeature` follows
+  RFC 8288 `rel="next"` links on opted-in GET routes and returns the merged items, with the
+  credential on every page, same-origin next links only, and `MaxPages` and `MaxBytes` caps
+  that end in a 502 problem response. It also carries a small `IRequestFeature` and
+  `IResponseFeature`, which the new "Shaping requests and responses" section of
+  `docs/extending.md` quotes.
+- **CI on Windows.** A `windows-latest` job builds the solution, runs `CredProx.Tests`,
+  `CredProx.SecurityTests` and `CredProx.ConformanceTests` on net10.0 and net11.0, packs the
+  six packages with API compatibility, and runs the sample smokes that need no container.
+  Every sample now has a `smoke.ps1` beside its `smoke.sh`, and a `.gitattributes` checks
+  text files out with LF line endings on every OS.
+- **`docs/testing-on-windows.md`, a hands-on Windows checklist.** The test suites, a fresh
+  consumer project, `JwtAssertion` with a password-protected PFX and no persisted key, mTLS
+  client certificates, live reload from different editors and the completeness hold, IIS
+  in-process, a Windows service, key-per-file secrets, CRLF PEM files and the Azure
+  credential type, each with its expected result.
+
+### Changed
+- **Problem documents carry their extension members at the top level.** Every
+  `application/problem+json` body CredProx writes now puts `code` and the other members
+  (`authorize_url`, `vendor_detail`, `response_class`, …) beside `type`, `title` and
+  `status`, as the docs and RFC 9457 §3.2 describe; clients that read `extensions.code`
+  must read `code`.
+- **A bare number is no longer accepted for a TimeSpan setting.** .NET reads `"60"` as 60
+  days, so startup (and a credential reload) now refuses a bare whole number and names the
+  key, the value and the fix: write an explicit TimeSpan such as `00:01:00`, or `1.00:00:00`
+  for one day. This covers caller `Limits:Interval` (top level and per cluster) and every
+  TimeSpan option under `CredProx:Throttling`, `CredProx:Resilience`, `CredProx:Health`,
+  `CredProx:Audit`, `CredProx:CallerToken` and the credential sections.
+- **A vendor 429 on one partition no longer pauses the other partitions.** With
+  `PauseOnVendorThrottle`, a vendor 429 with `Retry-After` paused the whole cluster for
+  every caller. A request with an admitted partition now pauses only its route's credential
+  and that partition on the cluster; other partitions and credentials keep flowing.
+  Unpartitioned traffic shares one vendor quota and still pauses the cluster's
+  unpartitioned traffic as before.
+
+### Fixed
+- **A scrubbed response body disposed mid-read can no longer look complete.** When the
+  response scrubbing stream was disposed on another thread while a read was copying
+  scrubbed bytes, that read could return 0 (taken as a clean end of stream, so a truncated
+  body passed as whole) or send part of the body twice. The read now finishes its copy
+  normally, and the next read throws `ObjectDisposedException`.
+- **`deflate` response bodies are read as zlib.** HTTP's `deflate` content coding is the zlib
+  format (RFC 9110), but the scrubber and the error normaliser read it as raw deflate, so a
+  real `deflate` body failed mid-response instead of being scrubbed. It now decodes, is
+  scrubbed and is forwarded decompressed like `gzip` and `br`.
+- **The `TokenCredential` type re-mints its token after a `Scope` reload.** The cached
+  token was keyed without the options, so after `Scope` changed the proxy kept attaching
+  the token minted for the old scope until it was due for refresh (up to 24 hours).
+
 ## [0.21.0] - 2026-12-30
 
 ### Changed
@@ -308,7 +497,7 @@ For package id moves and per-version migration steps, see
   10.11.1 on net10.0 (the 10.x line continues past 10.0.0) and 11.1.0 on net11.0.
   The net10.0 graph gains no 11.x packages.
 - **Microsoft.AspNetCore.Authentication.JwtBearer split per framework:** 10.0.16
-  on net10.0 and 11.0.1 on net11.0 (M63 left one 10.0.0 pin for both).
+  on net10.0 and 11.0.1 on net11.0 (the .NET 11 support change left one 10.0.0 pin for both).
 - **Azure.Core 1.65.0 to 1.65.1.** Azure.Identity stays at 1.21.0; it needs no
   move for this patch.
 - **Microsoft.Bcl.Cryptography pinned at 10.0.16 and referenced explicitly by

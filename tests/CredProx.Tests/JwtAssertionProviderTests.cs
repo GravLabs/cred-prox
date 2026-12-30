@@ -110,6 +110,21 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.True(_rsa.VerifyData(signingInput, signature, HashAlgorithmName.SHA256, padding));
     }
 
+    // A PEM key file saved on Windows usually has CRLF line endings.
+    [Fact]
+    public async Task CrlfPemSigningKey_SignatureVerifiesAgainstPublicKey()
+    {
+        var (provider, _, handler) = CreateProvider(
+            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1","expires_in":3600}"""));
+
+        await provider.GetCredentialAsync(
+            AssertionOptions(), Secrets(RsaPem().ReplaceLineEndings("\r\n"), EcPem()), Context(), default);
+
+        var form = ParseForm(handler.Body(0)!);
+        var (_, _, signature, signingInput) = ParseJwt(form["client_assertion"]);
+        Assert.True(_rsa.VerifyData(signingInput, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+    }
+
     [Fact]
     public async Task Es256_SignatureVerifiesAgainstPublicKey()
     {
@@ -323,22 +338,132 @@ public sealed class JwtAssertionProviderTests : IDisposable
         Assert.Equal(baseTime + 300, payload.RootElement.GetProperty("exp").GetInt64());
     }
 
-    [Fact]
-    public async Task AssertionHeader_CarriesKeyIds_ForCertificateAssertions()
+    private async Task<JsonDocument> MintedHeaderAsync(JwtAssertionOptions options)
     {
-        var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero));
         var (provider, _, handler) = CreateProvider(
-            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1"}"""), time);
-        var options = AssertionOptions();
+            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1"}"""));
 
         await provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default);
 
-        var form = ParseForm(handler.Body(0)!);
-        var (headerJson, _, _, _) = ParseJwt(form["client_assertion"]);
-        using var header = JsonDocument.Parse(headerJson);
+        var (headerJson, _, _, _) = ParseJwt(ParseForm(handler.Body(0)!)["client_assertion"]);
+        return JsonDocument.Parse(headerJson);
+    }
 
-        Assert.True(header.RootElement.TryGetProperty("x5t#S256", out _));
-        Assert.True(header.RootElement.TryGetProperty("kid", out _));
+    private static string Base64UrlEncode(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    [Fact]
+    public async Task CertificateAssertion_HeaderThumbprints_AreTheCertificateDerHashes()
+    {
+        var options = AssertionOptions();
+        options.SigningKey = null;
+        options.SigningCertificate = PfxBase64For(_rsa);
+        using var cert = X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(options.SigningCertificate), password: null);
+
+        using var header = await MintedHeaderAsync(options);
+
+        // Entra matches x5t / x5t#S256 against the registered certificate's thumbprint.
+        Assert.Equal(
+            Base64UrlEncode(SHA256.HashData(cert.RawData)),
+            header.RootElement.GetProperty("x5t#S256").GetString());
+        Assert.Equal(
+            Base64UrlEncode(cert.GetCertHash()),
+            header.RootElement.GetProperty("x5t").GetString());
+        Assert.False(header.RootElement.TryGetProperty("kid", out _));
+    }
+
+    [Fact]
+    public async Task PrivateKeyAssertion_HeaderCarriesNoThumbprintOrKeyId()
+    {
+        using var header = await MintedHeaderAsync(AssertionOptions());
+
+        Assert.False(header.RootElement.TryGetProperty("x5t", out _));
+        Assert.False(header.RootElement.TryGetProperty("x5t#S256", out _));
+        Assert.False(header.RootElement.TryGetProperty("kid", out _));
+    }
+
+    [Theory]
+    [InlineData(JwtAssertionAlgorithm.RS256)]
+    [InlineData(JwtAssertionAlgorithm.ES256)]
+    public async Task PrivateKeyAssertion_UnreadablePem_FailsWithoutEchoingTheMaterial(JwtAssertionAlgorithm algorithm)
+    {
+        const string material = "-----BEGIN PRIVATE KEY-----\nbm90LWEta2V5\n-----END PRIVATE KEY-----";
+        var (provider, _, handler) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
+        var options = AssertionOptions();
+        options.Algorithm = algorithm;
+        options.SigningKey = material;
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default).AsTask());
+
+        Assert.DoesNotContain("bm90LWEta2V5", ex.ToString(), StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task PrivateKeyAssertion_WithKeyId_SendsItAsKid()
+    {
+        var options = AssertionOptions();
+        options.KeyId = "okta-key-2";
+
+        using var header = await MintedHeaderAsync(options);
+
+        Assert.Equal("okta-key-2", header.RootElement.GetProperty("kid").GetString());
+        Assert.False(header.RootElement.TryGetProperty("x5t", out _));
+        Assert.False(header.RootElement.TryGetProperty("x5t#S256", out _));
+    }
+
+    [Fact]
+    public async Task CertificateAssertion_WithKeyId_SendsKidAndKeepsThumbprints()
+    {
+        var options = AssertionOptions();
+        options.SigningKey = null;
+        options.SigningCertificate = PfxBase64For(_rsa);
+        options.KeyId = "auth0-key-7";
+        using var cert = X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(options.SigningCertificate), password: null);
+
+        using var header = await MintedHeaderAsync(options);
+
+        Assert.Equal("auth0-key-7", header.RootElement.GetProperty("kid").GetString());
+        Assert.Equal(
+            Base64UrlEncode(SHA256.HashData(cert.RawData)),
+            header.RootElement.GetProperty("x5t#S256").GetString());
+        Assert.Equal(Base64UrlEncode(cert.GetCertHash()), header.RootElement.GetProperty("x5t").GetString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AssertionHeader_NeverCarriesAHashOfTheKeyMaterial(bool certificate)
+    {
+        var options = AssertionOptions();
+        string keyMaterial;
+        if (certificate)
+        {
+            options.SigningKey = null;
+            options.SigningCertificate = keyMaterial = PfxBase64For(_rsa);
+        }
+        else
+        {
+            keyMaterial = RsaPem();
+        }
+
+        using var header = await MintedHeaderAsync(options);
+
+        var material = Encoding.UTF8.GetBytes(keyMaterial);
+        string[] hashes =
+        [
+            Base64UrlEncode(SHA256.HashData(material)),
+            Base64UrlEncode(SHA1.HashData(material)),
+            Convert.ToHexString(SHA256.HashData(material)),
+            Convert.ToHexString(SHA1.HashData(material)),
+        ];
+        foreach (var property in header.RootElement.EnumerateObject())
+        {
+            var value = property.Value.GetString()!;
+            Assert.DoesNotContain(hashes, hash => value.Contains(hash, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(keyMaterial, value, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -698,6 +823,55 @@ public sealed class JwtAssertionProviderTests : IDisposable
     {
         using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         return Convert.ToBase64String(cert.Export(X509ContentType.Pfx));
+    }
+
+    private const string PfxPassword = "pfx-Pa55word!";
+
+    private string ProtectedPfxBase64()
+    {
+        using var cert = new CertificateRequest(
+                new X500DistinguishedName("CN=credprox-test"), _rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return Convert.ToBase64String(cert.Export(X509ContentType.Pfx, PfxPassword));
+    }
+
+    private static ISecretAccessor PasswordSecrets() => TestSecrets.AccessorFor(
+        new() { ["SigningCertificatePassword"] = "secret:pfx-password" },
+        new() { ["pfx-password"] = PfxPassword });
+
+    [Fact]
+    public async Task PasswordProtectedCertificate_LoadsWithItsPassword_AndSigns()
+    {
+        var (provider, _, handler) = CreateProvider(
+            new StubHttpHandler(HttpStatusCode.OK, """{"access_token":"tok-1"}"""));
+        var options = AssertionOptions();
+        options.SigningKey = null;
+        options.SigningCertificate = ProtectedPfxBase64();
+        options.SigningCertificatePassword = "secret:pfx-password";
+
+        await provider.GetCredentialAsync(options, PasswordSecrets(), Context(), default);
+
+        var (header, _, signature, signingInput) = ParseJwt(ParseForm(handler.Body(0)!)["client_assertion"]);
+        Assert.Contains("\"x5t#S256\"", header);
+        Assert.True(_rsa.VerifyData(signingInput, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+    }
+
+    [Fact]
+    public async Task PasswordProtectedCertificate_WrongPassword_FailsWithoutNamingThePassword()
+    {
+        const string wrong = "not-the-Pa55word";
+        var (provider, _, _) = CreateProvider(new StubHttpHandler(HttpStatusCode.OK, "{}"));
+        var options = AssertionOptions();
+        options.SigningKey = null;
+        options.SigningCertificate = ProtectedPfxBase64();
+        options.SigningCertificatePassword = wrong;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            provider.GetCredentialAsync(options, Secrets(RsaPem(), EcPem()), Context(), default).AsTask());
+
+        Assert.Equal("The signing certificate could not be loaded.", ex.Message);
+        Assert.DoesNotContain(wrong, ex.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(PfxPassword, ex.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

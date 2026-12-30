@@ -17,13 +17,17 @@ public sealed class TokenRefreshHandlerResolverTests
     private int _acquireCount;
     private int _invalidateCount;
 
-    private TokenRefreshTargets Targets(Queue<string> tokens) => new(
+    private TokenRefreshTargets Targets(Queue<string> tokens, bool refreshAllowed = true) => new(
         _ =>
         {
             _acquireCount++;
             return new ValueTask<string>(tokens.Dequeue());
         },
-        invalidate: () => _invalidateCount++,
+        invalidate: () =>
+        {
+            _invalidateCount++;
+            return refreshAllowed;
+        },
         attach: (request, value) => request.Headers.Authorization = new("Bearer", value));
 
     [Fact]
@@ -61,6 +65,27 @@ public sealed class TokenRefreshHandlerResolverTests
         Assert.Equal(1, _acquireCount); // only the refresh acquire, none before the first send
         Assert.Equal(1, _invalidateCount);
         Assert.Equal("Bearer token-2", inner.Requests[1].Headers.Authorization!.ToString());
+    }
+
+    [Fact]
+    public async Task RefusedInvalidation_ReturnsThe401WithoutAcquiringOrRetrying()
+    {
+        var targets = Targets(new Queue<string>(["token-2"]), refreshAllowed: false);
+        var inner = new StubHttpHandler(HttpStatusCode.Unauthorized, "nope");
+        var handler = new TokenRefreshHandler(_ => targets, new RefreshOn401Options())
+        {
+            InnerHandler = inner,
+        };
+        var client = new HttpClient(handler);
+
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://vendor.example/api");
+        request.Headers.Authorization = new("Bearer", "already-attached");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(1, _invalidateCount);
+        Assert.Equal(0, _acquireCount);
+        Assert.Single(inner.Requests);
     }
 
     [Fact]

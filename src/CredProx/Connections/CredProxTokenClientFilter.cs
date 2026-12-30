@@ -85,6 +85,7 @@ public sealed class CredProxTokenClientFilter : IHttpMessageHandlerBuilderFilter
                 SslOptions = { ClientCertificates = new X509Certificate2Collection(connection.Certificate) },
             };
             builder.AdditionalHandlers.Add(new RedirectRefusingHandler(RedirectRefusingHandler.CredentialRefusal));
+            builder.AdditionalHandlers.Add(new CredentialResponseSizeHandler());
             builder.AdditionalHandlers.Add(new CredProxUserAgentHandler());
         };
     }

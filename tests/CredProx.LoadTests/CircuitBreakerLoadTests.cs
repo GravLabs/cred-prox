@@ -55,7 +55,7 @@ public sealed class CircuitBreakerLoadTests
             {
                 using var document = JsonDocument.Parse(r.Content.ReadAsStringAsync().Result);
                 return document.RootElement
-                    .GetProperty("extensions").GetProperty("code").GetString() == "credprox.upstream_unavailable";
+                    .GetProperty("code").GetString() == "credprox.upstream_unavailable";
             });
 
         // Upstream recovers; past the break duration the half-open probe must let a real

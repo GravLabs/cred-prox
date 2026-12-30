@@ -1,4 +1,4 @@
-# AI provider gateway
+# AiGateway: an AI provider gateway
 
 ## What it shows
 
@@ -29,7 +29,7 @@ is plain config — no vendor-specific C#.
   protects the other callers from one app, the cluster limit protects the provider from
   all of them.
 - **SSE streaming**: the provider's streaming endpoint (`/v1/messages`) passes through
-  unbuffered — the cells prove it by timing the two events the stand-in flushes 400 ms
+  unbuffered — the tests prove it by timing the two events the stand-in flushes 400 ms
   apart. SSE bodies are still credential-scanned: the scrubber runs per event, so each
   event is checked as it arrives instead of waiting on the next one.
 - **Response scrubbing**: the stand-in echoes the `Authorization` header it received — the
@@ -122,7 +122,7 @@ cd samples/AiGateway && ./smoke.sh
 dotnet test tests/CredProx.SampleSmokes --filter Sample=AiGateway
 ```
 
-Eight cells against the provider stand-in: keyless → 401 with the provider's hit counter
+Eight tests against the provider stand-in: keyless → 401 with the provider's hit counter
 unmoved; chat call → 200 (the stand-in validated the injected key) **and** the echo
 arrives as `Bearer [redacted]`, never the key itself; the first SSE event lands < 300 ms
 after the request with the second a full provider delay later (nothing buffered) and the

@@ -23,16 +23,32 @@ internal static class ConfigSectionBinder
         IValidateOptions<TOptions>? validator = null)
         where TOptions : class, new()
     {
-        ConfigKeyValidator.RejectUnknownKeysAtStartup(configuration, path, typeof(TOptions));
-
-        var options = new TOptions();
-        configuration.GetSection(path).Bind(options);
+        var options = Bind<TOptions>(configuration, path);
 
         if (validator?.Validate(Options.DefaultName, options) is { Failed: true } result)
         {
             throw new OptionsValidationException("CredProx", typeof(TOptions), result.Failures);
         }
 
+        return options;
+    }
+
+    /// <summary>
+    /// Rejects unknown keys and binds <c>configuration.GetSection(path)</c> into a new
+    /// <typeparamref name="TOptions"/>, leaving value validation to the caller. Used where the
+    /// value bounds are reported by the startup gate together with every other startup problem.
+    /// <paramref name="trustedNames"/> lists the child sections the unknown-key walk accepts.
+    /// </summary>
+    public static TOptions Bind<TOptions>(
+        IConfiguration configuration,
+        string path,
+        IReadOnlySet<string>? trustedNames = null)
+        where TOptions : class, new()
+    {
+        ConfigKeyValidator.RejectUnknownKeysAtStartup(configuration, path, typeof(TOptions), trustedNames);
+
+        var options = new TOptions();
+        configuration.GetSection(path).Bind(options);
         return options;
     }
 }

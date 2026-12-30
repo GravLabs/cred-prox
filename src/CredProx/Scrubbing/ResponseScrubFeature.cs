@@ -26,7 +26,10 @@ namespace CredProx;
 /// (<c>Content-Encoding</c> dropped) — a secret must not hide behind the encoding
 /// header. An encoding this build cannot decode — <c>zstd</c> among them,.NET ships
 /// no streaming decompressor for it — is logged once per route and forwarded untouched:
-/// refusing exotic responses would break working traffic for a documented residue.
+/// refusing exotic responses would break working traffic for a documented residue. The
+/// residue is the vendor's choice, not the caller's: on a credentialed route
+/// <see cref="ScrubbableResponseFeature"/> narrows the caller's <c>Accept-Encoding</c> and
+/// <c>Accept-Charset</c> to what this feature reads and removes <c>Range</c>.
 /// <c>CredProx:Scrubbing:FailClosed=true</c> inverts that stance for every class the
 /// scrubber cannot inspect (non-text or missing media type, unknown or chained
 /// encoding, a declared charset the byte matcher cannot read, error responses included): the
@@ -37,10 +40,11 @@ namespace CredProx;
 /// the class and the route; the once-per-route pass-through warnings stay exactly on
 /// the paths that forward. The option requires <c>Enabled</c>; the combination with
 /// scrubbing switched off is rejected at startup.
-/// For JSON bodies the matcher also reads through <c>\uXXXX</c> escapes (four hex
-/// digits, either case), replacing the original escaped bytes, so a vendor's JSON
-/// encoder cannot echo a credential past the scrubber; a JSON-escaped echo inside a
-/// <c>text/event-stream</c> payload is the event framing's documented residue.
+/// For JSON bodies and <c>text/event-stream</c> events the matcher also reads through
+/// <c>\uXXXX</c> escapes (four hex digits, either case) and the short escapes, and for
+/// HTML and XML bodies through character references (<c>&amp;#43;</c>,
+/// <c>&amp;#x2B;</c>, <c>&amp;plus;</c>), replacing the original escaped bytes, so a
+/// vendor's encoder cannot echo a credential past the scrubber.
 /// </para>
 /// <para>
 /// Scrubbing can change the body length, so a scrubbed response's <c>Content-Length</c>
@@ -184,7 +188,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
         // secret's look-ahead.
         Stream scrubbed = ResponseBodies.IsEventStream(content.Headers.ContentType)
             ? new EventScrubbingStream(decoded, secrets)
-            : new ScrubbingStream(decoded, secrets, ResponseBodies.IsJsonLike(content.Headers.ContentType));
+            : new ScrubbingStream(decoded, secrets, ResponseBodies.EchoEscapingOf(content.Headers.ContentType));
         var replacement = new StreamContent(scrubbed);
 
         // Carry the content headers over — the old framing described bytes that no
@@ -207,6 +211,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
     /// only an unreadable charset with a body is searched as-is; every other forward is
     /// byte-identical and stops here.
     /// </summary>
+    // Kept whole: the refuse-or-forward decision for every uninspectable class sits in one place, so the classes cannot drift apart.
     private async ValueTask<bool> ForwardsToScrubberAsync(
         HttpContext context,
         CredProxRequestState state,
@@ -322,7 +327,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
             "The upstream response was withheld",
             new Dictionary<string, object?>
             {
-                ["code"] = "credprox.response_uninspectable",
+                ["code"] = ProblemCodes.ResponseUninspectable,
                 ["response_class"] = responseClass,
             });
         var replacement = new ByteArrayContent(document);
@@ -437,6 +442,18 @@ public sealed class ResponseScrubFeature : IResponseFeature
         {
             return true; // no declared charset: the media-type default is readable text
         }
+
+        return IsReadableCharsetName(charset);
+    }
+
+    /// <summary>
+    /// Whether one charset name is in <see cref="ReadableCharsets"/>: trimmed, one pair of
+    /// surrounding double quotes stripped, case-insensitive. The outbound
+    /// <c>Accept-Charset</c> narrowing asks the same question, so the two cannot drift.
+    /// </summary>
+    internal static bool IsReadableCharsetName(string charset)
+    {
+        ArgumentNullException.ThrowIfNull(charset);
 
         var name = charset.Trim();
         if (name.Length >= 2 && name[0] == '"' && name[^1] == '"')

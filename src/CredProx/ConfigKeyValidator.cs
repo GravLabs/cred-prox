@@ -112,6 +112,7 @@ internal static class ConfigKeyValidator
         }
     }
 
+    // Kept whole: each branch classifies one key shape of the same recursive walk, so the branches read as one table.
     private static void RejectRecursive(
         IConfigurationSection section,
         IReadOnlyDictionary<string, Type?> allowed,
@@ -149,6 +150,13 @@ internal static class ConfigKeyValidator
                     AddScalarNestingError(errors, entity, childPath, child);
                 }
 
+                continue;
+            }
+
+            if (TimeSpanValues.IsTimeSpan(childType) && child.Value is { } raw && TimeSpanValues.IsBareNumber(raw))
+            {
+                // TimeSpan reads a bare number as days: refused before the binder can bind it.
+                errors.Add($"The {entity} declares '{childPath}' under '{scope}' as '{raw}', {TimeSpanValues.AmbiguousAdvice}");
                 continue;
             }
 

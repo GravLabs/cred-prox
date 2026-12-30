@@ -40,11 +40,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
 
-        // unknown keys under CredProx:Health would bind to nothing — rejected.
-        CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Health", typeof(CredProxHealthOptions));
-
-        var options = new CredProxHealthOptions();
-        configuration.GetSection("CredProx:Health").Bind(options);
+        var options = OperationsSectionBinder.Bind<CredProxHealthOptions>(configuration, "CredProx:Health");
         services.TryAddSingleton(options);
 
         services.TryAddEnumerable(
@@ -86,19 +82,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
 
-        // unknown keys under CredProx:Throttling would bind to nothing —
-        // rejected before the value validator runs, same eager startup failure.
-        CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Throttling", typeof(ThrottleOptions));
-
-        var options = new ThrottleOptions();
-        configuration.GetSection("CredProx:Throttling").Bind(options);
-        var validation = new ThrottleOptionsValidator().Validate(null, options);
-        if (validation.Failed)
-        {
-            throw new Microsoft.Extensions.Options.OptionsValidationException(
-                nameof(ThrottleOptions), typeof(ThrottleOptions), validation.Failures);
-        }
-
+        var options = OperationsSectionBinder.Bind(configuration, "CredProx:Throttling", new ThrottleOptionsValidator());
         services.TryAddSingleton(options);
         services.TryAddSingleton<ClusterThrottleRegistry>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPipelineFeature, CredProxThrottleFeature>());
@@ -126,19 +110,7 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
 
-        // unknown keys under CredProx:Resilience would bind to nothing —
-        // rejected before the value validator runs, same eager startup failure.
-        CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Resilience", typeof(ResilienceOptions));
-
-        var options = new ResilienceOptions();
-        configuration.GetSection("CredProx:Resilience").Bind(options);
-        var validation = new ResilienceOptionsValidator().Validate(null, options);
-        if (validation.Failed)
-        {
-            throw new Microsoft.Extensions.Options.OptionsValidationException(
-                nameof(ResilienceOptions), typeof(ResilienceOptions), validation.Failures);
-        }
-
+        var options = OperationsSectionBinder.Bind(configuration, "CredProx:Resilience", new ResilienceOptionsValidator());
         services.TryAddSingleton(options);
         services.TryAddSingleton<ClusterResilienceRegistry>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPipelineFeature, CredProxResilienceFeature>());
@@ -171,8 +143,8 @@ internal static class CredProxOperationsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
-        // unknown keys under CredProx:Metering would bind to nothing — rejected.
-        CredProxConfigValidation.RejectUnknownKeysAtStartup(configuration, "CredProx:Metering", typeof(CredProxMeteringOptions));
+        var options = OperationsSectionBinder.Bind(configuration, "CredProx:Metering", new CredProxMeteringOptionsValidator());
+        services.TryAddSingleton(options);
         // Reload protection, on the public one-shot surface: the metering leg keeps its own
         // change-token walk alive, so an
         // unknown key introduced by a reload fails closed the same way it does at startup —
@@ -183,16 +155,6 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.TryAddSingleton(sp => new CredProxMeteringReloadGuard(
             configuration,
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxMeteringReloadGuard>>()));
-        var options = new CredProxMeteringOptions();
-        configuration.GetSection("CredProx:Metering").Bind(options);
-        var validation = new CredProxMeteringOptionsValidator().Validate(null, options);
-        if (validation.Failed)
-        {
-            throw new Microsoft.Extensions.Options.OptionsValidationException(
-                nameof(CredProxMeteringOptions), typeof(CredProxMeteringOptions), validation.Failures);
-        }
-
-        services.TryAddSingleton(options);
         // Built-in provider readers first; a host's own transient IUsageReader registrations
         // are considered alongside them. One fresh reader per response. Selection matches
         // Format against the route's named format, so registration order no longer decides

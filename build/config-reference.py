@@ -53,10 +53,6 @@ BACKING_RE = re.compile(
     r"private\s+([\w<>\?\[\],\s]+?)\s+_(\w+)\s*=\s*(?P<init>[^;]+);")
 SUMMARY_RE = re.compile(r"/// <summary>\s*(.*?)\s*</summary>", re.S)
 RANGE_RE = re.compile(r'"([^"\n]*(?:must be|must not|cannot be)[^"\n]*)"')
-# Validators that live away from their options class (class name -> source files).
-EXTRA_VALIDATORS = {
-    "CredProxCoreOptions": ["src/CredProx/Startup/CredProxStartupValidator.cs"],
-}
 
 
 def cref_name(cref):
@@ -83,13 +79,52 @@ def clean_summary(text):
     return text.strip()
 
 
-def validator_text_for(class_file):
-    """The validator source for an options class, when one exists beside it."""
-    base = class_file[:-3] if class_file.endswith(".cs") else class_file
-    cand = base + "Validator.cs"
-    if os.path.exists(cand):
-        return read(cand)
-    return ""
+_VALIDATOR_FILES = None
+
+
+def validator_files():
+    """Every source file that validates options: an IValidateOptions<T> or a file
+    that collects failure messages. Indexed once; located by content, not by name."""
+    global _VALIDATOR_FILES
+    if _VALIDATOR_FILES is None:
+        _VALIDATOR_FILES = []
+        for path in sorted(cs_files()):
+            text = read(path)
+            if ("IValidateOptions<" in text or "failures.Add(" in text
+                    or "errors.Add(" in text):
+                _VALIDATOR_FILES.append((path, text))
+    return _VALIDATOR_FILES
+
+
+def validator_text_for(class_name, owners=()):
+    """The validator source for an options class, wherever its files live.
+
+    A validator counts when it names the class (IValidateOptions<T>, a parameter or
+    a local of that type), or names a class that owns this one through a property
+    (a per-cluster override type is validated by its parent's validator)."""
+    names = [class_name] + list(owners)
+    texts = []
+    for path, text in validator_files():
+        if any(re.search(r"\b" + re.escape(n) + r"\b", text) for n in names):
+            # the class's own declaration file is not its validator unless it validates
+            if re.search(r"(?:class|record)\s+" + re.escape(class_name) + r"\b", text) \
+                    and "IValidateOptions<" not in text:
+                continue
+            texts.append(text)
+    return "\n".join(texts)
+
+
+def owner_map(raw_classes):
+    """class name -> names of classes that hold it as a property type (direct parents)."""
+    owners = {}
+    for parent, info in raw_classes.items():
+        for prop in info["props"]:
+            ptype = prop[1].rstrip("?").strip()
+            m = re.match(r"(?:I?Dictionary)<\s*string\s*,\s*(\w+)\s*>$", ptype)
+            child = m.group(1) if m else ptype
+            if child in raw_classes and child != parent:
+                owners.setdefault(child, []).append(parent)
+    return owners
 
 
 def doc_summary_before(text, pos):
@@ -233,8 +268,12 @@ def default_for(ptype, init, summary, required):
 
 
 def parse_options_classes():
-    """class name -> {file, summary, props: [(name, type, default, summary, range)]}."""
-    classes = {}
+    """class name -> {file, summary, props: [(name, type, default, summary, range)]}.
+
+    Two passes: the first reads every class and its properties wherever the class
+    lives; the second finds each class's validators by content (see
+    validator_text_for), so a type moved into its own file keeps its bounds."""
+    raw = {}
     for path in cs_files():
         text = read(path)
         for match in CLASS_RE.finditer(text):
@@ -246,11 +285,7 @@ def parse_options_classes():
             head = text[max(0, match.start() - 2000):match.start()]
             summaries = SUMMARY_RE.findall(head)
             cls_summary = clean_summary(summaries[-1]) if summaries else ""
-            vtext = validator_text_for(os.path.relpath(path, ROOT))
-            for extra in EXTRA_VALIDATORS.get(name, []):
-                vtext += "\n" + read(os.path.join(ROOT, extra))
-            per_cluster = "Cluster" in name
-            props = []
+            props = []  # (name, type, init, summary, setter range, is auto-property)
             # auto-properties, with or without an initialiser
             for pm in PROP_RE.finditer(body):
                 ptype, pname, init = pm.group(1).strip(), pm.group(2), pm.group("init")
@@ -259,12 +294,7 @@ def parse_options_classes():
                 summary = doc_summary_before(body, pm.start())
                 if init and COLLECTION_RE.match(ptype):
                     init = "empty"
-                props.append((pname, ptype,
-                              default_for(ptype, (init or "").strip(), summary,
-                                          required_by_validator(vtext, pname)),
-                              summary,
-                              "" if COLLECTION_RE.match(ptype)
-                              else range_from_validator(vtext, pname, per_cluster)))
+                props.append((pname, ptype, (init or "").strip(), summary, "", True))
             # private-backing properties with validation setters
             for bm in BACKING_RE.finditer(body):
                 ptype, fname, init = bm.group(1).strip(), bm.group(2), bm.group("init")
@@ -280,11 +310,28 @@ def parse_options_classes():
                     end = body.find("\n    }", decl.start())
                     setter = body[decl.start():end if end != -1 else len(body)]
                     rng = " ".join(m.group(1) for m in RANGE_RE.finditer(setter))
-                if not rng:
-                    rng = range_from_validator(vtext, pname, per_cluster)
-                props.append((pname, ptype, init, summary, rng))
-            classes[name] = {"file": os.path.relpath(path, ROOT),
-                             "summary": cls_summary, "props": props}
+                props.append((pname, ptype, init, summary, rng, False))
+            raw[name] = {"file": os.path.relpath(path, ROOT),
+                         "summary": cls_summary, "props": props}
+
+    owners = owner_map(raw)
+    classes = {}
+    for name, info in raw.items():
+        vtext = validator_text_for(name, owners.get(name, ()))
+        per_cluster = "Cluster" in name
+        props = []
+        for pname, ptype, init, summary, setter_rng, auto in info["props"]:
+            if auto:
+                props.append((pname, ptype,
+                              default_for(ptype, init, summary,
+                                          required_by_validator(vtext, pname)),
+                              summary,
+                              "" if COLLECTION_RE.match(ptype)
+                              else range_from_validator(vtext, pname, per_cluster)))
+            else:
+                props.append((pname, ptype, init, summary,
+                              setter_rng or range_from_validator(vtext, pname, per_cluster)))
+        classes[name] = {"file": info["file"], "summary": info["summary"], "props": props}
     return classes
 
 
@@ -295,9 +342,10 @@ def parse_section_bindings():
     sections = {}
     for path in cs_files():
         text = read(path)
-        # BindAtStartup<T>(configuration, "CredProx:X"[, new TValidator() | typeof(T)])
+        # BindAtStartup<T>(configuration, "CredProx:X"[, new TValidator() | typeof(T)]) and the
+        # section binders' Bind<T>(configuration, "CredProx[:X]"[, new TValidator()])
         for m in re.finditer(
-                r'BindAtStartup(?:<(\w+)>)?\(\s*configuration,\s*"(CredProx[^"]+)"'
+                r'(?:BindAtStartup|\bBind)(?:<(\w+)>)?\(\s*configuration,\s*"(CredProx[^"]*)"'
                 r'(?:,\s*(?:new\s+(\w+Validator)\(\)|typeof\((\w+)\)))?', text):
             typ = m.group(1) or m.group(3) or m.group(4)
             if typ and typ.endswith("Validator"):
@@ -481,15 +529,16 @@ def render(classes, sections, cred_types, core_sections):
     lines = []
     lines.append("# Configuration reference")
     lines.append("")
-    lines.append("Every key CredProx reads from configuration, generated from the "
-                 "source by `build/config-reference.py`. The generated file is the "
-                 "source of truth: CI fails when it differs from this committed "
-                 "copy. Types, defaults and allowed ranges are the ones the code "
-                 "binds and validates.")
+    lines.append("This page lists every key CredProx reads from configuration, with "
+                 "its type, default, allowed values and meaning. It is generated from "
+                 "the source code by `build/config-reference.py`, so the types, "
+                 "defaults and limits are the ones the code binds and validates. CI "
+                 "fails when this page differs from the code.")
     lines.append("")
     lines.append("All keys live under the `CredProx` section. The subsections are "
                  "fixed: " + ", ".join("`CredProx:" + s + "`" for s in core_sections) +
-                 ". A key outside this topology refuses startup.")
+                 ", plus the root keys in the first table. Any other key under `CredProx` "
+                 "stops startup.")
     lines.append("")
 
     # root options

@@ -81,11 +81,9 @@ internal sealed class CallerBinder
     /// deliberate kill switch and is allowed here, unlike at startup). A failed rebind
     /// keeps the previous registry serving.
     /// </summary>
-    /// <param name="previous">The registry the provider is serving; unused — callers are plain data.</param>
     /// <exception cref="OptionsValidationException">A caller fails to bind.</exception>
-    public CallerRegistry Rebind(CallerRegistry previous)
+    public CallerRegistry Rebind()
     {
-        ArgumentNullException.ThrowIfNull(previous);
         var (registry, errors) = BindCore();
 
         if (errors.Count > 0)
@@ -303,6 +301,12 @@ internal sealed class CallerBinder
             return true;
         }
 
+        if (TimeSpanValues.IsBareNumber(raw))
+        {
+            errors.Add($"The caller '{callerId}' declares {pathPrefix}{key} '{raw}', {TimeSpanValues.AmbiguousAdvice}");
+            return false;
+        }
+
         if (!TryParseInterval(raw, out var parsed) || parsed <= TimeSpan.Zero)
         {
             errors.Add($"The caller '{callerId}' declares {pathPrefix}{key} '{raw}', which must be a positive TimeSpan.");
@@ -428,6 +432,46 @@ internal sealed class CallerBinder
 
         RejectUnknownEntryKeys(
             limitsSection.GetSection("Clusters"), "Limits:Clusters", ClusterLimitsEntryKeys, callerId, errors);
+
+        RejectScalars(callerSection, callerId, errors);
+    }
+
+    // A single value where a list or block belongs has no children, so every reader in
+    // this binder sees an empty list there, and an empty allow-list, method list, path
+    // list or limit means "no restriction". "Paths": "/v1/reports/*" would admit every
+    // path. Refuse it, at startup and on every rebind. A blank value reads as absent,
+    // as it does for every other key here.
+    private static void RejectScalars(IConfigurationSection callerSection, string callerId, List<string> errors)
+    {
+        var operations = callerSection.GetSection("Operations");
+        RejectScalar(operations, "Operations", callerId, errors);
+        foreach (var entry in operations.GetChildren())
+        {
+            var entryPath = $"Operations:{entry.Key}";
+            RejectScalar(entry, entryPath, callerId, errors);
+            RejectScalar(entry.GetSection("Methods"), $"{entryPath}:Methods", callerId, errors);
+            RejectScalar(entry.GetSection("Paths"), $"{entryPath}:Paths", callerId, errors);
+        }
+
+        var limits = callerSection.GetSection("Limits");
+        RejectScalar(limits, "Limits", callerId, errors);
+        var clusters = limits.GetSection("Clusters");
+        RejectScalar(clusters, "Limits:Clusters", callerId, errors);
+        foreach (var cluster in clusters.GetChildren())
+        {
+            RejectScalar(cluster, $"Limits:Clusters:{cluster.Key}", callerId, errors);
+        }
+    }
+
+    private static void RejectScalar(IConfigurationSection section, string path, string callerId, List<string> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(section.Value))
+        {
+            errors.Add(
+                $"The caller '{callerId}' declares '{path}' as a single value under 'CredProx:Callers', "
+                + "but it must be a list or a block. A single value binds as no restriction, which would "
+                + "silently widen the caller's access — write it as a list or a block, or remove the key.");
+        }
     }
 
     /// <summary>

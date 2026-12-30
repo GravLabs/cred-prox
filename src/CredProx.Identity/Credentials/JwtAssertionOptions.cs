@@ -28,6 +28,21 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
     /// </summary>
     public string? SigningCertificate { get; set; }
 
+    /// <summary>
+    /// The password of the <see cref="SigningCertificate"/> PKCS#12 blob: a <c>secret:</c>
+    /// reference or a literal; <see langword="null"/> for a blob without one. Valid only
+    /// with <see cref="SigningCertificate"/>. It is never logged or put in an error message.
+    /// </summary>
+    public string? SigningCertificatePassword { get; set; }
+
+    /// <summary>
+    /// The assertion header's <c>kid</c>, sent as given with either
+    /// <see cref="SigningKey"/> or <see cref="SigningCertificate"/>; <see langword="null"/>
+    /// omits it. Set it to the id the identity provider registered for the key when it
+    /// picks the verification key by <c>kid</c> from a JWKS with several keys (Okta, Auth0).
+    /// </summary>
+    public string? KeyId { get; set; }
+
     /// <summary>The <c>iss</c> claim. Required. Accepts the <c>{partition}</c> and <c>{secret:...}</c> template forms.</summary>
     public string? Issuer { get; set; }
 
@@ -146,43 +161,4 @@ public sealed class JwtAssertionOptions : IHasAttachment, IHasPartitionConfig, I
 
     /// <inheritdoc />
     public string? Prefix => string.IsNullOrEmpty(TokenTypeName) ? null : TokenTypeName + " ";
-}
-
-/// <summary>Assertion signing algorithms: RS256, ES256 and PS256.</summary>
-[Experimental("CREDPROX001")]
-public enum JwtAssertionAlgorithm
-{
-    /// <summary>RSASSA-PKCS1-v1_5 with SHA-256.</summary>
-    RS256,
-
-    /// <summary>ECDSA with P-256 and SHA-256.</summary>
-    ES256,
-
-    /// <summary>RSASSA-PSS with SHA-256.</summary>
-    PS256,
-}
-
-/// <summary>How the signed assertion is exchanged for an access token.</summary>
-[Experimental("CREDPROX001")]
-public enum JwtAssertionExchange
-{
-    /// <summary>
-    /// OAuth <c>client_assertion</c>:
-    /// <c>grant_type=client_credentials</c> plus <c>client_assertion_type</c> and
-    /// <c>client_assertion</c> form fields.
-    /// </summary>
-    ClientAssertion,
-
-    /// <summary>
-    /// JWT bearer grant:
-    /// <c>grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer</c> plus the
-    /// <c>assertion</c> form field.
-    /// </summary>
-    JwtBearerGrant,
-
-    /// <summary>
-    /// Assertion as <c>Authorization: Bearer</c> against the endpoint (GitHub App style:
-    /// the app JWT calls <c>/app/installations/{id}/access_tokens</c>).
-    /// </summary>
-    BearerExchange,
 }

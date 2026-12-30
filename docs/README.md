@@ -1,48 +1,57 @@
 # Documentation index
 
-User documentation for CredProx. For the whole set in one file, see
-[llms-full.txt](../llms-full.txt) at the repository root; the short index is
-[llms.txt](../llms.txt).
+This is the map of the CredProx documentation. Each entry says what the page is for.
+To load the whole user documentation in one file, use
+[llms-full.txt](../llms-full.txt); [llms.txt](../llms.txt) is the short index.
 
-## Start here
+## Get started
 
-- [README](../README.md) — what CredProx is and the quick start.
-- [Architecture](architecture.md) — the request path, the token cache, live reload
-  and the completeness hold.
+- [README](../README.md): what CredProx is, how to install it and the quick start.
+- [Samples](../samples/README.md): runnable hosts, one per credential shape and
+  deployment shape.
+- [Vendor guides](vendors/README.md): a tested configuration block for each supported
+  vendor (ADP, Atlassian, GitHub Apps, Google, Microsoft Graph, OpenAI, Salesforce,
+  ServiceNow, Slack, Stripe and Workday).
+
+## Run in production
+
+- [Production checklist](production.md): what CredProx does at startup, on reload and per
+  request, and the settings an operator must choose.
+- [Secure hosting](secure-hosting.md): the network, identity, endpoint and container
+  hardening around the host.
+- [Credential rotation](operations/credential-rotation.md): how to rotate the secrets,
+  certificates and caller keys CredProx holds.
+- [Metrics](operations/metrics.md): every instrument CredProx exports, with its tags.
+- [Upgrading](upgrading.md): what to change, version by version.
+- [Consumer compatibility](consumer-compatibility.md): the supported frameworks, and how
+  the packages behave in real consumer projects.
+- [Testing on Windows](testing-on-windows.md): a hands-on checklist for a Windows machine,
+  from the test suites to IIS, a Windows service, certificates and live reload.
+- [Benchmarks](benchmarks.md): measured proxy overhead and allocations, and how to
+  reproduce them.
 
 ## Reference
 
-- [Configuration reference](reference/configuration.md) — every configuration key,
-  its type, default and allowed range. Generated from the code.
-- [Error catalogue](reference/errors.md) — every problem code, its status, meaning,
-  typical cause and fix.
+- [Configuration reference](reference/configuration.md): every configuration key with its
+  type, default and allowed values. Generated from the code.
+- [Error catalogue](reference/errors.md): every problem code with its status, meaning,
+  likely cause and fix.
+- [Architecture](architecture.md): the request pipeline, the token cache, live reload and
+  the completeness hold.
 
-## Running it
+## Extend
 
-- [Production notes](production.md) — running CredProx in production.
-- [Secure hosting guide](secure-hosting.md) — network isolation, outbound
-  restriction, TLS, host identity, endpoint protection, rotation, logging, rate
-  limits, container hardening, patching and monitoring.
-- [Upgrading](upgrading.md) — moving between versions.
-- [Extending](extending.md) — custom credentials, plugins and presets.
+- [Extending CredProx](extending.md): custom credential types, plugins and presets.
+- [Code standards](code-standards.md): the rules every change to the code follows.
+- [Contributing](../CONTRIBUTING.md): how to build, test and submit a change.
+- [Live testing](live-testing.md): how to run the opt-in tests against real vendors and
+  Azure.
 
-## Operations
+## Project
 
-- [Credential rotation](operations/credential-rotation.md) — rotating the secrets
-  and keys CredProx holds.
-- [Metrics](operations/metrics.md) — the metrics CredProx exports and what they mean.
-- [Benchmarks](benchmarks.md) — measured overhead and allocation behaviour.
-
-## Vendors
-
-- [Vendor guides](vendors/README.md) — per-vendor setup for the supported vendors:
-  ADP, Atlassian, GitHub Apps, Google, Microsoft Graph, OpenAI, Salesforce,
-  ServiceNow, Slack, Stripe and Workday.
-
-## Live testing
-
-- [Live testing](live-testing.md) — how the live validation runs work.
-
-Internal project records (the milestone plan, testing reports, evaluation notes,
-owner decisions and the live validation report) live under [project/](project/)
-and are not part of the user documentation.
+- [Changelog](../CHANGELOG.md): what changed in each release.
+- [Security policy](../SECURITY.md): how to report a vulnerability and what CredProx
+  promises.
+- [Architecture decision records](adr/): the design decisions and the reasons for them.
+- [Project records](project/): the plan, test reports, evaluation notes and design notes.
+  These are working records, not user documentation.

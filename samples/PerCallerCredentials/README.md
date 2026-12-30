@@ -158,8 +158,8 @@ Tracing `curl -H "X-CredProx-Key: $KEY_A" http://localhost:5100/`:
 
 ## Verify it
 
-One cell per check, driving the real host over real sockets from
-`tests/CredProx.SampleSmokes` against the sample's own Keycloak (the offline cells run
+One test per check, driving the real host over real sockets from
+`tests/CredProx.SampleSmokes` against the sample's own Keycloak (the offline tests run
 the proxy and its `StubApi/` vendor stand-in as host processes with
 `ASPNETCORE_ENVIRONMENT=Development`):
 
@@ -169,6 +169,6 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=PerCallerCredentials
 cd samples/PerCallerCredentials && ./smoke.sh
 ```
 
-The cells: both callers hit their own Keycloak account; the read-only allow-list
+The tests: both callers hit their own Keycloak account; the read-only allow-list
 (200 GET / 403 POST); keyless → silent 401; and the proxy's own audit sink writes a
 proxied_call record for app-a and app-b and a rejected_call record for app-readonly.

@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging;
-using Yarp.ReverseProxy.Model;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
 
@@ -77,91 +76,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        context.AddRequestTransform(async transformContext =>
-        {
-            var httpContext = transformContext.HttpContext;
-            var state = new CredProxRequestState(
-                httpContext,
-                transformContext.ProxyRequest,
-                forwarderBodyShape: true);
-            httpContext.Features.Set(state);
-
-            // The response direction runs at the end of the outbound pipeline (
-            // carry the state on the outbound message (the same channel as the
-            // refresh targets) so the dispatcher there reaches this request's features.
-            transformContext.ProxyRequest.Options.Set(CredProxRequestOptions.RequestState, state);
-
-            // Route-level transforms (path rewrites, query transforms) have already run —
-            // global providers are appended after them — but YARP assembles RequestUri only
-            // after every transform completes. Carry the final path/query on the state so
-            // the Sign stage signs the request as the vendor will receive it (: the
-            // signing stage sees the final request).
-            // The encoded form travels: Path.Value is decoded, and a decoded %3F or
-            // %23 would become a query separator or a fragment on the wire.
-            state.OutboundPath = transformContext.Path.HasValue ? transformContext.Path.ToUriComponent() : "/";
-            state.OutboundQuery = transformContext.Query.QueryString.HasValue
-                ? transformContext.Query.QueryString.Value
-                : null;
-            var originalQuery = state.OutboundQuery;
-            _audit.Begin(httpContext);
-
-            try
-            {
-                await _pipeline.ApplyRequestAsync(httpContext, transformContext.CancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (transformContext.CancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex) when (!state.IsAborted)
-            {
-                // A feature failed unexpectedly; the caller gets a static problem
-                // response, the detail goes to the log (messages are value-free by
-                // construction, and this is the last net).
-                _logger.LogError(ex, "The CredProx request pipeline failed for this request.");
-                await state
-                    .AbortAsync(StatusCodes.Status500InternalServerError, "credprox.internal_error",
-                        "The proxy failed to process the request.")
-                    .ConfigureAwait(false);
-            }
-
-            if (state.IsAborted)
-            {
-                return; // response set: the forwarder skips the proxy call
-            }
-
-            // a ShapeHeaders feature may have rewritten the outbound query (the
-            // caller's query-parameter key is stripped there). A RequestUri assigned
-            // during the transforms survives YARP's final assembly unchanged — the
-            // query-placement credential relies on exactly this — so carry the rewrite
-            // by building the final URI here, with the same parts and the same order the
-            // credential's rebuild uses: admitted destination prefix (else the selected
-            // cluster destination's), final path, final query. Skipped when a URI is
-            // already assigned: a credential that rebuilt it read the stripped snapshot
-            // (ShapeHeaders runs before AttachCredential), so nothing more to carry.
-            if (!string.Equals(state.OutboundQuery, originalQuery, StringComparison.Ordinal)
-                && transformContext.ProxyRequest.RequestUri is null)
-            {
-                var outboundPrefix = state.DestinationPrefix
-                    ?? httpContext.Features.Get<IReverseProxyFeature>()
-                        ?.ProxiedDestination?.Model?.Config?.Address;
-                if (!string.IsNullOrEmpty(outboundPrefix))
-                {
-                    var path = state.OutboundPath ?? "/";
-                    transformContext.ProxyRequest.RequestUri = new Uri(
-                        outboundPrefix.TrimEnd('/')
-                            + (path.StartsWith("/", StringComparison.Ordinal) ? path : "/" + path)
-                            + state.OutboundQuery,
-                        UriKind.Absolute);
-                }
-            }
-
-            if (state.DestinationPrefix is { } prefix)
-            {
-                transformContext.DestinationPrefix = prefix;
-            }
-        });
+        context.AddRequestTransform(ApplyRequestAsync);
 
         // Trailer-field scrubbing: a trailer's values only
         // arrive with the body's final bytes — the message-side scrubber above
@@ -173,19 +88,98 @@ public sealed class CredProxTransformProvider : ITransformProvider
         // a host transform registered after this one can deliberately re-add a
         // value it read from the upstream message, which is the host speaking
         // not the proxy leaking.
-        context.AddResponseTrailersTransform(transformContext =>
-        {
-            if (_scrubbing.Enabled
-                && transformContext.HttpContext.Features.Get<CredProxInjectedSecrets>() is { HasAny: true } secrets
-                && transformContext.HttpContext.Features.Get<IHttpResponseTrailersFeature>()?.Trailers is { } outgoing
-                && ResponseScrubFeature.ScrubTrailers(outgoing, secrets.Values))
-            {
-                _logger.LogWarning(
-                    "The upstream response carried the request's injected credential in a response trailer; "
-                    + "the caller received a scrubbed copy.");
-            }
+        context.AddResponseTrailersTransform(ScrubTrailers);
+    }
 
-            return ValueTask.CompletedTask;
-        });
+    /// <summary>
+    /// Creates the request's state, runs the request pipeline, and carries the final
+    /// outbound shape back to YARP unless a feature answered the request itself.
+    /// </summary>
+    private async ValueTask ApplyRequestAsync(RequestTransformContext transformContext)
+    {
+        var httpContext = transformContext.HttpContext;
+        var state = new CredProxRequestState(
+            httpContext,
+            transformContext.ProxyRequest,
+            forwarderBodyShape: true);
+        httpContext.Features.Set(state);
+
+        // The response direction runs at the end of the outbound pipeline: carry the
+        // state on the outbound message (the same channel as the refresh targets) so the
+        // dispatcher there reaches this request's features.
+        transformContext.ProxyRequest.Options.Set(CredProxRequestOptions.RequestState, state);
+
+        // Route-level transforms (path rewrites, query transforms) have already run —
+        // global providers are appended after them — but YARP assembles RequestUri only
+        // after every transform completes. Carry the final path/query on the state so
+        // the Sign stage signs the request as the vendor will receive it.
+        // The encoded form travels: Path.Value is decoded, and a decoded %3F or
+        // %23 would become a query separator or a fragment on the wire.
+        state.OutboundPath = transformContext.Path.HasValue ? transformContext.Path.ToUriComponent() : "/";
+        state.OutboundQuery = transformContext.Query.QueryString.HasValue
+            ? transformContext.Query.QueryString.Value
+            : null;
+        var originalQuery = state.OutboundQuery;
+        _audit.Begin(httpContext);
+
+        try
+        {
+            await _pipeline.ApplyRequestAsync(httpContext, transformContext.CancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (transformContext.CancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (!state.IsAborted)
+        {
+            // A feature failed unexpectedly; the caller gets a static problem
+            // response, the detail goes to the log (messages are value-free by
+            // construction, and this is the last net).
+            _logger.LogError(ex, "The CredProx request pipeline failed for this request.");
+            await state
+                .AbortAsync(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError,
+                    "The proxy failed to process the request.")
+                .ConfigureAwait(false);
+        }
+
+        if (state.IsAborted)
+        {
+            return; // response set: the forwarder skips the proxy call
+        }
+
+        // A ShapeHeaders feature may have rewritten the outbound query (the caller's
+        // query-parameter key is stripped there). A RequestUri assigned during the
+        // transforms survives YARP's final assembly unchanged — the query-placement
+        // credential relies on exactly this — so carry the rewrite by building the final
+        // URI here, from the same parts the credential's rebuild uses. Skipped when a URI
+        // is already assigned: a credential that rebuilt it read the stripped snapshot
+        // (ShapeHeaders runs before AttachCredential), so nothing more to carry.
+        if (!string.Equals(state.OutboundQuery, originalQuery, StringComparison.Ordinal)
+            && transformContext.ProxyRequest.RequestUri is null
+            && state.BuildOutboundUri() is { } outboundUri)
+        {
+            transformContext.ProxyRequest.RequestUri = outboundUri;
+        }
+
+        if (state.DestinationPrefix is { } prefix)
+        {
+            transformContext.DestinationPrefix = prefix;
+        }
+    }
+
+    private ValueTask ScrubTrailers(ResponseTrailersTransformContext transformContext)
+    {
+        if (_scrubbing.Enabled
+            && transformContext.HttpContext.Features.Get<CredProxInjectedSecrets>() is { HasAny: true } secrets
+            && transformContext.HttpContext.Features.Get<IHttpResponseTrailersFeature>()?.Trailers is { } outgoing
+            && ResponseScrubFeature.ScrubTrailers(outgoing, secrets.Values))
+        {
+            _logger.LogWarning(
+                "The upstream response carried the request's injected credential in a response trailer; "
+                + "the caller received a scrubbed copy.");
+        }
+
+        return ValueTask.CompletedTask;
     }
 }

@@ -1,14 +1,17 @@
 # Secure hosting
 
-How to run a CredProx host so the secrets it holds stay inside it. The library fails
-closed on configuration; this page is about the machine, the network and the process
-around it. Every `CredProx:*` key named below is bound and validated at startup — a
-misspelled key fails the deploy, not the first request. Host settings that the sample
-hosts read themselves, such as `KeyVault__Uri`, `WIF__PLATFORM` and `AZURE_CLIENT_ID`,
-are not validated by CredProx: a mistyped `KeyVault__Uri` silently skips the vault and
-the `secret:` references fall back to plain configuration. After a deploy, check the
-exact names (double underscore) in the running environment, and send one request through
-a route whose secret exists only in the vault: it succeeds only if the vault was read.
+This page explains how to run a CredProx host so the secrets it holds stay inside it.
+It covers the machine, the network, the identity and the process around the library.
+What the library itself does at startup, on reload and per request is in the
+[Production checklist](production.md).
+
+CredProx validates every `CredProx:*` key at startup, so a misspelled key fails the
+deploy. It does not validate host settings that the samples read themselves, such as
+`KeyVault__Uri`, `WIF__PLATFORM` and `AZURE_CLIENT_ID`. A mistyped `KeyVault__Uri`
+silently skips the vault, and `secret:` references then fall back to plain
+configuration. After a deploy, check these names (with the double underscore) in the
+running environment. Then send one request through a route whose secret exists only in
+the vault: it succeeds only if the vault was read.
 
 ## Checklist
 
@@ -132,8 +135,6 @@ Prefer a platform identity over a stored secret:
   public surface: internal ingress only, or authenticated, or scraped by the platform
   from inside the network. A public metrics endpoint leaks caller volume and
   rejection rates to anyone who asks.
-- `CredProx:Health:Enabled=false` turns the probe loop and the check off entirely —
-  off means off; do not leave it half-wired.
 
 ## Secret rotation
 
@@ -154,32 +155,77 @@ Prefer a platform identity over a stored secret:
 
 ## Logging and audit retention
 
-- Audit is one record per admitted request, written at Information level under the log
-  category `CredProx.Audit` and configured by the `CredProx:Audit` section, carrying
-  the caller identity, the credential NAME (never a value), status, latency and bytes.
-  `CredProx:Audit:SinkTimeout` (default 5 s) bounds a slow sink so audit cannot stall
-  the request path.
+- Turn audit on with a `CredProx:Audit` section. Each request produces one record in
+  the log category `CredProx.Audit`, with the caller, the credential name (never its
+  value), status, latency and bytes. A slow sink cannot stall requests. Details:
+  [Production checklist, §4](production.md#4-health-metrics-and-audit).
 - Set retention on whatever collects the log: the audit trail is the record of who
   called what through the proxy, and it outlives the request. Keep it long enough to
   answer "who called this vendor last Tuesday", short enough to satisfy your data
   policy.
-- The scrubber and the audit redaction sets keep secret material out of both;
-  `RedactHeaders` and `RedactJsonFields` extend the built-in sensitive sets when your
-  vendors echo other fields.
+- Audit masks a built-in set of sensitive headers and fields. If your vendors or
+  callers use other sensitive names, add them with `RedactHeaders` and
+  `RedactJsonFields`.
 
 ## Rate limits and the kill switch
 
-- `CredProx:Throttling` bounds what the proxy lets through per cluster; the vendor's
-  own 429 + `Retry-After` pauses the cluster for exactly that long, capped by
-  `MaxPause`. Limits are per cluster, never global.
-- `CredProx:KillSwitch` has exactly two lists, `Clusters` and `Callers`. A disabled
-  caller gets `503 credprox.caller_disabled`, a disabled cluster
-  `503 credprox.vendor_disabled` — no vendor call at all. It rebinds on configuration
-  reload, so dropping an id re-admits without a restart, and a malformed edit is
-  refused while the previous switch keeps serving. It is core policy: it has no off
-  switch.
-- Both are operational controls you should be able to reach in an incident without a
-  deploy: they are config, and config reloads live.
+- Set `CredProx:Throttling` limits for every cluster, and caller budgets for every
+  caller. A vendor `429` with `Retry-After` pauses the cluster (or, for partitioned
+  traffic, the credential and partition) for that long, up to `MaxPause`. Limits apply per instance: see [Running several
+  instances](production.md#8-running-several-instances).
+- Make sure operators can edit `CredProx:KillSwitch` during an incident without a
+  deploy. It reloads live and refuses a caller or a cluster before any vendor call. How
+  it behaves: [The kill switch](production.md#5-the-kill-switch).
+- `CredProx:Throttling` is read at startup; changing it needs a restart. The kill switch
+  reloads live.
+
+## State that callers share
+
+Some protections are shared by every caller of a cluster, or of the whole instance. A
+caller that can trigger them affects the others. Each one is deliberate, and each has
+settings that limit how far one caller reaches.
+
+**The circuit breaker is per cluster.** It counts transport errors, attempt timeouts and
+`408`, `500`, `502`, `503` and `504` responses from every caller, and each retry counts as
+one more attempt. With the defaults, 8 attempts in 30 seconds with half of them failing
+open it for 30 seconds. Every caller of that cluster then gets
+`503 credprox.upstream_unavailable`. A caller whose requests make the vendor fail or stall,
+such as a query that runs past `AttemptTimeout`, can open it for everyone. This is
+intended: at the proxy, failures caused by one caller's input look the same as a vendor
+outage, and a breaker per caller would let every caller keep sending to a vendor that is
+down. To limit one caller's reach:
+
+- Give each caller a budget on the cluster (`Callers:<id>:Limits`, or its `Clusters:<id>`
+  override). The breaker opens on the failure ratio across all traffic, so a caller whose
+  budget is small next to the cluster's normal traffic cannot reach `FailureRatio` alone.
+- On a cluster shared with callers you trust less, raise `MinimumThroughput` and
+  `FailureRatio` under `CredProx:Resilience:Clusters:<id>`, or lower `MaxRetries` so one
+  request counts fewer times.
+- Route a high-risk caller to its own YARP cluster with the same vendor address. Breakers,
+  throttles and vendor pauses are per cluster, so its failures open only its circuit.
+- Alert on `credprox.resilience.circuit_opened`, and take the caller out of service with
+  the kill switch during an incident.
+
+**A vendor `429` pauses its scope.** With `PauseOnVendorThrottle`, a request with an
+admitted partition pauses only its route's credential and that partition. Unpartitioned
+traffic shares one vendor quota, so a `429` there pauses all of the cluster's
+unpartitioned traffic, whichever caller drew it. `MaxPause` caps how long that lasts. A
+separate cluster per caller also separates the pause.
+
+**`CredProx:MaxAggregateBodyBytes` is per instance.** It bounds the request bodies
+CredProx reads into memory at once, such as those an HMAC credential with `BufferBody`
+signs. It is first come, first served, and each body counts until its response has been
+sent, so a caller that reads responses slowly keeps its bodies counted. One caller holding
+enough of them can make other callers' buffered requests fail with `413`. There is no
+separate per-caller share: on each cluster, a caller's share is already its
+`Limits:MaxHeldInbound` times the credential's `MaxBodyBytes`. To keep one caller well below the instance bound:
+
+- Give every caller a budget, so `MaxHeldInbound` applies, and set `MaxHeldInbound` so
+  that it times `MaxBodyBytes` is a small part of `MaxAggregateBodyBytes`. The default
+  held bound (256) times the 1 MiB `MaxBodyBytes` default equals the 256 MiB default
+  aggregate.
+- Keep Kestrel's `MinResponseDataRate`, and set `MaxConcurrentConnections`, so slow
+  readers are cut off and the width of one client is capped.
 
 ## Container hardening
 
@@ -195,7 +241,10 @@ On top of that, for any container host:
 
 - run as a non-root user;
 - read-only filesystem where the platform allows it (the proxy writes nothing to
-  disk; key-per-file mounts are read-only by nature);
+  disk);
+- if you mount secret files instead of using a vault, mount them read-only and load
+  them with `AddKeyPerFile` (an absolute directory, one file per key, as in
+  `samples/ADP` and `samples/MutualTls`); rotate by replacing the file;
 - drop the shell and the package manager from the runtime image — a compromised
   process should not be able to install anything;
 - cap the resources so one runaway route cannot starve the host.
@@ -361,11 +410,11 @@ spec:
 
 ## See also
 
-- [Production checklist](production.md) — hosting, secrets, startup validation, the
-  kill switch, scrubbing, several instances.
-- [Credential rotation](operations/credential-rotation.md) — the rotation mechanics
-  this page's rotation section relies on.
-- [Metrics](operations/metrics.md) — the full instrument and tag reference for the
-  rejection metrics above.
-- [Security policy](../SECURITY.md) — what counts as a vulnerability and how to
-  report one.
+- [Production checklist](production.md): startup validation, secrets, scrubbing, the
+  kill switch, reload and running several instances.
+- [Credential rotation](operations/credential-rotation.md): the rotation steps this
+  page's rotation section relies on.
+- [Metrics](operations/metrics.md): every instrument and tag, including the rejection
+  metrics above.
+- [Security policy](../SECURITY.md): what counts as a vulnerability and how to report
+  one.

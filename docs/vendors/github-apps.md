@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Auth model** | Two-step: the app signs a short-lived **RS256 JWT** (claims `iss` = the App/client id, `aud` = the API
-host, `iat`, `exp`; `exp` at most **10 minutes** into the future; PEM private key), presents it as a bearer to the installation endpoint, and receives an **installation access token** valid about **1 hour**. Vendor docs: [generating a JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app), [exchanging for an installation token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) (fetched 2026-11-05) |
+host, `iat`, `exp`; `exp` at most **10 minutes** into the future; PEM private key), presents it as a bearer to the installation endpoint, and receives an **installation access token** valid about **1 hour**. Vendor docs: [generating a JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app), [exchanging for an installation token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) |
 | **CredProx credential** | `JwtAssertion` in `BearerExchange` mode — the whole dance is config |
 | **Sample** | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) — `./smoke.sh` runs the flow in-process against stubs |
 | **Verification** | CredProx mapping verified in the GitHubApp sample; the JWT spec, exchange endpoint, headers and token lifetime are cited from the GitHub docs above |
@@ -83,9 +83,8 @@ it to every proxied call — refreshing on expiry and on a vendor 401.
   out (the 9-minute value above leaves a minute of clock slack; verified against the
   docs citation and the GitHubApp sample value).
 - **Don't pin the token format.** GitHub has announced that installation tokens can
-  arrive in a new **stateless format** (**UNVERIFIED** — no page is named here and
-  GitHub's changelog could not be opened from this environment, 2026-11-26; the point
-  stands whatever the format is); code that assumes exactly 40 characters may break. CredProx
+  arrive in a new **stateless format** (**UNVERIFIED**: no GitHub page is cited for it;
+  the advice stands whatever the format is); code that assumes exactly 40 characters may break. CredProx
   treats the token as an opaque string (`TokenField`), so nothing here pins it — do
   the same in your own code.
 - **Clock skew is a silent failure.** A wrong host clock puts `iat`/`exp` outside

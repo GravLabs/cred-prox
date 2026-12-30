@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Plugin contract for CredProx: the small set of interfaces that built-in and third-party features, credential providers, secret sources and presets are written against. Contains no implementations.</Description>
+    <Description>Plugin contracts for CredProx, the YARP-based outbound credential broker: the interfaces for custom credential types, secret sources, caller authenticators, audit sinks and pipeline features. Contains no implementations.</Description>
+    <PackageTags>credprox;yarp;reverse-proxy;credentials;secrets;plugin;abstractions</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

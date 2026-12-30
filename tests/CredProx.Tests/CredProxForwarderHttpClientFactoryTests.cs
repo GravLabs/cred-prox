@@ -124,7 +124,7 @@ public sealed class CredProxForwarderHttpClientFactoryTests
             CredProxRequestOptions.TokenRefresh,
             new TokenRefreshTargets(
                 _ => new ValueTask<string>("token-" + attachCount),
-                invalidate: () => { },
+                invalidate: () => true,
                 attach: (r, v) => { attachCount++; r.Headers.Authorization = new("Bearer", v); }));
 
         var response = await invoker.SendAsync(request, default);

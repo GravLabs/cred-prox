@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Add-on for CredProx: the operations features (ADR-0005). The outbound throttle (per-cluster rate and concurrency limits, bounded queue, vendor-429 pause), the resilience adapter (attempt timeout, retry, circuit breaker) and the health probes (credential token-obtainable, certificate expiry) move out of the core with their options, validators and pipeline features; the host adds a package reference and calls AddCredProxThrottling, AddCredProxResilience and AddCredProxHealthProbes. Same configuration keys (CredProx:Throttling, CredProx:Resilience, CredProx:Health), same guarantees — pipeline order by Stage and Order, the credprox problem responses, eager options validation at startup; caller budgets and the kill switch stay core caller policy.</Description>
+    <Description>Operations add-on for CredProx, the YARP-based outbound credential broker: per-cluster rate and concurrency limits, retries and circuit breakers, credential health checks, and token-usage metering for LLM APIs, including streaming (SSE) responses.</Description>
+    <PackageTags>credprox;yarp;reverse-proxy;rate-limiting;throttling;resilience;circuit-breaker;health-checks;metering;llm;ai-agents</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

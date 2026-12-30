@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -109,18 +107,12 @@ public sealed class OAuthClientCredentialsProvider : ICredentialProvider<OAuthCl
         // then secret references — so one credential can serve per-partition vendor
         // accounts (E7: two callers, two vendor accounts, one route). The cache key
         // already includes the partition, so each account's token caches separately.
-        var tokenEndpoint = options.TokenEndpoint is null
-            ? null
-            : await TemplateExpander.ExpandAsync(options.TokenEndpoint, partition, secrets, cancellationToken)
-                .ConfigureAwait(false);
-        var clientId = options.ClientId is null
-            ? null
-            : await TemplateExpander.ExpandAsync(options.ClientId, partition, secrets, cancellationToken)
-                .ConfigureAwait(false);
-        var clientSecret = options.ClientSecret is null
-            ? null
-            : await TemplateExpander.ExpandAsync(options.ClientSecret, partition, secrets, cancellationToken)
-                .ConfigureAwait(false);
+        var tokenEndpoint = await TemplateExpander.ExpandOptionalAsync(options.TokenEndpoint, partition, secrets, cancellationToken)
+            .ConfigureAwait(false);
+        var clientId = await TemplateExpander.ExpandOptionalAsync(options.ClientId, partition, secrets, cancellationToken)
+            .ConfigureAwait(false);
+        var clientSecret = await TemplateExpander.ExpandOptionalAsync(options.ClientSecret, partition, secrets, cancellationToken)
+            .ConfigureAwait(false);
 
         var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint);
 
@@ -139,25 +131,12 @@ public sealed class OAuthClientCredentialsProvider : ICredentialProvider<OAuthCl
             form.Add(new KeyValuePair<string, string>("audience", options.Audience));
         }
 
-        if (options.ClientAuthentication == OAuthClientAuthentication.BasicHeader)
-        {
-            // RFC 6749 §2.3.1: both halves are form-encoded before the colon.
-            var pair = Encoding.UTF8.GetBytes(
-                $"{Uri.EscapeDataString(clientId ?? string.Empty)}:{Uri.EscapeDataString(clientSecret ?? string.Empty)}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(pair));
-        }
-        else
-        {
-            if (clientId is not null)
-            {
-                form.Add(new KeyValuePair<string, string>("client_id", clientId));
-            }
-
-            if (clientSecret is not null)
-            {
-                form.Add(new KeyValuePair<string, string>("client_secret", clientSecret));
-            }
-        }
+        ClientAuthentication.Apply(
+            request,
+            form,
+            options.ClientAuthentication == OAuthClientAuthentication.BasicHeader,
+            clientId,
+            clientSecret);
 
         request.Content = new FormUrlEncodedContent(form);
 

@@ -105,7 +105,7 @@ public sealed class JsonEscapedStreamingTests
             "the body must stay below six times the longest registered value");
 
         await using var inner = new GatedFeedStream(Encoding.UTF8.GetBytes(body), firstLimit: body.Length);
-        await using var scrubbing = new ScrubbingStream(inner, [Secret], escapedEcho: true);
+        await using var scrubbing = new ScrubbingStream(inner, [Secret], escaping: EchoEscaping.Json);
 
         var buffer = new byte[64];
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
@@ -140,7 +140,7 @@ public sealed class JsonEscapedStreamingTests
         for (var first = 1; first < secretEnd; first++)
         {
             await using var inner = new GatedFeedStream(bodyBytes, firstLimit: first);
-            await using var scrubbing = new ScrubbingStream(inner, [Secret], escapedEcho: true);
+            await using var scrubbing = new ScrubbingStream(inner, [Secret], escaping: EchoEscaping.Json);
             using var seen = new MemoryStream();
             var buffer = new byte[4096];
             using (var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250)))
@@ -205,7 +205,7 @@ public sealed class JsonEscapedStreamingTests
         for (var first = 1; first < bodyBytes.Length && first <= 18; first++)
         {
             await using var inner = new GatedFeedStream(bodyBytes, firstLimit: first);
-            await using var scrubbing = new ScrubbingStream(inner, [secret], escapedEcho: true);
+            await using var scrubbing = new ScrubbingStream(inner, [secret], escaping: EchoEscaping.Json);
             using var seen = new MemoryStream();
             var buffer = new byte[4096];
             using (var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250)))

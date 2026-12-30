@@ -1,14 +1,17 @@
 # Contributing to CredProx
 
-CredProx is a credential-handling YARP extension: configuration-only vendor
-integration, token caching, caller authentication, and resilience. Everything that
-counts as done is pinned by a test or a gate listed below — if the gate is green and
-the behavior is covered, the change is done.
+This page explains how to build CredProx, which checks a change must pass, and how to
+submit it.
+
+CredProx is a YARP extension that handles credentials: vendor integration by
+configuration, token caching, caller authentication and resilience. A change is done
+when the gates below pass and tests cover its behaviour.
 
 ## Getting set up
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) — the only target framework
-  (`net10.0`); there is no multi-targeting.
+- [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` pins the 11.0.1xx
+  band) and the .NET 10 runtime. The libraries target `net10.0` and `net11.0`, and CI
+  runs the tests on both.
 - Docker — needed for the E2E tests (Keycloak, nginx mTLS) and most samples.
 
 On a fresh clone, pack the libraries into the local feed first: the samples in the
@@ -35,7 +38,7 @@ SDK 10.0's APICompat has no `[Experimental]` awareness — every baseline remova
 CP0001 for a removed type, CP0002 for a removed member. Intentional removals live in the
 project's `CompatibilitySuppressions.xml` (auto-detected; regenerate with
 `/p:ApiCompatGenerateSuppressionFile=true`); a CP0001/CP0002 you did not intend is a real
-breaking change (PUBLISHING.md rule).
+breaking change (see [PUBLISHING.md](PUBLISHING.md)).
 
 ## The gates a change must keep green
 
@@ -51,8 +54,8 @@ breaking change (PUBLISHING.md rule).
 | Pack + APICompat | the `dotnet pack` gate above | no |
 | Consumer-compat, plain default run | `scripts/consumer-compat.sh` | yes |
 
-Every sample also has a one-line `smoke.sh` that runs its own cells from the test
-project. CI runs each sample's cells as its own filtered process **and** one
+Every sample also has a one-line `smoke.sh` (and its PowerShell twin, `smoke.ps1`,
+for Windows) that runs its own cells from the test project. CI runs each sample's cells as its own filtered process **and** one
 unfiltered whole-project run (`dotnet test tests/CredProx.SampleSmokes`): only a
 single-process run starts every fixture side by side, which catches a stack or host
 that one fixture leaves behind for the next. A whole-project run needs the samples'
@@ -64,14 +67,14 @@ likewise outside `CredProx.slnx`: it talks to real vendors only on demand via
 `scripts/live-run.sh` and must never run in CI (the guard cells in `CredProx.Tests`
 keep it out of the solution and out of every workflow).
 
-Gate legs (builder or checker battery) must pin the LiveTests leg to offline: build
-the project explicitly in the configuration, then
+To run the LiveTests offline checks, build the project explicitly in your
+configuration, then run
 `dotnet test tests/CredProx.LiveTests -c <configuration> --filter "Layer=Offline"`.
-Never run LiveTests unfiltered on a credentialed host: most cells' skips come from a
-credential probe that stops skipping exactly where the owner environment exists, and
-only the billable metered cell adds a second gate (`CREDPROX_LIVE_METERED=1`), so an
-unfiltered leg there really spends vendor calls. Live legs run only through
-`scripts/live-run.sh`.
+Never run LiveTests unfiltered on a machine that holds live credentials: most live
+tests skip only when credentials are absent, and only the billable metered test has a
+second opt-in (`CREDPROX_LIVE_METERED=1`), so an unfiltered run there makes real vendor
+calls. Live runs go through `scripts/live-run.sh` only; see
+[docs/live-testing.md](docs/live-testing.md).
 
 Coverage gates run from the repo root:
 
@@ -89,8 +92,9 @@ the definition of "tested".
 
 ## Versions
 
-`main` carries the next version with a `-dev` suffix (say `0.x.y-dev` for the next planned `x.y`). Release prep
-sets the real number at tag time; until then nothing on `main` is publishable. The
+`main` carries the next version with a `-dev` suffix (for example `0.21.1-dev`). The
+release sets the real number when it is tagged; until then nothing on `main` is
+publishable. The
 public API is stable within a minor version (`0.x.*`); API still settling carries
 `[Experimental("CREDPROX001")]` until 1.0.
 
@@ -122,12 +126,16 @@ tests/CredProx.Tests/        unit + integration
 tests/CredProx.SecurityTests/ tests/CredProx.ConformanceTests/ tests/CredProx.E2ETests/
 tests/CredProx.LoadTests/    the suites named in the gate table
 tests/CredProx.SampleSmokes/ every sample's offline cells, one fixture per sample
+tests/CredProx.LiveTests/    opt-in tests against real vendors (outside the solution)
+tests/CredProx.Benchmarks/   BenchmarkDotNet suites and the committed baselines
+tests/CredProx.Fuzz/         fuzz targets
 samples/                     production-shape hosts: short config-driven Program.cs, offline
                              settings in appsettings, a StubApi/ stand-in project where the
                              vendor is stood in locally, one smoke.sh wrapper per sample
 tools/aca-live-harness/      the live-verification harness against Azure Container Apps
                              (four roles in one image, driven against the real tenant; not a sample)
-docs/                        guides; docs/vendors/ carries copy-paste vendor config blocks
+docs/                        user guides (index: docs/README.md); docs/vendors/ carries
+                             tested vendor configuration blocks
 ```
 
 ## Adding a vendor
@@ -142,7 +150,12 @@ runs offline, and its cells in `tests/CredProx.SampleSmokes`. To add one:
    credential block out in full — no preset references.
 2. Add it to `CredProx.slnx` and the CI sample build loop
    (`.github/workflows/ci.yml`), plus its `smoke.sh` wrapper and its cells.
-3. A preset is a **distribution** choice for preset authors, not a library feature:
+3. If the vendor gets a guide, add `docs/vendors/<vendor>.md` with one
+   `json credprox-snippet` block, a row in `docs/vendors/README.md`, and a link in the
+   root `README.md`, and add the page to the roster in `VendorSnippetValidationTests`.
+   The build checks that the lists match and that the block
+   passes startup validation.
+4. A preset is a **distribution** choice for preset authors, not a library feature:
    package fixed vendor facts (token endpoint, client-auth style, response shape,
    conventional `secret:` name) as `CredProx:Presets` config or a custom `IPresetSource`
    in your own package. Everything tenant- or app-specific stays with the host, and every
@@ -155,8 +168,8 @@ runs offline, and its cells in `tests/CredProx.SampleSmokes`. To add one:
 Start with [docs/extending.md](docs/extending.md): the seams, the rules that make a
 package first-class (no `InternalsVisibleTo`, fail-closed registration, secret
 hygiene, conformance suites). The template is
-[`samples/CustomPlugin`](samples/CustomPlugin) — a complete custom credential type in
-~50 lines with its test suite.
+[`samples/CustomPlugin`](samples/CustomPlugin): a complete custom credential type in
+about 50 lines, with its tests.
 
 ## Pull requests
 

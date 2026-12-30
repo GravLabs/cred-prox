@@ -1,8 +1,11 @@
 # Security policy
 
-CredProx is a credential-handling reverse proxy: it holds vendor secrets, issues and caches
-tokens, and decides which caller may reach which upstream. Security problems here are taken
-seriously even though the project is pre-1.0.
+This page explains how to report a security problem in CredProx, which versions receive
+fixes, and which security promises a report can hold CredProx to.
+
+CredProx is a reverse proxy that handles credentials: it holds vendor secrets, fetches and
+caches tokens, and decides which caller may reach which upstream. Security reports are
+handled with priority, although the project is pre-1.0.
 
 ## Reporting a vulnerability
 
@@ -25,14 +28,14 @@ the reporter in the advisory.
 
 | Version | Supported |
 |---|---|
-| The latest release (see the [CHANGELOG](CHANGELOG.md)) | ✅ fixes land on `main` and ship in the next release |
-| Older releases | ❌ upgrade to the latest release |
+| The latest release (0.21.x; see the [CHANGELOG](CHANGELOG.md)) | Yes. Fixes land on `main` and ship in the next release. |
+| Older releases | No. Upgrade to the latest release ([upgrading guide](docs/upgrading.md)). |
 
-There are no backport branches yet. Fixes ship forward.
+There are no backport branches. Fixes ship forward.
 
 ## What counts as a vulnerability
 
-The security boundaries CredProx promises (plan §3, §5.2):
+CredProx promises these security boundaries:
 
 - **Secret scoping** — a credential can only resolve the `secret:` references its
   configuration declares; one credential must not read another's secrets.
@@ -43,8 +46,12 @@ The security boundaries CredProx promises (plan §3, §5.2):
   enforced fail-closed.
 - **Destination allow-lists** — a templated destination cannot be steered outside its
   declared allow-list (including via encoded or normalised path/host tricks).
-- **Header hygiene** — inbound `Authorization` and caller keys are not forwarded to
-  upstreams; injected credential headers replace, never duplicate.
+- **Header hygiene** — caller keys are never forwarded to upstreams, and the caller's own
+  `Authorization` and `Cookie` are not forwarded unless a route explicitly opts out;
+  injected credential headers replace, never duplicate.
+- **Response scrubbing** — a credential CredProx injected does not reach the caller in a
+  text-like response body, header value or trailer value. The documented limits are in
+  [What scrubbing can inspect](docs/production.md#what-scrubbing-can-inspect).
 - **Token cache isolation** — cache entries are keyed per credential and partition; one
   partition never receives another's token.
 
@@ -56,5 +63,5 @@ maliciously crafted configuration.
 - Attacks on the host machine or the configuration store you put CredProx in front of.
 - Vulnerabilities in dependencies (YARP, .NET) — report those upstream; CredProx updates
   its dependencies through normal servicing.
-- Hardening advice for your deployment (that lives in the sample READMEs and in
-  [docs/secure-hosting.md](docs/secure-hosting.md)).
+- Hardening advice for your deployment; see [Secure hosting](docs/secure-hosting.md) and
+  the sample READMEs.

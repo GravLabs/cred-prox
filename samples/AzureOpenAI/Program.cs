@@ -19,7 +19,7 @@ builder.Services.AddCredProx(builder.Configuration)
 
 // Metering export (M50): the route opts into the "openai" usage format, which reads the Azure
 // OpenAI response's usage object (prompt_tokens / completion_tokens / total_tokens — the same
-// shape Azure documents; see docs/azureopenai-notes.md). OTLP is the default exporter;
+// shape Azure documents; see docs/project/azureopenai-notes.md). OTLP is the default exporter;
 // Metrics:Console switches to the console exporter so a local run sees the counters.
 builder.Services.AddOpenTelemetry().WithMetrics(metrics =>
 {

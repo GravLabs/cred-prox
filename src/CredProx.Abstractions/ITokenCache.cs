@@ -71,4 +71,29 @@ public interface ITokenCache
     /// <param name="fingerprint">The bound-options digest, or <see langword="null"/>.</param>
     void Invalidate(string credential, string? partition, string? fingerprint) =>
         Invalidate(credential, partition);
+
+    /// <summary>
+    /// Drops the cached token for <c>(credential, partition)</c> after the upstream rejected
+    /// <paramref name="value"/>, but only while the entry still holds that value and its
+    /// last forced drop is at least <paramref name="minimumInterval"/> ago. A token another
+    /// request already replaced stays, so concurrent 401s on one stale token cost one
+    /// refetch, and a caller cannot force a token-endpoint round trip with every 401.
+    /// The default implementation drops the key as <see cref="Invalidate(string, string?)"/>
+    /// does and returns <see langword="true"/>.
+    /// </summary>
+    /// <param name="credential">The credential name from configuration.</param>
+    /// <param name="partition">The partition value, or <see langword="null"/> for unpartitioned credentials.</param>
+    /// <param name="value">The token that was attached to the rejected request.</param>
+    /// <param name="minimumInterval">The shortest time between two forced drops of one entry.</param>
+    /// <returns>
+    /// <see langword="false"/> when the entry still holds <paramref name="value"/> and was
+    /// force-dropped within <paramref name="minimumInterval"/>, so a retry would send the same
+    /// rejected token; otherwise <see langword="true"/>, and the next acquire serves a
+    /// different token or refetches.
+    /// </returns>
+    bool TryInvalidate(string credential, string? partition, string value, TimeSpan minimumInterval)
+    {
+        Invalidate(credential, partition);
+        return true;
+    }
 }

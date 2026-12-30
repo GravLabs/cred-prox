@@ -2,13 +2,12 @@
 
 ## What it shows
 
-The M53 AgentTokens pattern — an agent whose tools are HTTP calls gated by CredProx,
+The AgentTokens pattern — an agent whose tools are HTTP calls gated by CredProx,
 with the caller's named operations as the tool boundary — running its conversation on a
 local model: a Foundry Local server on loopback, speaking the OpenAI chat format, metered
 through the route's `openai` usage format. A live run costs nothing per call. It is a
 sibling of AgentTokens rather than a mode inside it: that sample's fixtures and README
-are one Entra story end to end, and mixing two model contracts into one host would blur
-what each sample pins (ADR-0009 prescribes separate samples).
+are one Entra story end to end, and two model contracts in one host would blur both.
 
 The gate story is unchanged from AgentTokens because it is the same machinery: the agent
 holds its **own Entra token** — no key of the gateway's exists in its process, and it can
@@ -21,13 +20,13 @@ request, the agent hands the refusal back as a readable tool error, and the mode
 around it: a dead tool is a fact in the conversation, not a crash.
 
 The offline stand-in (`StubApi/`) replays what a local thinking model actually sends,
-measured in `docs/foundry-local-notes.md` — and that is where the three differences
+and that is where the three differences
 from a cloud demo live:
 
 - **Empty content beside `reasoning_content` is not a failure.** A thinking model
   often answers a tool turn with no content at all plus a `reasoning_content` block;
   the signal is the tool call or the next turn. The agent notes the reasoning and
-  keeps going — cells drive exactly this shape.
+  keeps going — tests drive exactly this shape.
 - **Budget for the reasoning.** The agent asks for 800 completion tokens: a small
   budget truncates the reasoning and the call degrades in ways the caller can't see.
 - **CPU-speed timeouts.** The default per-call timeout is 120 s and the smoke runner
@@ -53,7 +52,7 @@ Offline, the whole world is one command:
 The stand-in also acts as the OIDC issuer
 (`openid-configuration` plus a `/jwks` listing the run's throwaway key's PUBLIC half),
 the host validates tokens through its real OIDC pipeline against it — `RequireHttpsMetadata`
-is off for the offline issuer alone, because it is http on loopback — and the cells mint
+is off for the offline issuer alone, because it is http on loopback — and the tests mint
 short-lived caller tokens with the fixture's private key, the same test-token approach the
 AgentTokens smokes use. Nothing in the sample is a real credential. To see the halves
 separately:
@@ -64,7 +63,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project samples/FoundryLocalAgen
 ```
 
 The gate then answers an unauthenticated model call with 401; the agent itself needs a
-token the stub issuer would sign — the smoke fixture mints one per cell, so drive the
+token the stub issuer would sign — the smoke fixture mints one per test, so drive the
 full loop through `./smoke.sh`.
 
 For a real run, set the Development override aside: the model route then points at your

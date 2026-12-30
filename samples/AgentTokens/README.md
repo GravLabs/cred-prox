@@ -1,4 +1,4 @@
-# Agent tokens: your agents call the proxy with their Entra token
+# AgentTokens: agents call the proxy with their own Entra token
 
 ## What it shows
 
@@ -155,7 +155,7 @@ rm agent-key.pem agent-pub.pem agent-n.bin agent-sig.bin si.bin agent.jwt
    writes `"roles": ["docs-read", "model-call"]` into the app token it issues for that
    client. A fresh role assignment can lag issued tokens by seconds to minutes (same
    replication class as a fresh client secret): the live harness therefore polls for both
-   roles to show up before its live cell, up to `CREDPROX_M46_ROLE_WAIT_SECONDS` (default
+   roles to show up before its live test, up to `CREDPROX_M46_ROLE_WAIT_SECONDS` (default
    300).
 3. **The agent gets a token with no stored secret** (needs the `Azure.Identity` package):
    - *On Azure (managed identity):*
@@ -219,7 +219,7 @@ the final answer. No `MaxTokenAge` worry: the mint is fresh, and one older than
 | `CredProx:Destinations:<name>:Template` | The real upstream each route may reach — the guard's allow-list. A route no operation names is refused with 403 before a connection is made (the `meta` route exists to show exactly that). |
 | `CredProx:Credentials:<name>` | The model route's Anthropic key: `Type: StaticKey`, `Location: Header`, `Name: x-api-key`, `Secret: secret:anthropic-key`. CredProx attaches it outbound; the agent can neither read nor override it (an inbound `x-api-key` is stripped like the bearer). The route also SETS `anthropic-version: 2023-06-01` outbound — the agent sends no version header of its own, and an inbound one is replaced, not forwarded (both pinned by the AgentTokens smokes). |
 | `CredProx:Secrets:<name>` | The key's value. No committed value by design — supply the real one via your secret source (env `CredProx__Secrets__anthropic-key`, a vault provider, …); an unresolvable reference refuses startup, so a never-supplied key fails at once rather than on the first outbound call. The offline runs read a stub value from `appsettings.Development.json`. Never commit a live key. |
-| route metadata `CredProx.Metering.Usage: "anthropic"` | The opt-in: the value NAMES the usage format (M54); readers declaring it parse this route's provider usage numbers, counted onto the calling agent's meter. |
+| route metadata `CredProx.Metering.Usage: "anthropic"` | The opt-in: the value names the usage format; readers declaring it parse this route's provider usage numbers, counted onto the calling agent's meter. |
 
 A caller that lists `TokenClientIds` but names no operation rule logs a startup warning —
 *this caller can never admit a token* — and starts anyway: the key path is unaffected, the
@@ -241,7 +241,7 @@ No tenant, no network: two WireMock stubs stand in for the issuer (8085) and the
 the real shape, pointing the issuer, audience, client id and destination at them.
 
 ```bash
-# one cell per behavior, driving the real host over real sockets:
+# one test per behavior, driving the real host over real sockets:
 dotnet test tests/CredProx.SampleSmokes --filter Sample=AgentTokens
 # or the one-line wrapper:
 samples/AgentTokens/smoke.sh
@@ -254,7 +254,7 @@ key other than the one that signed the tokens. It proves: stub serves the genera
 admit only what they name → 200/403; role naming no rule → 403; no `roles` claim → 403;
 unlisted `azp` → 401; a token issued 2 h ago with `MaxTokenAge=00:15:00` → 401; and the
 upstream journal shows no `Authorization` header on any proxied request. A second file of
-cells drives the actual `Agent.dll` against a scripted stand-in chain (`tool_use` →
+tests drives the actual `Agent.dll` against a scripted stand-in chain (`tool_use` →
 `tool_use` → final answer): the allowed `fetch_docs` returns its document, the
 `github_meta` call comes back to the agent as an HTTP 403 tool error while the loop
 carries on, an unlisted `azp` or a missing `model-call` role stops the agent before the

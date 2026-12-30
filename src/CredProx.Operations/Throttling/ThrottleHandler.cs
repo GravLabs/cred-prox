@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 using System.Threading.RateLimiting;
+using Yarp.ReverseProxy.Model;
 
 namespace CredProx;
 
@@ -10,9 +11,11 @@ namespace CredProx;
 /// a queued request
 /// waits for a permit up to <c>MaxQueueWait</c>; a full queue or an exceeded wait gets
 /// <c>429</c> with <c>Retry-After</c> and the <c>credprox.throttled</c> problem code.
-/// A vendor <c>429</c> carrying <c>Retry-After</c> pauses the whole cluster for that
-/// duration (capped at <c>MaxPause</c>); the vendor's own 429 still passes through to
-/// its caller untouched.
+/// A vendor <c>429</c> carrying <c>Retry-After</c> pauses that duration (capped at
+/// <c>MaxPause</c>); the vendor's own 429 still passes through to its caller untouched.
+/// The pause covers the request's (credential, partition) scope when the request has an
+/// admitted partition, so one partition's vendor throttle does not deny the others; without
+/// a partition it covers the cluster's unpartitioned traffic, which shares one vendor quota.
 /// </summary>
 /// <remarks>
 /// The permit is held until the upstream response headers arrive — streaming the response
@@ -29,13 +32,17 @@ internal sealed class ThrottleHandler(
     private readonly ClusterThrottleRegistry.Effective _effective = state.Effective;
     private readonly KeyValuePair<string, object?> _clusterTag = new("credprox.cluster", clusterId);
 
+    // The core stashes the per-request state on the outbound message under this name.
+    private static readonly HttpRequestOptionsKey<CredProxRequestState> RequestStateKey = new("CredProx.RequestState");
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
         // 1. Vendor pause: wait it out while the total wait stays inside the queue-wait
         // bound; reject only when the pause (or an extension of it) outlasts that bound.
-        var remaining = state.PauseRemaining(time);
+        var scope = PauseScope(request);
+        var remaining = state.PauseRemaining(time, scope);
         if (remaining > TimeSpan.Zero)
         {
             // the pause waiters are bounded by their own named limit
@@ -50,7 +57,7 @@ internal sealed class ThrottleHandler(
 
             try
             {
-                return await WaitOutPauseAsync(state, request, remaining, time, cancellationToken).ConfigureAwait(false);
+                return await WaitOutPauseAsync(state, request, scope, remaining, time, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -58,11 +65,28 @@ internal sealed class ThrottleHandler(
             }
         }
 
-        return await SendPermittedAsync(request, cancellationToken).ConfigureAwait(false);
+        return await SendPermittedAsync(request, scope, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The pause scope: the route's credential and the admitted partition, or null for the
+    // cluster-wide pause. Credential names are configuration keys and cannot hold ':', so the
+    // pair cannot collide with another pair.
+    private static string? PauseScope(HttpRequestMessage request)
+    {
+        if (!request.Options.TryGetValue(RequestStateKey, out var requestState)
+            || requestState.Partition is not { } partition)
+        {
+            return null;
+        }
+
+        string? credential = null;
+        requestState.HttpContext.Features.Get<IReverseProxyFeature>()?.Route?.Config?.Metadata?
+            .TryGetValue(CredProxMetadata.Credential, out credential);
+        return $"{credential}:{partition}";
     }
 
     private async Task<HttpResponseMessage> WaitOutPauseAsync(
-        ClusterThrottleState state, HttpRequestMessage request, TimeSpan remaining, TimeProvider time,
+        ClusterThrottleState state, HttpRequestMessage request, string? scope, TimeSpan remaining, TimeProvider time,
         CancellationToken cancellationToken)
     {
         var entry = time.GetUtcNow();
@@ -87,7 +111,7 @@ internal sealed class ThrottleHandler(
             // is what keeps the re-check from busy-turning on a sub-millisecond residual.
             var slice = TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(remaining.TotalMilliseconds)));
             await Task.Delay(slice, time, cancellationToken).ConfigureAwait(false);
-            remaining = state.PauseRemaining(time);
+            remaining = state.PauseRemaining(time, scope);
         }
 
         // The pause already spent part of the MaxQueueWait bound: the limiter queue gets
@@ -96,16 +120,16 @@ internal sealed class ThrottleHandler(
         // nothing to queue for, but a permit that is free right now is still taken: the
         // request has waited exactly its bound, not past it.
         var queueWait = deadline == DateTimeOffset.MaxValue ? budget : deadline - time.GetUtcNow();
-        return await SendPermittedAsync(request, queueWait, queueAtAll: queueWait > TimeSpan.Zero, cancellationToken)
+        return await SendPermittedAsync(request, scope, queueWait, queueAtAll: queueWait > TimeSpan.Zero, cancellationToken)
             .ConfigureAwait(false);
     }
 
     private Task<HttpResponseMessage> SendPermittedAsync(
-        HttpRequestMessage request, CancellationToken cancellationToken) =>
-        SendPermittedAsync(request, _effective.MaxQueueWait, queueAtAll: true, cancellationToken);
+        HttpRequestMessage request, string? scope, CancellationToken cancellationToken) =>
+        SendPermittedAsync(request, scope, _effective.MaxQueueWait, queueAtAll: true, cancellationToken);
 
     private async Task<HttpResponseMessage> SendPermittedAsync(
-        HttpRequestMessage request, TimeSpan queueWait, bool queueAtAll, CancellationToken cancellationToken)
+        HttpRequestMessage request, string? scope, TimeSpan queueWait, bool queueAtAll, CancellationToken cancellationToken)
     {
         // 2. Permit: the limiters' own queues are count-bounded; the wait is time-bounded
         // here so "queue full or wait exceeded" both answer 429.
@@ -140,7 +164,7 @@ internal sealed class ThrottleHandler(
 
             var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-            // 3. Vendor throttle: pause the cluster for the advertised duration.
+            // 3. Vendor throttle: pause the request's scope for the advertised duration.
             if (_effective.PauseOnVendorThrottle && response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var pause = ParseRetryAfter(response.Headers.RetryAfter, time);
@@ -151,7 +175,7 @@ internal sealed class ThrottleHandler(
                         duration = _effective.MaxPause;
                     }
 
-                    state.PauseUntil(time.GetUtcNow() + duration);
+                    state.PauseUntil(time.GetUtcNow() + duration, scope);
                     OperationsDiagnostics.ThrottlePauses.Add(1, _clusterTag);
                 }
             }

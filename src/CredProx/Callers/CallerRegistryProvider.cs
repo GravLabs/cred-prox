@@ -246,7 +246,7 @@ public sealed class CallerRegistryProvider
     {
         try
         {
-            var next = Commit(_binder.Rebind(_generation.Registry));
+            var next = Commit(_binder.Rebind());
             if (completeness is not null && !completeness.BindStillValid(completenessStamp))
             {
                 // A config file failed while this bind read: the result is partial. Keep the

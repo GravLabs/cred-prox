@@ -182,18 +182,30 @@ internal static class SecretScrubber
     /// throw. The short escapes (<c>\n</c>, <c>\"</c> and the rest) decode the same way.
     /// Every raw match <see cref="ScrubBatch"/> would find is found here too: the raw
     /// window is matched at every byte, and the view adds the decoded matches on top.
-    /// Same batch, boundary and pool contract as <see cref="ScrubBatch"/>.
+    /// Same batch, boundary and pool contract as <see cref="ScrubBatch"/>. With
+    /// <paramref name="escaping"/> set to <see cref="EchoEscaping.Html"/> the view decodes
+    /// HTML character references instead (<see cref="HtmlReferenceView"/>), with the same
+    /// mapping back to whole source units.
     /// </summary>
+    // Kept whole: the raw and decoded windows share match, boundary and pool state byte by byte, and the scrubber's matching is extended, not rewritten.
     internal static (byte[] Batch, int BatchLength, int ConsumedThrough) ScrubBatchEscaped(
-        ReadOnlySpan<byte> pending, int emitLength, byte[][] patterns, byte[] replacement, ArrayPool<byte> pool)
+        ReadOnlySpan<byte> pending,
+        int emitLength,
+        byte[][] patterns,
+        byte[] replacement,
+        ArrayPool<byte> pool,
+        EchoEscaping escaping = EchoEscaping.Json)
     {
-        // The view never exceeds the window: a raw byte maps to itself and an escape
-        // (six source bytes) decodes to at most four.
+        var html = escaping == EchoEscaping.Html;
+
+        // The view never exceeds the window: a raw byte maps to itself, a JSON escape
+        // (six source bytes) decodes to at most four, and an HTML reference never decodes
+        // to more bytes than it spells.
         var view = pool.Rent(pending.Length);
         var map = ArrayPool<int>.Shared.Rent(pending.Length);
         try
         {
-            var viewLength = BuildView(pending, view, map);
+            var viewLength = html ? HtmlReferenceView.Build(pending, view, map) : BuildView(pending, view, map);
 
             // Per-batch cap: the caller's floor cannot see WHICH
             // tail bytes are undecided. Raw bytes inside a trailing partial escape (or a
@@ -209,7 +221,9 @@ internal static class SecretScrubber
                 // the whole window. The scan below and the cap seed must use the same
                 // clamped cut — an unclamped -1 degenerates the view-end scan to zero
                 // and the prefix check never fires.
-                var undecided = UndecidedTailStart(pending, pending.Length);
+                var undecided = html
+                    ? HtmlReferenceView.PartialReferenceStart(pending, pending.Length)
+                    : UndecidedTailStart(pending, pending.Length);
                 var cut = undecided < 0 ? pending.Length : undecided;
                 var viewEnd = 0; // view bytes deriving entirely from decided source
                 while (viewEnd < viewLength && map[viewEnd] < cut)
@@ -480,7 +494,7 @@ internal static class SecretScrubber
         return viewLength;
     }
 
-    private static int WriteUtf8(Span<byte> destination, int codePoint)
+    internal static int WriteUtf8(Span<byte> destination, int codePoint)
     {
         if (codePoint < 0x80)
         {

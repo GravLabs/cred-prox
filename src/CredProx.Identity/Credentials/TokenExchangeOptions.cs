@@ -49,14 +49,16 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
     public bool RequireHttpsMetadata { get; set; } = true;
 
     /// <summary>
-    /// Scheme test for the <see cref="RequireHttpsMetadata"/> rule: a literal
-    /// <c>http://</c> prefix (case-insensitive) on the TRIMMED value — the URI parser
-    /// strips surrounding whitespace, so <c>" http://…"</c> is still an http URL.
+    /// Scheme test for the <see cref="RequireHttpsMetadata"/> rule: an <c>http:</c>
+    /// scheme (case-insensitive) on the TRIMMED value — the URI parser strips surrounding
+    /// whitespace, so <c>" http://…"</c> is still an http URL, and it reads backslashes
+    /// after an http scheme as slashes, so <c>http:\\idp</c> is too. Whatever follows the
+    /// scheme, the fetch goes over plain http.
     /// A template that hides the scheme cannot be judged at startup; the runtime
     /// fetch judges the expanded value.
     /// </summary>
     internal static bool IsPlainHttp(string? value) =>
-        value is not null && value.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+        value is not null && value.Trim().StartsWith("http:", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The required inbound token audience — mandatory. Without an audience check any token
@@ -186,23 +188,4 @@ public sealed class TokenExchangeOptions : IHasAttachment, IHasPartitionConfig, 
 
     /// <inheritdoc />
     public string? Prefix => string.IsNullOrEmpty(TokenTypeName) ? null : TokenTypeName + " ";
-}
-
-/// <summary>
-/// The <c>TokenExchange</c> wire shape: the RFC 8693 generic exchange. The mode only
-/// sets the grant URN and the assertion parameter name; every other parameter stays
-/// configurable. Microsoft's Entra on-behalf-of profile was removed
-/// a config still naming the removed
-/// mode fails binding at startup — it never degrades to a silent RFC 8693 exchange.
-/// A single-member enum on purpose: the wire shape stays an option knob here, so a future
-/// shape adds a member instead of reshaping the options type.
-/// </summary>
-[Experimental("CREDPROX001")]
-public enum TokenExchangeMode
-{
-    /// <summary>
-    /// RFC 8693: <c>grant_type=urn:ietf:params:oauth:grant-type:token-exchange</c>, the
-    /// inbound token sent as <c>subject_token</c> with <c>subject_token_type</c>.
-    /// </summary>
-    Rfc8693,
 }

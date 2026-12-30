@@ -103,7 +103,7 @@ a bad limit fails the deploy instead of surprising you at 3 a.m. See
 
 ## Verify it
 
-One cell per behaviour, driving the real host over real sockets from
+One test per behaviour, driving the real host over real sockets from
 `tests/CredProx.SampleSmokes` against WireMock's three personalities:
 
 ```bash
@@ -112,7 +112,7 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=Operations
 cd samples/Operations && ./smoke.sh
 ```
 
-The cells: the 30-request burst against `/limited` sheds to 429 and the vendor's counter
+The tests: the 30-request burst against `/limited` sheds to 429 and the vendor's counter
 proves it never saw the burst; the vendor 429 pauses the `/vendor` cluster for the
 advertised `Retry-After` and traffic recovers; four `/flaky` failures open the circuit
 (503s, counter frozen) and the half-open probe closes it; `/health` reports Healthy.

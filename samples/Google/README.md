@@ -1,4 +1,4 @@
-# Google APIs (service-account JWT assertion)
+# Google: a service-account JWT assertion
 
 Callers reach CredProx with their own caller key; CredProx calls Google as a **service
 account**: it signs an RS256 JWT assertion with the account's private key, exchanges it
@@ -23,22 +23,46 @@ lives only in a CredProx secret slot.
 - **Mint-once cache**: repeated proxied calls reuse the exchanged access token; the
   stand-in's `/__minted` counter stays at 1 across them.
 - **Drive wants `?fields=user`**: Drive refuses `about.get` without a `fields`
-  parameter (400, reason `required`, location `fields` — proven by the first live
-  run), so every about request here carries `?fields=user` and the stand-in answers
+  parameter (400, reason `required`, location `fields`), so every about request here carries `?fields=user` and the stand-in answers
   the same refusal without it.
+
+## When to use it
+
+You call Google APIs as a service account and want the account's private key held by
+CredProx alone, with callers authenticating by their own caller key.
 
 ## Run it
 
-The offline shape needs no Google account and makes no billable call:
+The offline run needs no Google account and makes no billable call:
 
 ```bash
 cd samples/Google
-./smoke.sh        # offline cells: the Google sample cells + the shared stamp cell
+./smoke.sh        # the Google sample tests and the shared stamp test
 ```
 
 The stand-in (`StubApi/`) verifies the RS256 assertion against a planted public key,
 refuses a wrong scope with `invalid_grant`, and counts mints on `/__minted` and calls on
 `/__calls`. The signing key pair is generated per run and never committed or printed.
-The live cell lives in `tests/CredProx.LiveTests` (`GoogleLiveTests`) and runs only when
-the central live env file arms it; the live-acceptance slots in `docs/vendors/google.md`
-stay empty until a live run is recorded.
+
+## Configuration
+
+The host ships no `appsettings.json`: every CredProx key comes from the environment, laid
+out exactly as the config block in [docs/vendors/google.md](../../docs/vendors/google.md#credprox-config).
+The offline tests and a live run use the same host and differ only in the values they export.
+
+## Production notes
+
+- Keep the service-account private key in your secret store and reference it as
+  `secret:<name>`.
+- Google caps an assertion's lifetime at one hour, and `aud` is the token endpoint, not the
+  API host. The vendor guide's [gotchas](../../docs/vendors/google.md#gotchas) cover these
+  and domain-wide delegation.
+
+## Verify it
+
+```bash
+dotnet test tests/CredProx.SampleSmokes --filter "Sample=Google|Sample=Stamp"
+```
+
+A live test in `tests/CredProx.LiveTests` (`GoogleLiveTests`) runs against Google only when
+you arm it; see [docs/live-testing.md](../../docs/live-testing.md).

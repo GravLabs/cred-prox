@@ -306,6 +306,7 @@ internal sealed class ConfigurationCompleteness
         }
     }
 
+    // Kept whole: runs under the completeness lock, and the record, token chain and failure hook must be registered as one ordered step.
     private void ObserveLocked(FileConfigurationProvider provider)
     {
         if (!_providers.ContainsKey(provider))

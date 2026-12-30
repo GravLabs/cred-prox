@@ -1,10 +1,10 @@
 # Consumer compatibility
 
-CredProx is consumed by applications that we do not build, with dependency
-graphs we do not control. This page records what has been **measured from a
-clean machine checkout** — separate scratch projects that reference only the
-published packages (no project references, no repo `Directory.*.props`, no repo
-`NuGet.Config`) — and what is deliberately not claimed.
+This page says which frameworks the CredProx packages support and how they behave in
+consumer projects you build yourself. Each result comes from a separate scratch
+project that references only the packed packages: no project references, and none of
+the repository's `Directory.*.props` or `NuGet.Config`. The page also lists what is
+not claimed.
 
 Re-run everything with:
 
@@ -14,23 +14,16 @@ bash scripts/consumer-compat.sh web drift  # selected cells
 ```
 
 The script needs the .NET 10 SDK and Docker. Each cell writes its own
-`NuGet.config` with a `<clear/>` and a `credprox-build` source pointing at
-`artifacts/packages`, so a run always measures the packages built from that
-checkout — no user-level source and no registry URL anywhere in the cells. Scratch
-projects default to `artifacts/consumer-compat/` in the repo (override with
-`M32_SCRATCH`); each run uses an isolated `NUGET_PACKAGES` cache under that
-scratch and clears the per-run HTTP cache, so a published package can be
-re-verified the same day it changes.
+`NuGet.config` that clears all sources and adds one source pointing at
+`artifacts/packages`, so a run measures exactly the packages built from that checkout.
+Scratch projects go to `artifacts/consumer-compat/` (override with the `M32_SCRATCH`
+environment variable). Each run uses its own `NUGET_PACKAGES` cache and clears the HTTP
+cache.
 
-Results below were measured on 2026-11-21 against **CredProx 0.15.0** built from
-the release-prep commit `fa1ecb2d3c2a770c39bacef316d06cd90ee52c53` from
-the local feed (all fifteen cells, cold caches), linux-x64, .NET SDK 10.0.115 —
-15/15 by the builder and 15/15 again on an independent re-run during release
-checks; the same matrix passed at 0.13.0 on 2026-11-19
-(`dc097b3ae16b7d4878817bb44f7733f8937abae8`), at 0.12.0 on 2026-11-17
-(`e10f18c0a622d75c3af6313d2d75cc9234c2f25c`) and at 0.8.2 on 2026-11-07. Every smoke asserts the
-credential contract end to end: the caller-side echo shows `[redacted]` while
-the raw credential is proven vendor-side in the WireMock request journal.
+The matrix below is the last full run, against **CredProx 0.15.0** on linux-x64 with
+.NET SDK 10.0: all cells passed, with cold caches. Every cell checks the credential
+contract end to end: the caller sees `[redacted]` where the credential would echo,
+and the vendor stand-in's request journal shows the real credential arrived.
 
 ## Results matrix
 
@@ -54,15 +47,19 @@ the raw credential is proven vendor-side in the WireMock request journal.
 
 ## Framework support
 
-`net10.0` only. Older TFMs fail at restore with an exact diagnostic, e.g.:
+The packages target `net10.0` and `net11.0`. An application on .NET 10 or .NET 11 gets
+the build for its framework. Older frameworks fail at restore with `NU1202`, for
+example:
 
 ```text
-error NU1202: Package CredProx 0.8.2 is not compatible with net8.0 (.NETCoreApp,Version=v8.0). Package CredProx 0.8.2 supports: net10.0 (.NETCoreApp,Version=v10.0)
+error NU1202: Package CredProx <version> is not compatible with net8.0 (.NETCoreApp,Version=v8.0). Package CredProx <version> supports:
+  - net10.0 (.NETCoreApp,Version=v10.0)
+  - net11.0 (.NETCoreApp,Version=v11.0)
 ```
 
-The same shape appears for `net9.0` and for the other five packages. This is
-intentional: the credential pipeline uses .NET 10 APIs, and a restore-time
-refusal beats a runtime surprise.
+The same applies to `net9.0` and to the other five packages. This is intentional: the
+credential pipeline uses .NET 10 APIs, and a refusal at restore is better than a
+failure at run time. The `net8` and `net9` cells in the matrix check this refusal.
 
 ## Dependency drift
 
@@ -132,22 +129,21 @@ Measured, and the answer is deliberately conservative:
 
 ## Consumer-visible API notes
 
-- The DI-based proxy setup — the one-call `AddCredProx(builder.Configuration)`
-  (chained add-on calls per package, ADR-0007) plus
-  `AddReverseProxy().…AddCredProx()` — is warning-clean under `-warnaserror`
-  with no suppression. The granular registration calls that were public before
-  0.15 are internal now; the entry and the chained shape are the surface.
-  The matrix rows above record the 0.15.0 shape: the cells install what the
-  checkout packs into `artifacts/packages`, no longer a per-published-version
-  view — and were measured against the 0.15.0 packages in release prep.
+- The setup, `AddCredProx(builder.Configuration)` with one chained call per add-on
+  package plus `AddReverseProxy().…AddCredProx()`, builds without warnings under
+  `-warnaserror` and needs no suppression
+  ([ADR-0007](adr/0007-six-packages-one-entry-point.md)).
 - Individual `[Experimental(CREDPROX001)]` surfaces — the conformance suite,
   and direct `typeof`/reflection on annotated marker types — require
   suppressing exactly `CREDPROX001`. Do not blanket-suppress.
 
 ## Not covered by this matrix
 
-Windows and non-x64 targets; .NET 8/9 runtime hosting (refused at restore by
-design, above); Blazor, gRPC and WebSocket proxy shapes; trimming/AOT
+The library's own test suites run on Windows in CI; for a hands-on Windows check of a
+consumer host, see [Testing on Windows](testing-on-windows.md).
+
+Windows and non-x64 targets; `net11.0` consumers (the cells build `net10.0`
+projects); frameworks before .NET 10 (refused at restore, above); Blazor, gRPC and WebSocket proxy shapes; trimming/AOT
 beyond the probes above (and the probes are entry-point-rooted, not full-API);
 runtime behaviour of trimmed CredProx (not attempted — unsupported);
 upgrade-drift between CredProx versions (matrix runs one published version at

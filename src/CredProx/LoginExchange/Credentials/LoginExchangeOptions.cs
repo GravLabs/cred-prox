@@ -96,37 +96,3 @@ public sealed class LoginExchangeOptions : IHasAttachment, IHasPartitionConfig, 
         ? null
         : (string.IsNullOrEmpty(AttachPrefix) ? null : AttachPrefix + " ");
 }
-
-/// <summary>
-/// User and password pair for the login exchange; each value may be a template
-/// (<c>{partition}</c>, <c>{secret:...}</c>) or a literal.
-/// </summary>
-[Experimental("CREDPROX001")]
-public sealed class LoginExchangeCredentials
-{
-    /// <summary>The user name template or literal.</summary>
-    public string? User { get; set; }
-
-    /// <summary>The password template or literal.</summary>
-    public string? Password { get; set; }
-}
-
-/// <summary>
-/// Where the login exchange reads the token from the login response: raw body, JSON path
-/// response header, or cookie.
-/// </summary>
-[Experimental("CREDPROX001")]
-public enum LoginExchangeResponse
-{
-    /// <summary>The whole response body is the token.</summary>
-    RawBody,
-
-    /// <summary>A string property path (dot-separated) in the JSON response body.</summary>
-    JsonPath,
-
-    /// <summary>A response header named by <see cref="LoginExchangeOptions.ResponseField"/>.</summary>
-    Header,
-
-    /// <summary>A cookie named by <see cref="LoginExchangeOptions.ResponseField"/> from Set-Cookie.</summary>
-    Cookie,
-}

@@ -37,6 +37,7 @@ internal static class ConsentUrlSanitizer
     /// parseable query also lands under this marker: the per-pair arms read values
     /// so the whole-URL containment is what catches it.
     /// </summary>
+    // Kept whole: a hand-written URL check whose ordered refusals share one parsed URL and one list of injected secret values.
     internal static string? Sanitize(
         HttpContext context,
         object options,
@@ -70,8 +71,8 @@ internal static class ConsentUrlSanitizer
                 // parameter. The whole-URL fallback after the scan is the leak guard —
                 // the same URL is dropped even if this arm never fires — so removing the
                 // decode here would degrade the operator's log to 'path-or-fragment'
-                // not widen a leak. Deliberate; pinned by
-                // ConsentProblem_LogsTheParameterName_WhenOnlyTheDecodedValueCarriesTheSecret.
+                // not widen a leak. It stays because an operator fixing the provider needs
+                // the parameter's name, and a percent-encoded secret is still that parameter's.
                 var value = Uri.UnescapeDataString(rawValue.Replace('+', ' '));
 
                 var carriesSecret = NameMarksSecret(name);

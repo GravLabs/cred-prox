@@ -49,7 +49,7 @@ public sealed class CallerBinderTests
     {
         // Kill switch: removing every caller is a deliberate reload, not a startup state.
         var binder = Binder([]);
-        var empty = binder.Rebind(new CallerRegistry(new Dictionary<string, CallerDefinition>()));
+        var empty = binder.Rebind();
         Assert.Equal(0, empty.Count);
     }
 
@@ -238,7 +238,7 @@ public sealed class CallerBinderTests
         });
 
         Assert.Throws<OptionsValidationException>(() =>
-            binder.Rebind(new CallerRegistry(new Dictionary<string, CallerDefinition>())));
+            binder.Rebind());
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class CallerBinderTests
         });
 
         Assert.Throws<OptionsValidationException>(() =>
-            binder.Rebind(new CallerRegistry(new Dictionary<string, CallerDefinition>())));
+            binder.Rebind());
     }
 
     [Fact]

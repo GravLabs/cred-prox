@@ -23,6 +23,16 @@ internal sealed class JwtAssertionOptionsValidator : IValidateOptions<JwtAsserti
             failures.Add("SigningKey and SigningCertificate are mutually exclusive.");
         }
 
+        if (options.SigningCertificatePassword is not null && string.IsNullOrEmpty(options.SigningCertificate))
+        {
+            failures.Add("SigningCertificatePassword is valid only with SigningCertificate.");
+        }
+
+        if (options.KeyId is not null && string.IsNullOrWhiteSpace(options.KeyId))
+        {
+            failures.Add("KeyId must not be blank when set.");
+        }
+
         if (string.IsNullOrEmpty(options.Issuer))
         {
             failures.Add("Issuer is required.");

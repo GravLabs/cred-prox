@@ -59,7 +59,7 @@ public sealed class DestinationResolutionFeatureTests
 
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
-        Assert.Equal("credprox.partition_not_allowed", problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.Equal("credprox.partition_not_allowed", problem.RootElement.GetProperty("code").GetString());
         Assert.Equal(400, problem.RootElement.GetProperty("status").GetInt32());
         Assert.DoesNotContain("attacker.com", body);
     }

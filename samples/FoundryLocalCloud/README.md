@@ -57,7 +57,7 @@ curl -sS http://localhost:5106/gateway/v1/chat/completions \
   -d '{"model":"qwen3-4b-generic-cpu:3","messages":[{"role":"user","content":"hi"}],"stream":true,"stream_options":{"include_usage":true}}'
 ```
 
-`./smoke.sh` runs the offline cells (both routes' happy paths, the allow-list refusal
+`./smoke.sh` runs the offline tests (both routes' happy paths, the allow-list refusal
 proven before the cloud stand-in is touched, the 401, the metering line for both
 formats, the config-differential witness showing the 403 dies exactly when the
 allow-list entry does, and the stand-in's own version-then-key refusals driven direct

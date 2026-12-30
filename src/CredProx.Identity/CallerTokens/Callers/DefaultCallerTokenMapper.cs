@@ -130,18 +130,25 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
     }
 
     // The first PRESENT scope claim type contributes all of its values; later names are
-    // never consulted (a token carrying both roles and scp is a v1/v2 mix nobody issues).
-    private IReadOnlySet<string> ReadScopes(ClaimsPrincipal principal)
+    // never consulted. Delegated scope claim types (scp, scope) go first whatever their
+    // configured position: Entra puts the signed-in user's app roles in "roles" on a
+    // delegated token next to "scp", and those roles must not stand in for (or widen) the
+    // scopes the client application was consented. Within each kind the configured order holds.
+    private IReadOnlySet<string> ReadScopes(ClaimsPrincipal principal) =>
+        ReadFirstPresent(principal, delegated: true) ?? ReadFirstPresent(principal, delegated: false)
+        ?? new HashSet<string>(StringComparer.Ordinal);
+
+    private HashSet<string>? ReadFirstPresent(ClaimsPrincipal principal, bool delegated)
     {
-        var scopes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in _options.ScopeClaimNames)
         {
-            if (!principal.HasClaim(c => c.Type == name))
+            var spaceDelimited = IsSpaceDelimitedScopeClaim(name);
+            if (spaceDelimited != delegated || !principal.HasClaim(c => c.Type == name))
             {
                 continue;
             }
 
-            var spaceDelimited = IsSpaceDelimitedScopeClaim(name);
+            var scopes = new HashSet<string>(StringComparer.Ordinal);
             foreach (var claim in principal.FindAll(name))
             {
                 if (!spaceDelimited)
@@ -159,10 +166,10 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
                 }
             }
 
-            break;
+            return scopes;
         }
 
-        return scopes;
+        return null;
     }
 
     // Only the OAuth scope claim types carry a space-delimited list; .NET may map

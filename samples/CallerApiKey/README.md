@@ -1,4 +1,4 @@
-# Caller API keys: authenticating the callers of your proxy
+# CallerApiKey: authenticating the callers of your proxy
 
 ## What it shows
 
@@ -56,7 +56,7 @@ The stub never received `X-API-Key` — check its journal:
 curl -s http://localhost:8100/__admin/requests | grep -c X-API-Key    # 0
 ```
 
-To verify without a manual run, one cell per check drives the real host over real sockets
+To verify without a manual run, one test per check drives the real host over real sockets
 from `tests/CredProx.SampleSmokes` against the stub from `docker-compose.yml`:
 
 ```bash
@@ -65,7 +65,7 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=CallerApiKey
 cd samples/CallerApiKey && ./smoke.sh
 ```
 
-The cells: missing key → 401; wrong key → the same 401 with nothing about it echoed;
+The tests: missing key → 401; wrong key → the same 401 with nothing about it echoed;
 valid key → proxied 200; and the stub's own journal shows no request at `/api/data`
 ever carried the key header — under its own name or the default caller header.
 

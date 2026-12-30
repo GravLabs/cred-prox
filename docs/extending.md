@@ -1,13 +1,20 @@
 # Extending CredProx
 
-Everything the built-in credential types, authenticators and secret sources use is
-public. A third-party package is written the same way ours are: implement a contract
-from `CredProx.Abstractions` (except the caller-registry contributor contract, which
-lives in the core), chain one extension method on the `CredProxBuilder` the
-entry hands back (exactly as `.AddIdentity()` and `.AddOperations()` do), and prove
-the behavior with the conformance suites in `CredProx.Testing`. The smallest complete
-example is [`samples/CustomPlugin`](../samples/CustomPlugin) — a credential type in
-~50 lines plus its conformance cells.
+This page explains how to add your own credential types, caller authenticators, secret
+sources, pipeline features and presets, how to shape requests and responses, and how to
+replace or turn off a built-in.
+
+Everything the built-ins use is public. A third-party package is written the same way
+the built-in packages are:
+
+1. Implement a contract from `CredProx.Abstractions` (the caller-registry contributor
+   contract lives in the core).
+2. Add one extension method on the `CredProxBuilder` that the `AddCredProx` entry
+   returns, as `.AddIdentity()` and `.AddOperations()` do.
+3. Prove the behaviour with the conformance suites in `CredProx.Testing`.
+
+The smallest complete example is [`samples/CustomPlugin`](../samples/CustomPlugin): a
+credential type in about 50 lines, with its conformance tests.
 
 ## The seams
 
@@ -88,6 +95,163 @@ Four interactions worth knowing before you flip a switch:
   configuration; an instance you registered earlier is superseded
   ([ADR-0004](adr/0004-short-lived-scoped-caller-tokens.md)).
 
+## Shaping requests and responses
+
+CredProx forwards request bodies unchanged and changes responses only by scrubbing and
+error normalisation. To shape payloads, follow pagination or batch calls, you write a
+feature against one of three contracts in `CredProx.Abstractions`. All three are marked
+`[Experimental("CREDPROX001")]`: they may change before 1.0, so suppress `CREDPROX001`
+knowingly and pin the CredProx version you tested.
+
+### The three feature kinds
+
+| Contract | Runs | Sees | Use it to |
+|---|---|---|---|
+| `IRequestFeature` | once per caller request, in YARP's request transform, in `Stage` order, before any outbound handler | the inbound `HttpContext`; the outbound request is `CredProxRequestState.ProxyRequest` | add or rewrite headers, path, query or body; refuse with `state.AbortAsync` |
+| `IPipelineFeature` | as a `DelegatingHandler` around the outbound call, one handler chain per cluster | each `HttpRequestMessage` sent and each `HttpResponseMessage` returned | make several upstream calls for one caller request (pagination, batching), or wrap the call (throttling, retries) |
+| `IResponseFeature` | once per upstream response, after refresh-on-401 has settled and before the caller gets a byte, in `Stage` order | `CredProxRequestState.ProxyResponse`, headers and body | inspect, rewrite or replace the response |
+
+The stage order is in [Architecture: the request path, stage by
+stage](architecture.md#the-request-path-stage-by-stage). Features that share a stage keep
+their registration order, so a feature registered after `AddCredProx` runs after the
+built-ins of its stage. Every feature is a plain registration:
+
+```csharp
+builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, ApiVersionHeaderFeature>());
+builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, RenameFieldFeature>());
+builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IPipelineFeature, PaginationFeature>());
+```
+
+The outbound handler chain, from the caller's side to the vendor's:
+
+1. The `IPipelineFeature` handlers, lowest `Stage` outermost; within a stage, higher
+   `Order` outermost. The built-in throttle is order 10 and resilience order 0.
+2. The response dispatcher, which runs the `IResponseFeature`s (the scrubber, error
+   normalisation, metering and yours) on the response the inner handlers return.
+3. Refresh-on-401.
+4. The connection to the vendor.
+
+So a pipeline feature that makes several upstream calls gets every response already
+scrubbed and normalised, and refresh-on-401 works on each call, provided each call
+carries the original request's message options (see the pagination sample).
+
+**Who owns the response body.** The content on `ProxyResponse` is what the proxy copies
+to the caller. A response feature that reads it has consumed it, so it must put a
+complete body back and dispose the content it replaced. A feature that wraps the stream
+takes ownership of the original and disposes it with the wrapper. A response feature that
+throws fails the response: the caller gets an error, never the raw vendor bytes.
+
+### An IRequestFeature: a vendor-required header from route metadata
+
+From [`samples/Pagination/ApiVersionHeaderFeature.cs`](../samples/Pagination/ApiVersionHeaderFeature.cs).
+A route that carries `"Vendor.ApiVersion": "2024-10-01"` in its metadata gets an
+`X-Api-Version` header on the outbound request; other routes are left alone. It runs at
+`Stage.ShapeHeaders`, before the credential is attached.
+
+```csharp
+public ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
+{
+    ArgumentNullException.ThrowIfNull(context);
+
+    var metadata = context.Features.Get<IReverseProxyFeature>()?.Route.Config.Metadata;
+    if (context.Features.Get<CredProxRequestState>() is { } state
+        && metadata is not null
+        && metadata.TryGetValue(MetadataKey, out var version))
+    {
+        // The outbound request is the one to shape; the caller's own copy of the
+        // header, if any, is replaced rather than merged.
+        state.ProxyRequest.Headers.Remove(HeaderName);
+        state.ProxyRequest.Headers.TryAddWithoutValidation(HeaderName, version);
+    }
+
+    return ValueTask.CompletedTask;
+}
+```
+
+### An IResponseFeature: renaming a JSON field, with a size cap
+
+From [`samples/Pagination/RenameFieldFeature.cs`](../samples/Pagination/RenameFieldFeature.cs).
+A route with `"Shape.RenameField": "full_name:name"` gets that top-level field renamed in
+2xx JSON responses. It buffers at most 64 KiB; a larger body fails the response rather
+than passing through unrenamed.
+
+```csharp
+public async ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
+{
+    ArgumentNullException.ThrowIfNull(context);
+
+    var metadata = context.Features.Get<IReverseProxyFeature>()?.Route.Config.Metadata;
+    if (context.Features.Get<CredProxRequestState>()?.ProxyResponse is not { } response
+        || metadata is null
+        || !metadata.TryGetValue(MetadataKey, out var rename)
+        || rename.Split(':') is not [var from, var to]
+        || !response.IsSuccessStatusCode
+        || !JsonBodies.IsPlainJson(response.Content))
+    {
+        return;
+    }
+
+    // Reading the body takes ownership of it: from here on this feature must put
+    // a complete body back, or fail the response.
+    var body = await JsonBodies.ReadCappedAsync(response.Content, MaxBytes, cancellationToken)
+        ?? throw new InvalidOperationException("The response body is over the rename feature's size cap.");
+
+    if (JsonNode.Parse(body) is JsonObject root && root.Remove(from, out var value))
+    {
+        root[to] = value;
+        body = JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
+    var original = response.Content;
+    response.Content = JsonBodies.Replace(original, body);
+    original.Dispose();
+}
+```
+
+`JsonBodies` in the same folder holds the shared checks: plain (uncompressed) JSON, a
+capped read, and new content that keeps the original content headers.
+
+### An IPipelineFeature: following pagination
+
+[`samples/Pagination`](../samples/Pagination) is the worked example: a handler that
+follows RFC 8288 `rel="next"` links for GET requests on routes that opt in, and returns
+one response with the pages' items merged. It shows the parts that are easy to get wrong:
+each follow-up is a `ProxyRequestCloner.Clone` of the previous page's request, so it
+carries the credential (attached before the handler runs) and the message options that
+refresh-on-401 and the response features need; a next link on another origin is refused,
+not followed; and page and byte caps end the walk with a 502 problem response instead of
+a partial result.
+
+### Caveats
+
+- **Buffering gives up streaming.** A feature that reads a whole body holds it in memory
+  and delays the first byte to the caller. Cap every buffer, and leave streaming routes
+  (server-sent events, downloads) alone.
+- **Compressed bodies.** CredProx does not decompress vendor responses. A feature that
+  parses bodies should skip encoded ones, or, on routes it owns, drop the caller's
+  `Accept-Encoding` before the call as the pagination sample does.
+- **Response features run per upstream response,** not per caller request. Under a
+  pipeline feature that makes several calls they run once for each, so make them safe to
+  run more than once on one request.
+- **Follow-up calls skip the request stage.** Destination resolution, the allow-lists and
+  credential attachment ran on the caller's request. A pipeline feature that sends more
+  requests must keep them to the destination it was given (the sample allows the same
+  scheme, host and port only), and credentials outside headers (a query-string key) or
+  signatures over the first request (`Hmac`) do not carry over to a clone.
+- **Refusals.** Return `CredProxProblemResponses.CreateResponse` from a handler or call
+  `state.AbortAsync` from a request feature. Use your own code prefix: `credprox.*`
+  codes belong to the library and its [error catalogue](reference/errors.md).
+- **Experimental.** The three contracts, `CredProxRequestState` and `ProxyRequestCloner`
+  carry `[Experimental("CREDPROX001")]`; an upgrade can change them.
+
+## Presets
+
+A preset is a named block of credential settings, such as a vendor's token endpoint and
+client authentication style. A credential refers to it with `Preset` and overrides
+fields as needed. Presets are data, not code. Write them in configuration under
+`CredProx:Presets:<name>`, or supply them from your own `IPresetSource`. The
+[vendor guides](vendors/README.md) are a good source of facts to package this way.
+
 ## The rules that make a package first-class
 
 - **No `InternalsVisibleTo` outside the repository.** The built-in core opens its
@@ -100,10 +264,11 @@ Four interactions worth knowing before you flip a switch:
   naming a `Type` nobody registered fails startup, and there is no discovery scan and
   no default fallback. Your package must call its registration explicitly; the error
   names the missing type so the host author knows what to reference.
-- **One registration call, plain config.** Follow the built-ins: an extension method on
-  `IServiceCollection`, an options class bound from a config section, and a validator so
-  bad config refuses startup with a precise message instead of failing the first
-  request. Ship a `README.md` that names the call and the config keys.
+- **One registration call, plain config.** Follow the built-ins: one extension method
+  chained on `CredProxBuilder`, an options class bound from a configuration section, and
+  a validator, so bad configuration stops startup with a precise message instead of
+  failing the first request. Ship a `README.md` that names the call and the
+  configuration keys.
 - **Secret values never leave the accessor.** Resolve through `ISecretAccessor` per use;
   never store a secret in a long-lived field, log one, or place one in an error message.
   Messages thrown out of a contract name the credential and the failure kind, never a
@@ -123,5 +288,6 @@ Four interactions worth knowing before you flip a switch:
 - [`src/CredProx/README.md`](../src/CredProx/README.md) — the package map and the seam
   list beside the core's own registration calls.
 - [`samples/CustomPlugin`](../samples/CustomPlugin) — the template end to end.
-- [`docs/vendors/`](vendors/) — how vendor integrations look as pure config; a preset
-  under `CredProx:Presets` (or a custom `IPresetSource`) can package those facts.
+- [`samples/Pagination`](../samples/Pagination) — request, response and pipeline features,
+  with pagination as the worked pipeline feature.
+- [Vendor guides](vendors/README.md): vendor integrations as configuration only.

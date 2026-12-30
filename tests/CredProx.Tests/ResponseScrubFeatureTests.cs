@@ -93,6 +93,35 @@ public sealed class ResponseScrubFeatureTests
         Assert.Contains("[redacted]", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("application/x-amz-json-1.1")]
+    [InlineData("application/x-amz-json-1.0")]
+    [InlineData("application/jsonl")]
+    [InlineData("application/json-seq")]
+    [InlineData("application/x-json-stream")]
+    public async Task VendorJsonTypes_ScrubbedThroughJsonEscapes(string mediaType)
+    {
+        // The echo arrives with its first character JSON-escaped, so the match needs both the
+        // text-like gate and the escaped-echo view.
+        var escaped = "\\u0074" + Secret[1..];
+        var response = ResponseWith($$"""{"echo":"{{escaped}}"}""", mediaType);
+        var context = Context(response, out var registry);
+        registry.Register(Secret);
+
+        await Feature().ApplyAsync(context, CancellationToken.None);
+
+        Assert.Equal("""{"echo":"[redacted]"}""", await response.Content.ReadAsStringAsync());
+        Assert.True(ResponseBodies.IsTextLike(MediaTypeHeaderValue.Parse(mediaType)));
+        Assert.True(ResponseBodies.IsJsonLike(MediaTypeHeaderValue.Parse(mediaType)));
+    }
+
+    [Theory]
+    [InlineData("application/octet-stream")]
+    [InlineData("image/png")]
+    [InlineData("application/bson")]
+    public void NonJsonBinaryTypes_StayNonText(string mediaType) =>
+        Assert.False(ResponseBodies.IsTextLike(MediaTypeHeaderValue.Parse(mediaType)));
+
     [Fact]
     public async Task UrlEncodedFormOfSecret_Scrubbed()
     {
@@ -273,7 +302,8 @@ public sealed class ResponseScrubFeatureTests
         byte[] compressed = encoding switch
         {
             "gzip" or "x-gzip" => Compress<GZipStream>(plain, CompressionMode.Compress),
-            "deflate" => Compress<DeflateStream>(plain, CompressionMode.Compress),
+            // HTTP's deflate coding is zlib-wrapped, as real servers send it.
+            "deflate" => Compress<ZLibStream>(plain, CompressionMode.Compress),
             _ => Compress<BrotliStream>(plain, CompressionMode.Compress),
         };
 

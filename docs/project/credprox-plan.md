@@ -919,7 +919,7 @@ full setup is plain config in its own isolated sample.
 
 ## 7. Engineering and release
 
-- **Targets:** `net10.0` only (.NET 8 was dropped at the M5 gate, 2026-10-14; was `net8.0;net10.0`). Core is a class library (`Microsoft.NET.Sdk`), not a web project.
+- **Targets:** `net10.0` and `net11.0` (.NET 8 was dropped at the M5 gate, 2026-10-14; .NET 11 was added at M63). Core is a class library (`Microsoft.NET.Sdk`), not a web project.
 - **Dependencies (core):** `Yarp.ReverseProxy` 2.3.x, `Microsoft.Extensions.*` abstractions only.
 - **Layout:**
   ```

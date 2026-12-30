@@ -1,27 +1,41 @@
 # CredProx
 
-Outbound credential and policy brokering for third-party APIs, built on
-[YARP](https://github.com/dotnet/yarp). Callers send requests **without secrets**;
-CredProx attaches the right credential, enforces per-caller policy, and forwards the
-request. Everything a vendor integration needs is **configuration** — no vendor-specific C#.
+CredProx is an outbound credential broker for .NET, built on
+[YARP](https://github.com/dotnet/yarp): callers (services, scripts, AI agents) send requests
+to third-party APIs **without secrets**, and CredProx attaches the right credential, enforces
+per-caller policy and forwards the request. This is the core package; every CredProx host
+installs it.
 
-This is the core package: credential providers, token cache, secret sources, destinations
-and connections (mTLS), the caller-policy plumbing, presets, audit, and the pipeline
-seams — caller API keys included, armed straight from `CredProx:Callers`. Throttling,
-resilience and credential health probes are the `CredProx.Operations` add-on; the
-OAuth-based credential types and inbound caller tokens are the `CredProx.Identity` add-on.
+Each vendor integration is configuration, not vendor-specific C#. The core ships the token
+cache, secret references, destinations and mTLS connections, caller API keys and operation
+allow-lists, the kill switch, response scrubbing, audit, and the `StaticKey`, `Hmac` and
+`LoginExchange` credential types. Add-on packages bring the rest; see Packages below.
 
-## Quick start
+## Install
+
+```bash
+dotnet add package CredProx
+```
+
+Targets `net10.0` and `net11.0`.
+
+## Register
 
 ```csharp
-// One call registers the core defaults: token cache, the configuration-backed secret
-// source, the built-in credential types, and the credentials and destinations below.
-// Chained calls bring in the add-on packages you need.
+var builder = WebApplication.CreateBuilder(args);
+
+// Credentials, secrets, destinations and callers, all read from the CredProx section.
 builder.Services.AddCredProx(builder.Configuration)
-    .AddIdentity(); // CredProx.Identity — this config uses an OAuth type
+    .AddIdentity(); // CredProx.Identity: this example uses an OAuth credential type
+
+// The YARP proxy, with the CredProx pipeline added to it.
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
-    .AddCredProx(); // the proxy pipeline, also from config
+    .AddCredProx();
+
+var app = builder.Build();
+app.MapReverseProxy();
+app.Run();
 ```
 
 ```json
@@ -54,69 +68,69 @@ builder.Services.AddReverseProxy()
 }
 ```
 
-A caller then calls `/graph/v1.0/users` with no `Authorization` header; Microsoft Graph receives
-an Entra access token. Built-in credential types: `StaticKey`, `Hmac` and
-`LoginExchange` ship in the core; `TokenCredential` arrives with `CredProx.Azure`'s
-chained `.AddAzure(credential)`, and the OAuth-based types — `OAuthClientCredentials`,
-`TokenExchange`, `JwtAssertion` — ship in `CredProx.Identity`, where you reference the
-package and chain its `.AddIdentity()`. The library ships no built-in
-vendor presets — every vendor is shown as explicit config in its own
-[sample](https://github.com/GravLabs/cred-prox/tree/main/samples); a community preset
-under `CredProx:Presets` (or a custom `IPresetSource`) can package a vendor's fixed facts
-so a credential is a few lines.
+A caller sends `GET /graph/v1.0/users` with no `Authorization` header; Microsoft Graph
+receives an Entra access token. Keep real secrets out of `appsettings.json`: a `secret:`
+reference resolves against any configuration source (environment variables, Azure Key Vault,
+user secrets).
+
+## Configuration
+
+The core reads these sections of `CredProx` (a route picks its credential with the
+`CredProx.Credential` route metadata):
+
+| Section | What it holds |
+|---|---|
+| `CredProx:Credentials` | one entry per credential; `Type` selects `StaticKey`, `Hmac`, `LoginExchange` or an add-on type |
+| `CredProx:Secrets` | named secrets that `secret:<name>` references resolve to |
+| `CredProx:Destinations`, `CredProx:Connections` | destination partitioning, and client certificates for mTLS |
+| `CredProx:Callers`, `CredProx:CallerAuth` | caller identities, API key hashes, operation allow-lists and budgets; the caller key header |
+| `CredProx:KillSwitch` | cluster and caller ids to refuse with `503` |
+| `CredProx:Presets` | community vendor presets (the library ships none) |
+| `CredProx:Scrubbing`, `CredProx:Errors`, `CredProx:Audit` | response scrubbing, vendor error normalisation, audit records |
+
+Unknown keys and unresolvable `secret:` references refuse startup. Every key, default and
+allowed value is in the
+[configuration reference](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/configuration.md).
 
 ## Packages
 
 | Package | Purpose |
 |---|---|
-| `CredProx` | this one — the core host pieces every add-on plugs into, plus caller API keys, `Hmac` signing and `LoginExchange`: core features that work from configuration alone |
-| `CredProx.Abstractions` | the public contracts (credential types, authenticators, secret sources, pipeline seams) |
-| `CredProx.Azure` | the `TokenCredential` credential type (Entra tokens via `Azure.Identity`, no stored secret) |
-| `CredProx.Identity` | the `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` credential types, plus inbound caller authentication via short-lived Entra / OIDC access tokens with roles narrowing the caller's rules |
-| `CredProx.Operations` | throttling with `Retry-After`, per-cluster retries and circuit breakers, credential health probes |
-| `CredProx.Testing` | fakes + the conformance suites the built-ins themselves are tested with |
+| `CredProx` | this package: the host core, caller API keys, `StaticKey`, `Hmac` signing and `LoginExchange` |
+| `CredProx.Abstractions` | the plugin contracts: credential types, secret sources, caller authenticators, pipeline features |
+| `CredProx.Azure` | the `TokenCredential` credential type: Entra tokens from an Azure SDK credential such as a managed identity, with no stored secret |
+| `CredProx.Identity` | the `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` credential types, and inbound caller (agent) tokens validated as Entra / OIDC access tokens |
+| `CredProx.Operations` | throttling with `Retry-After`, retries and circuit breakers, credential health probes, and token-usage metering for LLM APIs, streaming (SSE) included |
+| `CredProx.Testing` | fakes and the conformance suites the built-in plugins are tested with |
 
-Samples live in [`samples/`](https://github.com/GravLabs/cred-prox/tree/main/samples)
-in the repository.
+Each add-on installs beside `CredProx` and registers with one chained call on
+`AddCredProx(...)`: `.AddIdentity()`, `.AddAzure(credential)` or `.AddOperations()`.
 
-## Extension points
+## Extending
 
-Everything the built-ins use is open to your package — the contracts ship in
-`CredProx.Abstractions`, the registration calls live in `CredProx`, and
-[`docs/extending.md`](https://github.com/GravLabs/cred-prox/blob/main/docs/extending.md)
-is the full guide:
+Credential types (`WithCredentialType<TProvider, TOptions>(typeName)`), caller
+authenticators (`WithCallerAuthenticator<T>()`), caller registry validators and
+contributors, secret sources and pipeline features all plug in through the same seams the
+built-ins use. See the
+[extending guide](https://github.com/GravLabs/cred-prox/blob/main/docs/extending.md) and the
+[`CustomPlugin` sample](https://github.com/GravLabs/cred-prox/tree/main/samples/CustomPlugin).
 
-- **Caller authenticator** (`ICallerAuthenticator`, `WithCallerAuthenticator<T>()` on the
-  CredProxBuilder): turns inbound request material into an authenticated caller;
-  registering one brings the caller policy pipeline with it.
-- **Registry validator** (`ICallerRegistryValidator`, `WithCallerRegistryValidator<T>()`):
-  a fail-closed startup check over the built caller registry.
-- **Registry contributor** (`ICallerRegistryContributor`, `WithCallerRegistryContributor<T>()`):
-  builds part of the caller registry from your own source, generation-tracked like the
-  built-in one.
-- **Credential type** (`ICredentialProvider<TOptions>`, `WithCredentialType<TProvider, TOptions>(typeName)`):
-  a way to obtain and attach a credential for a named config entry.
-- **Secret source and secret-reference resolution** (`ISecretSource`, `ISecretAccessor`):
-  resolves `secret:` references; unresolvable references refuse startup.
-- **Pipeline feature and stage order** (`IPipelineFeature` and the request/connection/response
-  flavours): cross-cutting behavior per proxied request, executed in a fixed stage order.
-- **The body hand-off** (`CredProxRequestState`): the measured-body seam for features
-  that need the whole outbound body, with a byte cap — how the signing stage gets its bytes.
+## Documentation
 
-## Status
+- [Documentation index](https://github.com/GravLabs/cred-prox/blob/main/docs/README.md)
+- [Configuration reference](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/configuration.md)
+  and [error codes](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/errors.md)
+- [Architecture](https://github.com/GravLabs/cred-prox/blob/main/docs/architecture.md)
+- [Running in production](https://github.com/GravLabs/cred-prox/blob/main/docs/production.md)
+  and the [secure hosting guide](https://github.com/GravLabs/cred-prox/blob/main/docs/secure-hosting.md)
+- [Vendor guides](https://github.com/GravLabs/cred-prox/blob/main/docs/vendors/README.md)
+  and [samples](https://github.com/GravLabs/cred-prox/tree/main/samples)
+- [Upgrading](https://github.com/GravLabs/cred-prox/blob/main/docs/upgrading.md)
+  and the [changelog](https://github.com/GravLabs/cred-prox/blob/main/CHANGELOG.md)
 
-`0.x` — the public API is stable within a minor version (`0.x.*`); APIs marked
-`[Experimental]` may change before 1.0. Target frameworks: `net10.0` and `net11.0`.
-
-## Install
-
-```bash
-dotnet add package CredProx
-```
-
-Add-on packages install under their own ids (`dotnet add package CredProx.Identity`, and
-so on) and register with one call each; the Packages section above is the map.
+The public API is stable within a minor version (`0.x.*`); APIs marked `[Experimental]` may
+change before 1.0.
 
 ## License
 
-MIT
+MIT. See [LICENSE](https://github.com/GravLabs/cred-prox/blob/main/LICENSE).

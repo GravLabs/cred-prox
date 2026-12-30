@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Auth model** | Entra ID OAuth 2.0 client credentials per tenant; Graph then takes the bearer token. App permissions require admin consent — the consent-free M26 validation set deliberately used Azure RBAC targets instead ([docs/project/live-validation-report.md](../project/live-validation-report.md)) |
+| **Auth model** | Entra ID OAuth 2.0 client credentials per tenant; Graph then takes the bearer token. Application permissions require admin consent |
 | **CredProx credential** | `OAuthClientCredentials` with `ClientAuthentication: BasicHeader` — **or** secretless `TokenCredential` (ambient Azure identity) |
 | **Sample** | [`samples/MicrosoftGraph`](../../samples/MicrosoftGraph/README.md) — both variants, plus Key Vault as the secret source |
-| **Verification** | Endpoint form, `.default` scope and Basic client auth verified in the MicrosoftGraph sample (`appsettings.OAuth.json` / `appsettings.ManagedIdentity.json`); the live Entra and Key Vault paths were validated against the maintainer's tenant in M26 ([report](../project/live-validation-report.md)) |
+| **Verification** | Endpoint form, `.default` scope and Basic client auth verified in the MicrosoftGraph sample (`appsettings.OAuth.json` / `appsettings.ManagedIdentity.json`); the Entra token path and Key Vault as the secret source have been validated against a live tenant |
 
 ## CredProx config
 
@@ -81,9 +81,8 @@ type, so the two variants' credential blocks cannot be layered (the [MicrosoftGr
 ## Scopes and audiences
 
 - `https://graph.microsoft.com/.default` requests the app's **configured** permissions
-  (verified in the MicrosoftGraph sample); fine-grained scopes instead are a permission-model choice —
-  see the admin-consent note in the table above and plan §8.6's parked Graph
-  admin-consent variants.
+  (verified in the MicrosoftGraph sample); which permissions those are is decided in the app
+  registration, and they need admin consent (see Gotchas).
 
 ## Gotchas
 
@@ -95,5 +94,5 @@ type, so the two variants' credential blocks cannot be layered (the [MicrosoftGr
   confirm against vendor docs and change both.
 - **Admin consent:** app permissions must be consented by an admin before tokens
   carry them; a missing consent surfaces as token/API refusals, not config errors.
-- Secret rotation via Key Vault + reload is the M26-proven pattern
-  ([report](../project/live-validation-report.md) P4).
+- **Rotate the client secret through Key Vault** with an explicit reload interval; see
+  [Credential rotation](../operations/credential-rotation.md).

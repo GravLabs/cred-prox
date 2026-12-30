@@ -1,80 +1,96 @@
 # CredProx.Azure
 
-Azure add-on for [CredProx](https://github.com/GravLabs/cred-prox) — renamed from
-`CredProx.AzureKeyVault` at 0.15.0 (ADR-0007): the package holds only the
-`TokenCredential` credential type, never Key Vault code:
+The Azure add-on for [CredProx](https://github.com/GravLabs/cred-prox), the outbound
+credential broker for .NET built on YARP. Install it when CredProx should call an API with an
+Entra (Azure AD) token obtained from an Azure SDK `TokenCredential`, such as a managed
+identity, workload identity or `DefaultAzureCredential`, so there is no stored secret at all.
 
-- **The `TokenCredential` credential type** — Azure AD tokens via `Azure.Identity`
-  (managed identity, service principal, workload identity): a credential style with **no
-  stored secret** at all. This package registers that one type; the core keeps no Azure
-  knowledge beyond the startup hint that names this package.
-
-**Redirects:** CredProx's redirect refusals do not cover Azure's own transports — neither
-`Azure.Identity`'s token fetch nor a Key Vault `SecretClient` passes through a CredProx
-guard (measured: both follow a cross-host 302 by default), so where that door must stay
-shut, give each transport a primary handler with `AllowAutoRedirect = false`.
-
-## Setup
-
-```csharp
-// Configuration once, then this package's one chained call — the credential type,
-// fed any Azure token credential:
-builder.Services.AddCredProx(builder.Configuration)
-    .AddAzure(new DefaultAzureCredential());
-```
-
-A credential entry uses `Type: TokenCredential` with `Scope` and the optional
-`TokenTypeName` (default `Bearer`) — see the
-[`MicrosoftGraph` sample](https://github.com/GravLabs/cred-prox/tree/main/samples/MicrosoftGraph),
-which runs both the secret-based and secretless styles against Microsoft Graph.
-The token is cached until its `ExpiresOn`, capped at 24 hours from the time it is
-fetched (one warning per credential when the cap applies), the same cap every
-CredProx token provider applies.
-
-## Host pattern: Key Vault feeding the config
-
-`secret:` references resolve against the host's configuration — so the common way to
-keep vendor secrets out of config files entirely is the **standard Azure Key Vault
-configuration provider** on the host, before `AddCredProx` reads config. Both
-[`MicrosoftGraph`](https://github.com/GravLabs/cred-prox/tree/main/samples/MicrosoftGraph)
-and [`AzureContainerApps`](https://github.com/GravLabs/cred-prox/tree/main/samples/AzureContainerApps)
-do exactly that; none of it lives in this package:
-
-```csharp
-var keyVaultUri = builder.Configuration["KeyVault:Uri"];
-if (!string.IsNullOrEmpty(keyVaultUri))
-{
-    builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUri), new DefaultAzureCredential(),
-        new AzureKeyVaultConfigurationOptions { ReloadInterval = TimeSpan.FromSeconds(30) });
-}
-```
-
-Two measured caveats about rotation, from live runs (2026-11-06):
-
-- **Reload is necessary but not sufficient for rotated signing.** `secret:` values are
-  read live at each credential MINT, but an assertion is minted only when the *exchanged
-  access token* refreshes — never per request. End-to-end staleness of rotated signing
-  material is bounded by the token cache, not by the reload interval:
-  `lifetime × TokenCacheOptions.RefreshFraction` (default `0.8`), or `expiresAt − Skew`
-  if that comes first. A rotation with a 59-minute token changes what a long-running
-  proxy signs only after ~47 minutes even with a 30-second `ReloadInterval`. Size
-  rotation drills and incident key-cutoff expectations against the MINT cadence — if the
-  next request must reflect a rotation, that is an eviction/lifetime design, not a
-  faster poller.
-- **Vault secret names are configuration keys.** The configuration provider injects
-  every secret name in the vault into the host's configuration — every config consumer
-  sees them, not just CredProx. Hosts with strict fail-closed validation (rejecting
-  unknown keys under a product prefix, for example) must tolerate foreign names, or
-  keep non-product material out of the product namespace.
+It adds one credential type, `TokenCredential`. It contains no Key Vault code: to keep other
+secrets in Key Vault, use the Azure configuration provider on the host (see below).
 
 ## Install
 
 ```bash
 dotnet add package CredProx.Azure
+dotnet add package Azure.Identity   # for DefaultAzureCredential or ManagedIdentityCredential
 ```
 
-Installs beside `CredProx`; the core package README carries the package map.
+Targets `net10.0` and `net11.0`.
+
+## Register
+
+```csharp
+using Azure.Identity;
+
+builder.Services.AddCredProx(builder.Configuration)
+    .AddAzure(new DefaultAzureCredential());
+```
+
+```jsonc
+{
+  "CredProx": {
+    "Credentials": {
+      "graph": {
+        "Type": "TokenCredential",
+        "Scope": "https://graph.microsoft.com/.default"
+      }
+    }
+  }
+}
+```
+
+A route that names `"CredProx.Credential": "graph"` in its metadata is forwarded with
+`Authorization: Bearer <token>`.
+
+## Configuration
+
+| Key under `CredProx:Credentials:<name>` | Default | Meaning |
+|---|---|---|
+| `Type` | | `TokenCredential` |
+| `Scope` | required | the scope requested from the token credential |
+| `TokenTypeName` | `Bearer` | the scheme on the `Authorization` header |
+
+Tokens are cached until their `ExpiresOn`, capped at 24 hours from the fetch with one warning
+per credential when the cap applies: the same token-lifetime rule every CredProx token
+provider follows. See the
+[configuration reference](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/configuration.md).
+
+## Keeping secrets in Azure Key Vault
+
+`secret:` references resolve against the host's configuration, so the standard Azure Key Vault
+configuration provider, added before `AddCredProx`, keeps vendor secrets out of configuration
+files (package `Azure.Extensions.AspNetCore.Configuration.Secrets`):
+
+```csharp
+builder.Configuration.AddAzureKeyVault(
+    new Uri(builder.Configuration["KeyVault:Uri"]!), new DefaultAzureCredential(),
+    new AzureKeyVaultConfigurationOptions { ReloadInterval = TimeSpan.FromSeconds(30) });
+```
+
+Two things to plan for:
+
+- **Rotation takes effect at the next token mint, not the next reload.** A rotated signing
+  secret is read when the exchanged access token next refreshes, at about
+  `lifetime × TokenCacheOptions.RefreshFraction` (default `0.8`). With a one-hour token that
+  is roughly 47 minutes, whatever the reload interval.
+- **Every vault secret name becomes a configuration key** visible to every configuration
+  consumer, not only CredProx.
+
+Azure's own transports (the `Azure.Identity` token fetch, a Key Vault `SecretClient`) do not
+pass through CredProx's redirect refusal; where cross-host redirects must stay refused, give
+them an HTTP handler with `AllowAutoRedirect = false`.
+
+## Documentation
+
+- [`MicrosoftGraph`](https://github.com/GravLabs/cred-prox/tree/main/samples/MicrosoftGraph),
+  [`AzureContainerApps`](https://github.com/GravLabs/cred-prox/tree/main/samples/AzureContainerApps)
+  and [`WorkloadIdentityFederation`](https://github.com/GravLabs/cred-prox/tree/main/samples/WorkloadIdentityFederation)
+  samples
+- [Secure hosting guide](https://github.com/GravLabs/cred-prox/blob/main/docs/secure-hosting.md),
+  with notes for Azure Container Apps and AKS
+- [Credential rotation](https://github.com/GravLabs/cred-prox/blob/main/docs/operations/credential-rotation.md)
+- [Configuration reference](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/configuration.md)
 
 ## License
 
-MIT
+MIT. See [LICENSE](https://github.com/GravLabs/cred-prox/blob/main/LICENSE).

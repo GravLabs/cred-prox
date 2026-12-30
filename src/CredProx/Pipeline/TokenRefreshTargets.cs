@@ -14,11 +14,11 @@ internal sealed class TokenRefreshTargets
 {
     /// <summary>Creates the triple.</summary>
     /// <param name="acquire">Obtains the current credential value (typically through the token cache).</param>
-    /// <param name="invalidate">Drops the cached value so the next acquire refetches.</param>
+    /// <param name="invalidate">Drops the cached value so the next acquire refetches; returns <see langword="false"/> when the refresh is refused and the 401 goes back to the caller.</param>
     /// <param name="attach">Places a value on a request message.</param>
     public TokenRefreshTargets(
         Func<CancellationToken, ValueTask<string>> acquire,
-        Action invalidate,
+        Func<bool> invalidate,
         Action<HttpRequestMessage, string> attach)
     {
         Acquire = acquire ?? throw new ArgumentNullException(nameof(acquire));
@@ -28,9 +28,9 @@ internal sealed class TokenRefreshTargets
 
     /// <summary>Obtains the current credential value (typically through the token cache).</summary>
     public Func<CancellationToken, ValueTask<string>> Acquire { get; }
-
+    /// <summary>Drops the cached value so the next acquire refetches; <see langword="false"/> refuses the refresh.</summary>
     /// <summary>Drops the cached value so the next acquire refetches.</summary>
-    public Action Invalidate { get; }
+    public Func<bool> Invalidate { get; }
 
     /// <summary>Places a value on a request message.</summary>
     public Action<HttpRequestMessage, string> Attach { get; }

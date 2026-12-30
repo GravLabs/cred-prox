@@ -1,6 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using CredProx.Abstractions;
 
@@ -80,8 +78,7 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
         {
             var user = await ExpandAsync(basic.User, partition, secrets, cancellationToken).ConfigureAwait(false);
             var password = await ExpandAsync(basic.Password, partition, secrets, cancellationToken).ConfigureAwait(false);
-            var pair = Encoding.UTF8.GetBytes($"{user}:{password}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(pair));
+            request.Headers.Authorization = ClientAuthentication.BasicHeader(user, password);
         }
         else if (options.Form is { } form)
         {

@@ -191,7 +191,7 @@ public sealed class ThrottlePauseQueueArmTests
     private static async Task<string> ReadProblemCodeAsync(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("extensions").GetProperty("code").GetString()!;
+        return document.RootElement.GetProperty("code").GetString()!;
     }
 
     /// <summary>Immediate 200s with a thread-safe arrival count (the chain's end).</summary>

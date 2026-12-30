@@ -35,6 +35,25 @@ public sealed class AzureTokenCredentialProviderTests
         Assert.Equal(["https://management.azure.com/.default"], Assert.Single(credential.RequestedScopes));
     }
 
+    // A reload binds a new options instance; a changed Scope must mint a new token rather
+    // than serve the one cached for the old scope.
+    [Fact]
+    public async Task ScopeChangedByReload_MissesTheCache()
+    {
+        var credential = new FakeTokenCredential("azure-token", TimeSpan.FromHours(1));
+        var provider = CreateProvider(credential);
+
+        await provider.GetCredentialAsync(
+            new TokenCredentialOptions { Scope = "https://old.example/.default" },
+            TestSecrets.AccessorFor(new()), Context(), default);
+        await provider.GetCredentialAsync(
+            new TokenCredentialOptions { Scope = "https://new.example/.default" },
+            TestSecrets.AccessorFor(new()), Context(), default);
+
+        Assert.Equal(2, credential.CallCount);
+        Assert.Equal(["https://new.example/.default"], credential.RequestedScopes[1]);
+    }
+
     [Fact]
     public async Task Token_IsCachedUntilExpiry()
     {

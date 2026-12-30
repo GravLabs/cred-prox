@@ -173,6 +173,10 @@ public static class CredProxProblemResponses
 
         public int? Status { get; set; }
 
+        [JsonExtensionData]
+        // RFC 9457 §3.2: extension members sit at the top level of the document, not
+        // under a wrapper. The attribute writes the dictionary's entries as siblings of
+        // type, title and status. Call sites never name a standard member.
         public Dictionary<string, object?> Extensions { get; set; } = [];
     }
 }

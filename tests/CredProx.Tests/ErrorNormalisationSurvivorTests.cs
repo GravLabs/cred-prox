@@ -73,14 +73,14 @@ public sealed class ErrorNormalisationSurvivorTests
         {
             Assert.Equal(
                 JsonValueKind.Object,
-                problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").ValueKind);
+                problem.RootElement.GetProperty("vendor_detail").ValueKind);
         }
 
         var commented = VendorError(HttpStatusCode.BadRequest, Json("""{"a":1 /*triage*/}"""));
         using var problem2 = await ApplyAndReadProblem(Feature(), commented);
         Assert.Equal(
             JsonValueKind.Object,
-            problem2.RootElement.GetProperty("extensions").GetProperty("vendor_detail").ValueKind);
+            problem2.RootElement.GetProperty("vendor_detail").ValueKind);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class ErrorNormalisationSurvivorTests
         using var problem = await ApplyAndReadProblem(Feature(), response);
         Assert.Equal(
             JsonValueKind.Object,
-            problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").ValueKind);
+            problem.RootElement.GetProperty("vendor_detail").ValueKind);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class ErrorNormalisationSurvivorTests
         var response = VendorError(HttpStatusCode.BadRequest, content);
 
         using var problem = await ApplyAndReadProblem(Feature(cap: 0), response);
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
 
         Assert.Equal("credprox.vendor_error", extensions.GetProperty("code").GetString());
         Assert.False(extensions.TryGetProperty("vendor_detail", out _)); // no text ⇒ no embed members
@@ -186,7 +186,7 @@ public sealed class ErrorNormalisationSurvivorTests
         var response = VendorError(HttpStatusCode.BadRequest, Json("[1,2]"));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var detail = problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail");
+        var detail = problem.RootElement.GetProperty("vendor_detail");
         Assert.Equal(JsonValueKind.Array, detail.ValueKind);
         Assert.Equal(2, detail.GetArrayLength());
     }
@@ -200,7 +200,7 @@ public sealed class ErrorNormalisationSurvivorTests
         var response = VendorError(HttpStatusCode.BadRequest, Json(body));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var detail = problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail");
+        var detail = problem.RootElement.GetProperty("vendor_detail");
         Assert.Equal(JsonValueKind.String, detail.ValueKind);
         Assert.Equal(body, detail.GetString());
     }

@@ -71,70 +71,119 @@ public sealed class HmacSignFeature : IRequestFeature
 
         var options = (HmacOptions)binding.Options;
 
+        if (await TryParseComponentsAsync(state, name, options).ConfigureAwait(false) is not { } components)
+        {
+            return;
+        }
+
+        var (bodyRead, body) = await TryReadBodyAsync(state, name, options, components, cancellationToken).ConfigureAwait(false);
+        if (!bodyRead)
+        {
+            return;
+        }
+
+        var (obtained, key) = await TryObtainKeyAsync(state, binding, name, cancellationToken).ConfigureAwait(false);
+        if (!obtained)
+        {
+            return;
+        }
+
+        var now = _time.GetUtcNow();
+        if (await TryBuildCanonicalAsync(state, options, components, body, now).ConfigureAwait(false) is not { } canonical)
+        {
+            return;
+        }
+
+        PlaceSignature(state, options, HmacSigner.Sign(canonical, key, options), now);
+    }
+
+    /// <summary>
+    /// Parses the configured canonical-string components. Unreachable for validated configs;
+    /// an unparseable one fails closed rather than sign a canonical string the verifier cannot
+    /// reproduce, and returns <see langword="null"/>.
+    /// </summary>
+    private async ValueTask<List<(HmacComponentKind, string)>?> TryParseComponentsAsync(
+        CredProxRequestState state, string name, HmacOptions options)
+    {
         var components = new List<(HmacComponentKind, string)>(options.Components.Count);
-        var needsBody = false;
         foreach (var token in options.Components)
         {
             if (!HmacSigner.TryParseComponent(token, out var kind, out var argument))
             {
-                // Unreachable for validated configs; fail closed rather than sign a
-                // canonical string the verifier cannot reproduce.
                 await AbortSigningErrorAsync(state, name,
                     $"The HMAC credential '{name}' has an unparseable canonical-string component '{token}'.")
                     .ConfigureAwait(false);
-                return;
+                return null;
             }
 
             components.Add((kind, argument));
-            needsBody |= kind == HmacComponentKind.BodyHash;
         }
 
-        byte[] body = [];
-        if (needsBody && state.ProxyRequest.Content is { } content)
+        return components;
+    }
+
+    /// <summary>
+    /// Reads the body the <c>bodyHash</c> component signs, within the credential's cap. Any
+    /// refusal answers its problem and returns <see langword="false"/>; a route that signs no
+    /// body hash, or a request without content, signs the empty body.
+    /// </summary>
+    private async ValueTask<(bool Read, byte[] Body)> TryReadBodyAsync(
+        CredProxRequestState state,
+        string name,
+        HmacOptions options,
+        List<(HmacComponentKind Kind, string Argument)> components,
+        CancellationToken cancellationToken)
+    {
+        if (!components.Exists(c => c.Kind == HmacComponentKind.BodyHash)
+            || state.ProxyRequest.Content is not { } content)
         {
-            if (content.Headers.ContentLength > options.MaxBodyBytes)
-            {
-                await state.AbortAsync(
-                    StatusCodes.Status413PayloadTooLarge,
-                    "credprox.body_too_large_to_sign",
-                    "The request body is too large to sign.").ConfigureAwait(false);
-                return;
-            }
-
-            if (!options.BufferBody)
-            {
-                // Validator rejects this combination; defensive fail-closed.
-                await AbortSigningErrorAsync(state, name,
-                    $"The HMAC credential '{name}' needs body buffering for the bodyHash component; enable BufferBody.")
-                    .ConfigureAwait(false);
-                return;
-            }
-
-            // The cap is decided by bytes the core's measured hand-off counted, never by
-            // the length the content declares: a null result is exactly a measured
-            // overrun, and it is the only failure shape this stage answers with 413. Any
-            // other read failure propagates with its own cause, and an overrun installs
-            // nothing — the request is refused, not forwarded on a half-read body.
-            var measuredBody = await state
-                .MeasureOutgoingBodyAsync(options.MaxBodyBytes, cancellationToken)
-                .ConfigureAwait(false);
-            if (measuredBody is null)
-            {
-                await state.AbortAsync(
-                    StatusCodes.Status413PayloadTooLarge,
-                    "credprox.body_too_large_to_sign",
-                    "The request body is too large to sign.").ConfigureAwait(false);
-                return;
-            }
-
-            body = measuredBody;
+            return (true, []);
         }
 
-        string key;
+        if (content.Headers.ContentLength > options.MaxBodyBytes)
+        {
+            await AbortBodyTooLargeAsync(state).ConfigureAwait(false);
+            return (false, []);
+        }
+
+        if (!options.BufferBody)
+        {
+            // Validator rejects this combination; defensive fail-closed.
+            await AbortSigningErrorAsync(state, name,
+                $"The HMAC credential '{name}' needs body buffering for the bodyHash component; enable BufferBody.")
+                .ConfigureAwait(false);
+            return (false, []);
+        }
+
+        // The cap is decided by bytes the core's measured hand-off counted, never by
+        // the length the content declares: a null result is exactly a measured
+        // overrun, and it is the only failure shape this stage answers with 413. Any
+        // other read failure propagates with its own cause, and an overrun installs
+        // nothing — the request is refused, not forwarded on a half-read body.
+        var measuredBody = await state
+            .MeasureOutgoingBodyAsync(options.MaxBodyBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (measuredBody is null)
+        {
+            await AbortBodyTooLargeAsync(state).ConfigureAwait(false);
+            return (false, []);
+        }
+
+        return (true, measuredBody);
+    }
+
+    /// <summary>
+    /// Obtains the signing key. A failure answers the credential problem and returns
+    /// <see langword="false"/>; the signing provider may be a third party, so the log names
+    /// the exception type, never its text.
+    /// </summary>
+    private async ValueTask<(bool Obtained, string Key)> TryObtainKeyAsync(
+        CredProxRequestState state, CredentialBinding binding, string name, CancellationToken cancellationToken)
+    {
         try
         {
             var credentialContext = new CredentialRequestContext { CredentialName = name, Partition = state.Partition };
-            key = await binding.GetCredential(credentialContext, cancellationToken).ConfigureAwait(false);
+            return (true, await binding.GetCredential(credentialContext, cancellationToken).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -142,39 +191,48 @@ public sealed class HmacSignFeature : IRequestFeature
         }
         catch (Exception ex)
         {
-            // security finding: the signing provider may be a third party; the
-            // log names the exception type, never its text.
             await AbortSigningErrorAsync(state, name,
                 $"The HMAC credential '{name}' could not be obtained for this request ({ex.GetType().Name}).")
                 .ConfigureAwait(false);
-            return;
+            return (false, string.Empty);
         }
+    }
 
-        var now = _time.GetUtcNow();
-        string canonical;
+    /// <summary>
+    /// Builds the canonical string, or answers 422 and returns <see langword="null"/> when a
+    /// component carries the separator: an ambiguous canonical string would sign two distinct
+    /// requests the same, so nothing goes upstream. The log line is the exception's message,
+    /// which names the component and never the value that carried the separator.
+    /// </summary>
+    private async ValueTask<string?> TryBuildCanonicalAsync(
+        CredProxRequestState state,
+        HmacOptions options,
+        List<(HmacComponentKind, string)> components,
+        byte[] body,
+        DateTimeOffset now)
+    {
         try
         {
-            canonical = HmacSigner.BuildCanonicalString(
+            return HmacSigner.BuildCanonicalString(
                 components, state.ProxyRequest, body, options, now, state.OutboundPath, state.OutboundQuery);
         }
         catch (HmacCanonicalAmbiguousException ex)
         {
-            // Fail closed: an ambiguous canonical
-            // string would sign two distinct requests the same, so nothing goes upstream.
-            // The log line is the exception's message, which names the component and never
-            // the value that carried the separator.
             _logger.LogWarning("{Message}", ex.Message);
             await state.AbortAsync(
                 StatusCodes.Status422UnprocessableEntity,
-                "credprox.canonical_ambiguous",
+                ProblemCodes.CanonicalAmbiguous,
                 "A signed request component carries the configured HMAC separator; the signature would be ambiguous.").ConfigureAwait(false);
-            return;
+            return null;
         }
+    }
 
-        var signature = HmacSigner.Sign(canonical, key, options);
-
-        // Replace, never merge: a caller-supplied signature header is not carried through
-        // (header hygiene, same rule as credential attachment).
+    /// <summary>
+    /// Replaces, never merges, the signature and timestamp headers: a caller-supplied one is
+    /// not carried through (header hygiene, same rule as credential attachment).
+    /// </summary>
+    private static void PlaceSignature(CredProxRequestState state, HmacOptions options, string signature, DateTimeOffset now)
+    {
         state.ProxyRequest.Headers.Remove(options.SignatureHeader!);
         state.ProxyRequest.Headers.Add(
             options.SignatureHeader!,
@@ -188,11 +246,17 @@ public sealed class HmacSignFeature : IRequestFeature
         }
     }
 
+    private static ValueTask AbortBodyTooLargeAsync(CredProxRequestState state) =>
+        state.AbortAsync(
+            StatusCodes.Status413PayloadTooLarge,
+            ProblemCodes.BodyTooLargeToSign,
+            "The request body is too large to sign.");
+
     private async ValueTask AbortSigningErrorAsync(CredProxRequestState state, string name, string logMessage)
     {
         _logger.LogWarning("{Message}", logMessage);
         await state
-            .AbortAsync(StatusCodes.Status502BadGateway, "credprox.credential_unavailable",
+            .AbortAsync(StatusCodes.Status502BadGateway, ProblemCodes.CredentialUnavailable,
                 "The outbound credential could not be obtained.")
             .ConfigureAwait(false);
     }

@@ -29,8 +29,8 @@ public static class CredProxReverseProxyBuilderExtensions
     };
 
     /// <summary>
-    /// Adds the full CredProx reverse-proxy leg with no configuration argument (
-    /// item 5): the one configuration pass is the services entry, and this leg reads it
+    /// Adds the full CredProx reverse-proxy leg with no configuration argument: the one
+    /// configuration pass is the services entry, and this leg reads it
     /// back from DI. It refuses when <c>services.AddCredProx(configuration)</c> has not
     /// run first — a host that skipped the entry has passed no configuration at all.
     /// </summary>
@@ -131,17 +131,35 @@ public static class CredProxReverseProxyBuilderExtensions
         // has already configured logging.
         services.AddLogging();
 
-        // a misspelled key at this level — an options property or a whole section
+        var (coreOptions, scrubbingOptions) = AddStartupOptions(services, configuration);
+        AddAuditRecorder(services, configuration, coreOptions);
+        AddRegistries(services, configuration);
+        AddBuiltInFeatures(services);
+        AddForwarding(services, scrubbingOptions);
+        AddValidators(services);
+
+        // the completeness hold extended to the
+        // YARP route table. Every IProxyConfigProvider registered up to this point is wrapped
+        // in the hold - in the documented chain (README.md:24) LoadFromConfig runs first, so
+        // its provider is covered. A provider registered after AddCredProx cannot be wrapped
+        // here; the startup validator detects one and warns that it is not protected.
+        WrapProxyConfigProviders(services, configuration);
+
+        return builder;
+    }
+
+    /// <summary>Rejects unknown <c>CredProx:*</c> keys and binds the core, scrubbing and errors options.</summary>
+    private static (CredProxCoreOptions Core, CredProxScrubbingOptions Scrubbing) AddStartupOptions(
+        IServiceCollection services, IConfiguration configuration)
+    {
+        // A misspelled key at this level — an options property or a whole section
         // name ("Throteling", "Credentails") — silently disables the feature it was meant to
         // configure. Everything outside the fixed CredProx topology is rejected; each listed
-        // subsection validates its own contents (this milestone). CredProx's own
-        // add-ons (AzureKeyVault, Testing) add no sections — they use Credentials and Secrets.
-        ConfigKeyValidator.RejectUnknownKeysAtStartup(
-            configuration, "CredProx", typeof(CredProxCoreOptions), CoreSections);
-
-        // Core options (inbound caller-key header name) bound from the CredProx section.
-        var coreOptions = new CredProxCoreOptions();
-        configuration.GetSection("CredProx").Bind(coreOptions);
+        // subsection validates its own contents. CredProx's own add-ons (AzureKeyVault,
+        // Testing) add no sections — they use Credentials and Secrets.
+        // The core options are bound once, here; CredProxCoreOptionsValidator checks their
+        // bounds in the startup gate, so a bad value is reported with every other problem.
+        var coreOptions = ConfigSectionBinder.Bind<CredProxCoreOptions>(configuration, "CredProx", CoreSections);
         services.TryAddSingleton(coreOptions);
         // the instance-wide measured-body aggregate bound.
         services.TryAddSingleton<AggregateBodyCounter>();
@@ -162,6 +180,13 @@ public static class CredProxReverseProxyBuilderExtensions
             configuration, "CredProx:Errors", new CredProxErrorsOptionsValidator());
         services.TryAddSingleton(errorsOptions);
 
+        return (coreOptions, scrubbingOptions);
+    }
+
+    /// <summary>Registers the audit recorder every processed request reports to.</summary>
+    private static void AddAuditRecorder(
+        IServiceCollection services, IConfiguration configuration, CredProxCoreOptions coreOptions)
+    {
         // The audit recorder: always resolvable so the transform
         // provider can observe every processed request; a no-op until a sink is
         // registered (AddCredProxAudit adds the built-in ILogger sink).
@@ -172,7 +197,11 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxAuditRecorder>>(),
             coreOptions,
             configuration));
+    }
 
+    /// <summary>Registers the partition sources and the reload-aware destination, connection and kill-switch registries.</summary>
+    private static void AddRegistries(IServiceCollection services, IConfiguration configuration)
+    {
         // Partition sources: the built-in header scheme; plugins add factories.
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IPartitionSourceFactory, HeaderPartitionSourceFactory>());
@@ -211,7 +240,11 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<KillSwitchRegistryProvider>>(),
             configuration));
         services.AddTransient(sp => sp.GetRequiredService<KillSwitchRegistryProvider>().Current);
+    }
 
+    /// <summary>Registers the built-in request and response features.</summary>
+    private static void AddBuiltInFeatures(IServiceCollection services)
+    {
         // Built-in request features; the pipeline orders them by declared stage.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, KillSwitchFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, DestinationResolutionFeature>(
@@ -221,6 +254,9 @@ public static class CredProxReverseProxyBuilderExtensions
         // stage as header hygiene, different resource (the outbound query, not headers).
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IRequestFeature, QueryParameterKeyStripFeature>());
+        // On a credentialed route the caller may ask only for a response the scrubber can
+        // read whole; same stage, before credential attach and signing.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, ScrubbableResponseFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, CredentialAttachFeature>());
 
         // The built-in response features: secret scrubbing, then vendor
@@ -231,7 +267,11 @@ public static class CredProxReverseProxyBuilderExtensions
         // registrations land in.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, ResponseScrubFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, ErrorNormalisationFeature>());
+    }
 
+    /// <summary>Registers the transform adapter, the forwarder client factory and the per-connection token clients.</summary>
+    private static void AddForwarding(IServiceCollection services, CredProxScrubbingOptions scrubbingOptions)
+    {
         // The single transform adapter that runs the pipeline per request.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Yarp.ReverseProxy.Transforms.Builder.ITransformProvider, CredProxTransformProvider>(
             sp => new CredProxTransformProvider(
@@ -254,7 +294,11 @@ public static class CredProxReverseProxyBuilderExtensions
         // up the same way.
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, CredProxTokenClientFilter>());
+    }
 
+    /// <summary>Registers the reload-time validator and the startup gates.</summary>
+    private static void AddValidators(IServiceCollection services)
+    {
         // Reload-time validation: YARP runs registered IConfigValidators on
         // every load and refuses a load that fails, keeping the previous configuration
         // serving. The startup gate below still aggregates everything into one startup
@@ -284,15 +328,6 @@ public static class CredProxReverseProxyBuilderExtensions
         // registered by any extension in any order.
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, CallerAuthenticatorStartupGuard>());
-
-        // the completeness hold extended to the
-        // YARP route table. Every IProxyConfigProvider registered up to this point is wrapped
-        // in the hold - in the documented chain (README.md:24) LoadFromConfig runs first, so
-        // its provider is covered. A provider registered after AddCredProx cannot be wrapped
-        // here; the startup validator detects one and warns that it is not protected.
-        WrapProxyConfigProviders(services, configuration);
-
-        return builder;
     }
 
     /// <summary>
@@ -321,6 +356,7 @@ public static class CredProxReverseProxyBuilderExtensions
     /// implementation type stay two instances: each holder takes its own slot of that
     /// implementation type's enumerable instead of <c>GetRequiredService</c>'s last.
     /// </summary>
+    // Kept whole: DI descriptor rewriting whose steps mutate one descriptor list in order.
     private static void WrapProxyConfigProviders(IServiceCollection services, IConfiguration configuration)
     {
         var originals = services.Where(d => d.ServiceType == typeof(IProxyConfigProvider)).ToArray();
@@ -404,17 +440,4 @@ public static class CredProxReverseProxyBuilderExtensions
                     .CreateLogger(typeof(CompletenessHeldProxyConfigProvider).FullName!)));
         }
     }
-}
-
-/// <summary>
-/// names the <see cref="Yarp.ReverseProxy.Configuration.IProxyConfigProvider"/>
-/// registrations the wrapping pass left in place unwrapped because it could not re-add them
-/// exactly — keyed registrations and unrecognized descriptor shapes. Registered only when at
-/// least one was skipped. The startup validator merges these names with the providers it finds
-/// unwrapped at runtime, so a skipped provider is never silently unprotected and, through the
-/// merged distinct set, never named twice.
-/// </summary>
-internal sealed class ProxyConfigUnwrappedRegistrations(IReadOnlyList<string> names)
-{
-    public IReadOnlyList<string> Names { get; } = names;
 }

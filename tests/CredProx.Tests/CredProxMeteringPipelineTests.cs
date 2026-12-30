@@ -97,6 +97,20 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
                         return;
                     }
 
+                    if (path.EndsWith("/negotiated", StringComparison.Ordinal))
+                    {
+                        // Honours a zstd request the way a CDN does; the body only carries
+                        // the label, which is all the metering gate reads.
+                        if (context.Request.Headers.AcceptEncoding.ToString().Contains("zstd", StringComparison.Ordinal))
+                        {
+                            context.Response.Headers.ContentEncoding = "zstd";
+                        }
+
+                        context.Response.ContentType = "application/json";
+                        await context.Response.WriteAsync(UsageJson, context.RequestAborted);
+                        return;
+                    }
+
                     if (path.EndsWith("/custom", StringComparison.Ordinal))
                     {
                         // A media type no built-in reader claims, so a host-registered
@@ -518,6 +532,22 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
 
         var request = await cell.WaitForAsync("credprox.requests");
         Assert.Equal("2xx", request.Tags["credprox.status_class"]);
+    }
+
+    [Fact]
+    public async Task UsageOptIn_CallerCannotNegotiateAnUnreadEncoding()
+    {
+        // On a credentialed route the caller's Accept-Encoding is narrowed to what the
+        // scrubber decodes, so asking for zstd cannot switch off its token counting.
+        await using var cell = StartCell(usageFormat: "anthropic");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/negotiated");
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", "zstd");
+        var response = await cell.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(response.Content.Headers.ContentEncoding);
+
+        var input = await cell.WaitForAsync("credprox.usage.input_tokens");
+        Assert.Equal(11, input.Value);
     }
 
     [Fact]

@@ -47,8 +47,11 @@ exists the absence is named, not papered over. The config-key shapes are in
     a CredProx guarantee), so env-delivered secrets rotate with the process.
 - Rotation does not revoke tokens already cached: they serve until their refresh
   point. A vendor that must cut access immediately relies on refresh-on-401,
-  whose trigger is narrow: a 401 invalidates the cached token and replays the
-  request only where CredProx is willing to retry it — idempotent methods, or
+  whose trigger is narrow. On a 401 the cached token is dropped only while it is
+  still the one the failing request carried: if the credential was already
+  force-refreshed inside the 30-second cool-down — one per credential and
+  partition — the upstream 401 goes back to the caller as is. The replay happens
+  only where CredProx is willing to retry it — idempotent methods, or
   `RefreshOn401Options.RetryNonIdempotent` (default off) — and only with a
   known-length body at or below `MaxRetriedBodyBytes` (default 1 MiB). A
   streamed or over-cap body gets the upstream 401 untouched, and the cached

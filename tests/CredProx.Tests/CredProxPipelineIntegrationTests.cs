@@ -332,6 +332,27 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         Assert.Equal(2, _tokenHandler.Requests.Count); // cache entry was dropped, then refetched
     }
 
+    [Fact]
+    public async Task Upstream401_OnTheJustRefreshedToken_ReturnsThe401WithoutAnotherFetch()
+    {
+        ResetUpstream(HttpStatusCode.Unauthorized, HttpStatusCode.OK, HttpStatusCode.Unauthorized);
+        using var host = StartProxyHost([AcmeRoute], [AcmeCluster]);
+        var client = host.GetTestClient();
+
+        var first = new HttpRequestMessage(HttpMethod.Get, "http://proxy/api/thing");
+        first.Headers.Add("X-Env", "prod");
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(first)).StatusCode);
+
+        var second = new HttpRequestMessage(HttpMethod.Get, "http://proxy/api/thing");
+        second.Headers.Add("X-Env", "prod");
+        var response = await client.SendAsync(second);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(3, _upstreamPaths.Count); // no retry inside the cool-down
+        Assert.Equal("Bearer token-2", _upstreamHeaders[2]["Authorization"]);
+        Assert.Equal(2, _tokenHandler.Requests.Count); // the token everyone shares stays cached
+    }
+
     // - consent signalling ----
 
     // An E10-style plugin type: no token endpoint involved — the provider itself knows
@@ -390,7 +411,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync();
         using var problem = JsonDocument.Parse(body);
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         // The member rides decoded JSON — what the caller opens, character-exact.
         Assert.Equal(
@@ -687,7 +708,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         var root = problem.RootElement;
         Assert.Equal("urn:credprox:errors:vendor", root.GetProperty("type").GetString());
         Assert.Equal(400, root.GetProperty("status").GetInt32());
-        var extensions = root.GetProperty("extensions");
+        var extensions = root;
         Assert.Equal("credprox.vendor_error", extensions.GetProperty("code").GetString());
         Assert.Equal(
             "Bearer [redacted]",
@@ -717,7 +738,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "vendor stack: Bearer [redacted] crashed",
-            problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").GetString());
+            problem.RootElement.GetProperty("vendor_detail").GetString());
     }
 
     [Fact]
@@ -793,7 +814,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(
             "ungültig",
-            problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").GetString());
+            problem.RootElement.GetProperty("vendor_detail").GetString());
     }
 
     [Fact]
@@ -849,7 +870,7 @@ public sealed class CredProxPipelineIntegrationTests : IAsyncLifetime
         Assert.Equal("urn:credprox:errors:proxy", problem.RootElement.GetProperty("type").GetString());
         Assert.Equal(
             "credprox.partition_not_allowed",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
     }
 
     /// <summary>An upstream error page echoing the Authorization header (error status).</summary>

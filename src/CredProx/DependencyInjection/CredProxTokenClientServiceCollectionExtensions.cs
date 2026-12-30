@@ -26,6 +26,7 @@ internal static class CredProxTokenClientServiceCollectionExtensions
         if (services.TryAddMarker<TokenClientConfigured>())
         {
             client.AddHttpMessageHandler(static () => new RedirectRefusingHandler(RedirectRefusingHandler.CredentialRefusal));
+            client.AddHttpMessageHandler(static () => new CredentialResponseSizeHandler());
         }
 
         return services;

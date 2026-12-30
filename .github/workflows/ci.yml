@@ -1,4 +1,5 @@
-# GitHub Actions CI. ubuntu-latest (Docker is preinstalled for the container jobs).
+# GitHub Actions CI. ubuntu-latest (Docker is preinstalled for the container jobs), plus one
+# windows-latest job for the library and the container-free sample smokes.
 name: CI
 
 on:
@@ -116,7 +117,7 @@ jobs:
       - name: Build the soak host
         run: dotnet build tools/m33-soak/SoakHost --configuration Release
 
-      # M63: the coverage gate stays on the .NET 10 runs (-f net10.0). The gate
+      # The coverage gate stays on the .NET 10 runs (-f net10.0). The gate
       # unions every matched file, so folding net11.0 coverage in would dilute
       # it, and per-framework gating would need a gate change; the net11.0 step
       # below still runs the same suites on the second framework.
@@ -246,7 +247,7 @@ jobs:
 
       - name: Build all examples (Release, against the packages)
         run: |
-          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI PowerBI SaaSConnector WorkloadIdentityFederation; do
+          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Pagination Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI PowerBI SaaSConnector WorkloadIdentityFederation; do
             dotnet build "samples/$p" --configuration Release
           done
 
@@ -283,6 +284,10 @@ jobs:
       # Conformance self-test + proxy path, both against in-process stubs.
       - name: Smoke CustomPlugin (in-process stubs)
         run: samples/CustomPlugin/smoke.sh
+
+      # An example IPipelineFeature: rel="next" pages merged, credential on every page, caps.
+      - name: Smoke Pagination (in-process stub)
+        run: samples/Pagination/smoke.sh
 
       # Throttling, vendor-429 pause, circuit breaker, health (shortened load script).
       - name: Smoke Operations (WireMock)
@@ -395,3 +400,73 @@ jobs:
         run: |
           docker build -f tools/aca-live-harness/Dockerfile -t credprox-ci:smoke .
           docker run --rm credprox-ci:smoke --mode proxy --smoke
+
+  # The library on Windows: build, the three unit/security/conformance suites on both
+  # frameworks, the packs with API compatibility, and the sample smokes that need no
+  # container. Hosted Windows runners run Windows containers only, so the container samples
+  # (WireMock, Keycloak, nginx), and the ones that shell out to bash and openssl, stay on
+  # the Linux jobs above; tests of the bash scripts skip themselves here. The run shell is
+  # pwsh, which fails a step on a non-zero native exit only for the step's last command:
+  # $PSNativeCommandUseErrorActionPreference makes every dotnet call in a step count.
+  windows:
+    name: Windows build, test and smoke
+    runs-on: windows-latest
+    # Unmeasured; bound from the Linux build-test and examples figures, ~3x for the
+    # slower Windows file system. Resize from the first green run.
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      # Packing validates each package against its baseline (EnablePackageValidation in
+      # Directory.Build.props), and the samples restore CredProx from this feed.
+      - name: Pack packages to the local feed (with API compatibility)
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing') {
+            dotnet pack "src/$project" -c Release -o artifacts/packages
+          }
+
+      - name: Restore
+        run: dotnet restore CredProx.slnx
+
+      - name: Build
+        run: dotnet build CredProx.slnx --configuration Release --no-restore
+
+      - name: Tests on .NET 10
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($suite in 'CredProx.Tests', 'CredProx.SecurityTests', 'CredProx.ConformanceTests') {
+            dotnet test "tests/$suite/$suite.csproj" --framework net10.0 --configuration Release --no-build
+          }
+
+      - name: Tests on .NET 11
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($suite in 'CredProx.Tests', 'CredProx.SecurityTests', 'CredProx.ConformanceTests') {
+            dotnet test "tests/$suite/$suite.csproj" --framework net11.0 --configuration Release --no-build
+          }
+
+      # Each sample's smoke.ps1, so the PowerShell scripts themselves are proven here.
+      # Every one of these samples stands its vendor in with an in-process stub.
+      - name: Sample smokes without containers (PowerShell)
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($sample in 'AgentEgress', 'AiGateway', 'AzureContainerApps', 'AzureOpenAI', 'CustomPlugin', 'FoundryLocalAgent', 'FoundryLocalCloud', 'FoundryLocalGateway', 'GitHubApp', 'Google', 'HmacSigning', 'OpenAI', 'Pagination', 'SaaSConnector', 'SessionCookie', 'WorkloadIdentityFederation') {
+            & "samples/$sample/smoke.ps1"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      # The cross-sample port guard reads configs and fixtures only; no sample runs.
+      - name: Guard sample host ports
+        run: dotnet test tests/CredProx.SampleSmokes --filter "Sample=PortUniqueness"

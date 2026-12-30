@@ -61,6 +61,42 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
         var effective = GetEffective(clusterId);
         var clusterTag = new KeyValuePair<string, object?>("credprox.cluster", clusterId);
 
+        var breaker = BuildBreaker(clusterId, effective, clusterTag);
+
+        // The timeout sits INSIDE the breaker. With the old order (timeout
+        // outside) a timed-out attempt surfaced to the breaker as an
+        // OperationCanceledException whose token was the timeout's — indistinguishable
+        // from caller walk-away at IsTransient — while TimeoutRejectedException was raised
+        // outside the breaker and never counted: a sustained slow vendor never opened the
+        // circuit. Order is the Polly-native discriminator here (a predicate inside the
+        // inner breaker cannot see which token cancelled); caller cancellation still
+        // reaches the breaker as a cancellation with the CALLER token cancelled and stays
+        // never-counted.
+        var plainPipeline = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
+            .AddPipeline(breaker)
+            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
+            .Build();
+
+        // Retry (outermost) → breaker → per-attempt timeout. A timeout gets a fresh
+        // attempt budget on each retry and counts once per attempt in the breaker
+        // exhausted timeouts surface as 504, and once the breaker is open the next
+        // attempt is rejected without reaching the upstream (503). MaxRetries=0 means
+        // "no retries": Polly rejects AddRetry with zero attempts, so the retry
+        // pipeline is simply the plain one.
+        var retryPipeline = effective.MaxRetries == 0
+            ? plainPipeline
+            : new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
+                .AddRetry(RetryOptions(effective, clusterTag))
+                .AddPipeline(breaker)
+                .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
+                .Build();
+
+        return new ClusterResilienceState(retryPipeline, plainPipeline, effective);
+    }
+
+    private ResiliencePipeline<HttpResponseMessage> BuildBreaker(
+        string clusterId, Effective effective, KeyValuePair<string, object?> clusterTag)
+    {
         // When the breaker opened (UTC ticks, 0 = closed), so the recovery line can name
         // how long the circuit was actually broken AND to recognise the recovery itself:
         // Polly 8.4 fires OnClosed on every successful outcome while closed and its args
@@ -72,7 +108,7 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
         // as TimeoutRejectedException, which IsTransient counts. A rejection
         // (BrokenCircuitException) is not transient, so retries never hammer an open
         // circuit and the handler answers 503 credprox.upstream_unavailable.
-        var breaker = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
+        return new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
             {
                 FailureRatio = effective.FailureRatio,
@@ -121,66 +157,39 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
                 },
             })
             .Build();
-
-        // 4b: the timeout sits INSIDE the breaker. With the old order (timeout
-        // outside) a timed-out attempt surfaced to the breaker as an
-        // OperationCanceledException whose token was the timeout's — indistinguishable
-        // from caller walk-away at IsTransient — while TimeoutRejectedException was raised
-        // outside the breaker and never counted: a sustained slow vendor never opened the
-        // circuit. Order is the Polly-native discriminator here (a predicate inside the
-        // inner breaker cannot see which token cancelled); caller cancellation still
-        // reaches the breaker as a cancellation with the CALLER token cancelled and stays
-        // never-counted.
-        var plainPipeline = new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
-            .AddPipeline(breaker)
-            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
-            .Build();
-
-        // Retry (outermost) → breaker → per-attempt timeout. A timeout gets a fresh
-        // attempt budget on each retry and counts once per attempt in the breaker
-        // exhausted timeouts surface as 504, and once the breaker is open the next
-        // attempt is rejected without reaching the upstream (503). MaxRetries=0 means
-        // "no retries": Polly rejects AddRetry with zero attempts, so the retry
-        // pipeline is simply the plain one.
-        var retryPipeline = effective.MaxRetries == 0
-            ? plainPipeline
-            : new ResiliencePipelineBuilder<HttpResponseMessage> { TimeProvider = time }
-                .AddRetry(new HttpRetryStrategyOptions
-                {
-                    MaxRetryAttempts = effective.MaxRetries,
-                    Delay = effective.RetryBaseDelay,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true,
-                    ShouldHandle = args =>
-                        new ValueTask<bool>(IsTransient(args.Outcome, args.Context.CancellationToken)
-                            // A vendor delay past the attempt timeout is not waited out: the
-                            // retry would sleep past the timer's range, so the response passes
-                            // through instead (the delay generator refuses it too).
-                            && !(args.Outcome.Result?.Headers.RetryAfter?.Delta
-                                > effective.AttemptTimeout)),
-                    DelayGenerator = args =>
-                    {
-                        // A vendor Retry-After drives the delay but must not outlive the
-                        // attempt timeout: a long header would otherwise hold the throttle
-                        // permit while YARP's activity timeout fires first, and a value
-                        // past the timer's range throws. Above the timeout the 503 passes
-                        // through instead of sleeping.
-                        var delay = args.Outcome.Result?.Headers.RetryAfter?.Delta
-                            ?? effective.RetryBaseDelay;
-                        return new ValueTask<TimeSpan?>(delay > effective.AttemptTimeout ? null : delay);
-                    },
-                    OnRetry = _ =>
-                    {
-                        OperationsDiagnostics.ResilienceRetries.Add(1, clusterTag);
-                        return default;
-                    },
-                })
-                .AddPipeline(breaker)
-                .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = effective.AttemptTimeout })
-                .Build();
-
-        return new ClusterResilienceState(retryPipeline, plainPipeline, effective);
     }
+
+    private static HttpRetryStrategyOptions RetryOptions(Effective effective, KeyValuePair<string, object?> clusterTag) =>
+        new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = effective.MaxRetries,
+            Delay = effective.RetryBaseDelay,
+            BackoffType = DelayBackoffType.Exponential,
+            UseJitter = true,
+            ShouldHandle = args =>
+                new ValueTask<bool>(IsTransient(args.Outcome, args.Context.CancellationToken)
+                    // A vendor delay past the attempt timeout is not waited out: the
+                    // retry would sleep past the timer's range, so the response passes
+                    // through instead (the delay generator refuses it too).
+                    && !(args.Outcome.Result?.Headers.RetryAfter?.Delta
+                        > effective.AttemptTimeout)),
+            DelayGenerator = args =>
+            {
+                // A vendor Retry-After drives the delay but must not outlive the
+                // attempt timeout: a long header would otherwise hold the throttle
+                // permit while YARP's activity timeout fires first, and a value
+                // past the timer's range throws. Above the timeout the 503 passes
+                // through instead of sleeping.
+                var delay = args.Outcome.Result?.Headers.RetryAfter?.Delta
+                    ?? effective.RetryBaseDelay;
+                return new ValueTask<TimeSpan?>(delay > effective.AttemptTimeout ? null : delay);
+            },
+            OnRetry = _ =>
+            {
+                OperationsDiagnostics.ResilienceRetries.Add(1, clusterTag);
+                return default;
+            },
+        };
 
     /// <summary>
     /// Transient for retry and breaker accounting: transport failures, attempt timeouts
@@ -204,20 +213,4 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
             or HttpStatusCode.BadGateway
             or HttpStatusCode.ServiceUnavailable
             or HttpStatusCode.GatewayTimeout;
-}
-
-/// <summary>One cluster's resilience pipelines and effective settings.</summary>
-internal sealed class ClusterResilienceState(
-    ResiliencePipeline<HttpResponseMessage> retryPipeline,
-    ResiliencePipeline<HttpResponseMessage> plainPipeline,
-    ClusterResilienceRegistry.Effective effective)
-{
-    /// <summary>Pipeline with retry (idempotent methods, or all when enabled).</summary>
-    public ResiliencePipeline<HttpResponseMessage> RetryPipeline { get; } = retryPipeline;
-
-    /// <summary>Pipeline without retry: timeout and breaker only.</summary>
-    public ResiliencePipeline<HttpResponseMessage> PlainPipeline { get; } = plainPipeline;
-
-    /// <summary>The cluster's effective settings.</summary>
-    public ClusterResilienceRegistry.Effective Effective { get; } = effective;
 }

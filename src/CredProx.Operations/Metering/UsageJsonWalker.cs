@@ -124,20 +124,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
             return;
         }
 
-        var required = _length + utf8Chunk.Length;
-        if (required > _buffer.Length)
-        {
-            var size = Math.Max(8192, _buffer.Length);
-            while (size < required)
-            {
-                size *= 2;
-            }
-
-            Array.Resize(ref _buffer, size);
-        }
-
-        utf8Chunk.CopyTo(_buffer.AsSpan(_length));
-        _length += utf8Chunk.Length;
+        Append(utf8Chunk);
 
         if (_open != OpenToken.None)
         {
@@ -176,101 +163,9 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
         {
             while (reader.Read())
             {
-                switch (reader.TokenType)
+                if (ApplyToken(ref reader))
                 {
-                    case JsonTokenType.PropertyName when reader.CurrentDepth == 1:
-                        _flags = (byte)(_flags & ~(InUsage | AwaitingInput | AwaitingOutput));
-                        if (reader.ValueTextEquals(UsageName))
-                        {
-                            _flags |= InUsage;
-                        }
-
-                        break;
-
-                    case JsonTokenType.PropertyName when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
-                        _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
-                        if (reader.ValueTextEquals(inputName))
-                        {
-                            _flags |= AwaitingInput;
-                        }
-
-                        if (reader.ValueTextEquals(outputName))
-                        {
-                            _flags |= AwaitingOutput;
-                        }
-
-                        break;
-
-                    case JsonTokenType.Number when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
-                        // A non-positive count is not a report (the field stays null): a
-                        // hostile or buggy body must never drive a monotonic counter down.
-                        // A number outside the long range is not a report either:
-                        // TryGetInt64 declines instead of throwing, so the parse window
-                        // stays open and a good field later in the same body is still
-                        // counted (the decline-is-not-failure stance the Anthropic readers share).
-                        // a count above CredProx:Metering:MaxReportedTokensPerField is
-                        // refused too — counted in credprox.usage.rejected_reports, never clamped.
-                        if ((_flags & AwaitingInput) != 0)
-                        {
-                            if (reader.TryGetInt64(out var inputTokens) && inputTokens > 0)
-                            {
-                                if (inputTokens > _maxTokensPerField)
-                                {
-                                    ReportRejection();
-                                }
-                                else
-                                {
-                                    _inputTokens = inputTokens;
-                                    _flags |= ReportedInput;
-                                }
-                            }
-                        }
-                        else if ((_flags & AwaitingOutput) != 0)
-                        {
-                            if (reader.TryGetInt64(out var outputTokens) && outputTokens > 0)
-                            {
-                                if (outputTokens > _maxTokensPerField)
-                                {
-                                    ReportRejection();
-                                }
-                                else
-                                {
-                                    _outputTokens = outputTokens;
-                                    _flags |= ReportedOutput;
-                                }
-                            }
-                        }
-
-                        _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
-                        break;
-
-                    case JsonTokenType.StartObject when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
-                    case JsonTokenType.StartArray when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
-                        // The *_tokens_details objects (and any other nested value inside
-                        // usage): any number deeper down is not a top-level usage field —
-                        // reasoning_tokens lives here and is already counted by the
-                        // provider inside completion_tokens. Un-pair until the next field.
-                        _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
-                        break;
-
-                    case JsonTokenType.EndObject when (_flags & InUsage) != 0 && reader.CurrentDepth == 1:
-                        // Closes the usage object itself; a nested object closing at depth 2
-                        // is not the end of usage.
-                        _flags |= UsageClosed;
-                        _flags = (byte)(_flags & ~InUsage);
-                        break;
-
-                    case JsonTokenType.EndObject when reader.CurrentDepth == 0:
-                    case JsonTokenType.EndArray when reader.CurrentDepth == 0:
-                    // A root scalar IS the whole document (the pre- engine treated it
-                    // as fully-consumed too).
-                    case JsonTokenType.Number when reader.CurrentDepth == 0:
-                    case JsonTokenType.String when reader.CurrentDepth == 0:
-                    case JsonTokenType.True when reader.CurrentDepth == 0:
-                    case JsonTokenType.False when reader.CurrentDepth == 0:
-                    case JsonTokenType.Null when reader.CurrentDepth == 0:
-                        documentDone = true;
-                        break;
+                    documentDone = true;
                 }
 
                 if ((_flags & UsageClosed) != 0)
@@ -292,6 +187,15 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
         }
 
         // Read returned false without throwing.
+        EndPass(endOfStream, documentDone, reader.BytesConsumed, reader.CurrentState);
+    }
+
+    /// <summary>
+    /// Settles a pass whose reader stopped without throwing: the attempt ends, resets for
+    /// the next document, or parks inside an open token.
+    /// </summary>
+    private void EndPass(bool endOfStream, bool documentDone, long bytesConsumed, JsonReaderState state)
+    {
         if (endOfStream)
         {
             // Final block: a parked token would have thrown above, so this is a completed
@@ -302,7 +206,7 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
 
         if (documentDone)
         {
-            if (_resumePos + reader.BytesConsumed == _length)
+            if (_resumePos + bytesConsumed == _length)
             {
                 // The document ended exactly at the chunk edge: next pass starts fresh
                 // exactly as the pre- reset did.
@@ -324,42 +228,164 @@ internal class UsageJsonWalker(byte[] inputName, byte[] outputName, CredProxMete
         // start, relative to THIS pass's span. Convert to an absolute buffer position —
         // that position is both the arm point and the next resume point (the resume span
         // must start exactly there, see the construction above).
-        _state = reader.CurrentState;
-        var tokenStart = _resumePos + (int)reader.BytesConsumed;
+        _state = state;
+        var tokenStart = _resumePos + (int)bytesConsumed;
         _resumePos = tokenStart;
         if (tokenStart < _length)
         {
-            // Parked mid-token with bytes of that token in hand: arm the carry-over so
-            // every later chunk costs its own new bytes only. The classification reads
-            // the token's FIRST byte; the carry-over never reads its meaning.
-            switch (_buffer[tokenStart])
+            ArmCarryOver(tokenStart);
+        }
+    }
+
+    private void Append(ReadOnlySpan<byte> utf8Chunk)
+    {
+        var required = _length + utf8Chunk.Length;
+        if (required > _buffer.Length)
+        {
+            var size = Math.Max(8192, _buffer.Length);
+            while (size < required)
             {
-                case (byte)'"':
-                    _open = OpenToken.String;
-                    _openPos = tokenStart + 1; // the opening quote is not content
-                    _flags = (byte)(_flags & ~OpenEscape);
-                    break;
-                case >= (byte)'0' and <= (byte)'9' or (byte)'-':
-                    _open = OpenToken.Number;
-                    _openPos = tokenStart;
-                    break;
-                case >= (byte)'a' and <= (byte)'z':
-                    _open = OpenToken.Literal; // only true/false/null start lowercase
-                    _openPos = tokenStart;
-                    break;
-                default:
-                    // An unclassifiable park (the next token has not started yet): plain
-                    // resume; an open token arms the carry-over on a later pass.
-                    break;
+                size *= 2;
             }
 
-            if (_open != OpenToken.None)
+            Array.Resize(ref _buffer, size);
+        }
+
+        utf8Chunk.CopyTo(_buffer.AsSpan(_length));
+        _length += utf8Chunk.Length;
+    }
+
+    /// <summary>
+    /// Applies one token the reader produced to the walk state; true when the token ends
+    /// the root document.
+    /// </summary>
+    private bool ApplyToken(ref Utf8JsonReader reader)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.PropertyName when reader.CurrentDepth == 1:
+                _flags = (byte)(_flags & ~(InUsage | AwaitingInput | AwaitingOutput));
+                if (reader.ValueTextEquals(UsageName))
+                {
+                    _flags |= InUsage;
+                }
+
+                break;
+
+            case JsonTokenType.PropertyName when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
+                _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
+                if (reader.ValueTextEquals(inputName))
+                {
+                    _flags |= AwaitingInput;
+                }
+
+                if (reader.ValueTextEquals(outputName))
+                {
+                    _flags |= AwaitingOutput;
+                }
+
+                break;
+
+            case JsonTokenType.Number when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
+                // A non-positive count is not a report (the field stays null): a
+                // hostile or buggy body must never drive a monotonic counter down.
+                // A number outside the long range is not a report either:
+                // TryGetInt64 declines instead of throwing, so the parse window
+                // stays open and a good field later in the same body is still
+                // counted (the decline-is-not-failure stance the Anthropic readers share).
+                // a count above CredProx:Metering:MaxReportedTokensPerField is
+                // refused too — counted in credprox.usage.rejected_reports, never clamped.
+                if ((_flags & AwaitingInput) != 0)
+                {
+                    ReadCount(ref reader, ref _inputTokens, ReportedInput);
+                }
+                else if ((_flags & AwaitingOutput) != 0)
+                {
+                    ReadCount(ref reader, ref _outputTokens, ReportedOutput);
+                }
+
+                _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
+                break;
+
+            case JsonTokenType.StartObject when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
+            case JsonTokenType.StartArray when (_flags & InUsage) != 0 && reader.CurrentDepth == 2:
+                // The *_tokens_details objects (and any other nested value inside
+                // usage): any number deeper down is not a top-level usage field —
+                // reasoning_tokens lives here and is already counted by the
+                // provider inside completion_tokens. Un-pair until the next field.
+                _flags = (byte)(_flags & ~(AwaitingInput | AwaitingOutput));
+                break;
+
+            case JsonTokenType.EndObject when (_flags & InUsage) != 0 && reader.CurrentDepth == 1:
+                // Closes the usage object itself; a nested object closing at depth 2
+                // is not the end of usage.
+                _flags |= UsageClosed;
+                _flags = (byte)(_flags & ~InUsage);
+                break;
+
+            case JsonTokenType.EndObject when reader.CurrentDepth == 0:
+            case JsonTokenType.EndArray when reader.CurrentDepth == 0:
+            // A root scalar IS the whole document (the pre- engine treated it
+            // as fully-consumed too).
+            case JsonTokenType.Number when reader.CurrentDepth == 0:
+            case JsonTokenType.String when reader.CurrentDepth == 0:
+            case JsonTokenType.True when reader.CurrentDepth == 0:
+            case JsonTokenType.False when reader.CurrentDepth == 0:
+            case JsonTokenType.Null when reader.CurrentDepth == 0:
+                return true;
+        }
+
+        return false;
+    }
+
+    private void ReadCount(ref Utf8JsonReader reader, ref long count, byte reportedBit)
+    {
+        if (reader.TryGetInt64(out var tokens) && tokens > 0)
+        {
+            if (tokens > _maxTokensPerField)
             {
-                // Consume what is already here; it cannot close before _length (the
-                // reader would have finished the token), so this just parks the
-                // carry-over at the buffer end.
-                AdvanceOpenToken();
+                ReportRejection();
             }
+            else
+            {
+                count = tokens;
+                _flags |= reportedBit;
+            }
+        }
+    }
+
+    private void ArmCarryOver(int tokenStart)
+    {
+        // Parked mid-token with bytes of that token in hand: arm the carry-over so
+        // every later chunk costs its own new bytes only. The classification reads
+        // the token's FIRST byte; the carry-over never reads its meaning.
+        switch (_buffer[tokenStart])
+        {
+            case (byte)'"':
+                _open = OpenToken.String;
+                _openPos = tokenStart + 1; // the opening quote is not content
+                _flags = (byte)(_flags & ~OpenEscape);
+                break;
+            case >= (byte)'0' and <= (byte)'9' or (byte)'-':
+                _open = OpenToken.Number;
+                _openPos = tokenStart;
+                break;
+            case >= (byte)'a' and <= (byte)'z':
+                _open = OpenToken.Literal; // only true/false/null start lowercase
+                _openPos = tokenStart;
+                break;
+            default:
+                // An unclassifiable park (the next token has not started yet): plain
+                // resume; an open token arms the carry-over on a later pass.
+                break;
+        }
+
+        if (_open != OpenToken.None)
+        {
+            // Consume what is already here; it cannot close before _length (the
+            // reader would have finished the token), so this just parks the
+            // carry-over at the buffer end.
+            AdvanceOpenToken();
         }
     }
 

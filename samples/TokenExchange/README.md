@@ -185,7 +185,7 @@ Tracing `curl -H "X-CredProx-Key: …" -H "Authorization: Bearer $ALICE" http://
 
 ## Verify it
 
-One cell per check, driving the real proxy over real sockets from
+One test per check, driving the real proxy over real sockets from
 `tests/CredProx.SampleSmokes`. Keycloak and the protected API run as containers from
 `docker-compose.yml` — the API must resolve the realm's advertised issuer URLs, which
 only the compose network provides; the proxy runs as a host process with
@@ -198,7 +198,7 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=TokenExchange
 cd samples/TokenExchange && ./smoke.sh
 ```
 
-The cells check that alice and bob each get their own exchanged downstream token, that a
+The tests check that alice and bob each get their own exchanged downstream token, that a
 forged (HS256, attacker-secret) inbound token gets `401 credprox.inbound_token_invalid`
 with no exchange attempted (401 not 502), that a keyless request gets 401, and that the
 inbound token is refused by the downstream audience check.

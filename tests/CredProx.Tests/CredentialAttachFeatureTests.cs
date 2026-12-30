@@ -307,7 +307,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "credprox.credential_unavailable",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.DoesNotContain("secret-value-xyz", body);
         Assert.Empty(proxyRequest.Headers); // nothing attached for a failed credential
     }
@@ -468,7 +468,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "credprox.credential_unavailable",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "credprox.credential_unavailable",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]
@@ -581,7 +581,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "credprox.inbound_token_missing",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.Empty(recording.Contexts); // the provider never ran
         Assert.Empty(proxyRequest.Headers);
     }
@@ -631,7 +631,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
             "credprox.inbound_token_invalid",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.Contains("expired", body, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-inbound-token-value", body, StringComparison.Ordinal);
     }
@@ -657,7 +657,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(401, problem.RootElement.GetProperty("status").GetInt32());
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         Assert.Equal(AuthorizeUrl, extensions.GetProperty("authorize_url").GetString());
 
@@ -685,7 +685,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             url,
-            problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     /// <summary>
@@ -714,7 +714,7 @@ public sealed class CredentialAttachFeatureTests
 
         Assert.Equal(401, context.Response.StatusCode);
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         if (expected is null)
         {
             Assert.False(extensions.TryGetProperty("authorize_url", out _));
@@ -748,7 +748,7 @@ public sealed class CredentialAttachFeatureTests
 
         Assert.Equal(401, context.Response.StatusCode);
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         Assert.False(extensions.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain("user:pass", M4Contexts.ResponseBody(context), StringComparison.Ordinal);
@@ -787,7 +787,7 @@ public sealed class CredentialAttachFeatureTests
         await feature.ApplyAsync(context, default);
         Assert.Equal(401, context.Response.StatusCode);
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         if (!extensions.TryGetProperty("authorize_url", out var member))
         {
@@ -864,7 +864,7 @@ public sealed class CredentialAttachFeatureTests
         Assert.Equal(401, context.Response.StatusCode);
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.consent_required", extensions.GetProperty("code").GetString());
         Assert.False(extensions.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(secretValue, body, StringComparison.Ordinal);
@@ -888,7 +888,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(Injected, body, StringComparison.Ordinal);
     }
 
@@ -910,7 +910,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
     }
 
     [Fact]
@@ -931,7 +931,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(Plausible,
-            problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     [Fact]
@@ -1004,7 +1004,7 @@ public sealed class CredentialAttachFeatureTests
         using (var problem = JsonDocument.Parse(body))
         {
             Assert.False(
-                problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+                problem.RootElement.TryGetProperty("authorize_url", out _));
         }
 
         var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning);
@@ -1040,9 +1040,9 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.Equal("credprox.consent_required",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain("TOPSECRET", body, StringComparison.Ordinal);
     }
 
@@ -1066,7 +1066,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(Configured, body, StringComparison.Ordinal);
     }
 
@@ -1096,7 +1096,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(Configured, body, StringComparison.Ordinal);
     }
 
@@ -1130,7 +1130,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(Nested, body, StringComparison.Ordinal);
     }
 
@@ -1153,7 +1153,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         Assert.DoesNotContain(Listed, body, StringComparison.Ordinal);
     }
 
@@ -1181,7 +1181,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(
-            url, problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            url, problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     [Theory]
@@ -1204,7 +1204,7 @@ public sealed class CredentialAttachFeatureTests
         var body = M4Contexts.ResponseBody(context);
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(url,
-            problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     [Fact]
@@ -1225,7 +1225,7 @@ public sealed class CredentialAttachFeatureTests
         using (var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context)))
         {
             Assert.Equal("https://id.example/authorize?client_id=demo&state=xyz",
-                problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+                problem.RootElement.GetProperty("authorize_url").GetString());
         }
     }
 
@@ -1259,7 +1259,7 @@ public sealed class CredentialAttachFeatureTests
 
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal("https://id.example/authorize?client_id=demo&state=xyz",
-            problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     [Fact]
@@ -1279,7 +1279,7 @@ public sealed class CredentialAttachFeatureTests
 
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal("https://id.example/authorize?client_id=demo&state=xyz",
-            problem.RootElement.GetProperty("extensions").GetProperty("authorize_url").GetString());
+            problem.RootElement.GetProperty("authorize_url").GetString());
     }
 
     [Fact]
@@ -1313,7 +1313,7 @@ public sealed class CredentialAttachFeatureTests
 
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.False(
-            problem.RootElement.GetProperty("extensions").TryGetProperty("authorize_url", out _));
+            problem.RootElement.TryGetProperty("authorize_url", out _));
         var warning = Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning);
         Assert.Contains("contoso", warning.Message, StringComparison.Ordinal);
     }
@@ -1373,7 +1373,7 @@ public sealed class CredentialAttachFeatureTests
         using var problem = JsonDocument.Parse(M4Contexts.ResponseBody(context));
         Assert.Equal(
             "credprox.consent_required",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

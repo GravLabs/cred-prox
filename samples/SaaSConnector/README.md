@@ -34,7 +34,7 @@ OAuth client and data, minting tokens shaped `tok-<tenant>-<n>` and accepting on
 its own prefix — so a token minted for one customer cannot read another's data even
 when offered. It journals every request it receives (method, path, `Authorization`,
 and the `X-Customer` header it got — the journal is also the witness that the stripped
-tenant header never arrives); the smoke cells read that journal as the isolation
+tenant header never arrives); the smoke tests read that journal as the isolation
 witness, and it holds only demo values by construction.
 
 ## When to use it
@@ -178,7 +178,7 @@ customer lifecycle is **an edit to the running host's `appsettings.json`**:
 
 ## What this guarantees
 
-Each guarantee is a named cell in `tests/CredProx.SampleSmokes` (run with
+Each guarantee is a named test in `tests/CredProx.SampleSmokes` (run with
 `./smoke.sh`); the vendor's own journal is the witness, not the proxy's word.
 
 | Guarantee | Cell |

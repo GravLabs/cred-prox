@@ -1,33 +1,36 @@
-# Vendor config snippets
+# Vendor guides
 
-One page per vendor: its auth model, the CredProx credential type it maps to, **one
-complete copy-paste config block** using `secret:` references only, the required
-secret names, scopes/audiences and the gotchas. These are **docs, not built-ins** —
-the library ships no vendor presets (0.4 decision); a community preset
-(`CredProx:Presets` or `IPresetSource`) can package a sample's fixed facts if you
-want them as config sugar.
+Each page shows how to connect CredProx to one vendor. It gives the vendor's
+authentication model, the CredProx credential type that matches it, one complete
+configuration block, the secrets it needs, the scopes and audiences, and the known
+pitfalls.
 
-Every block here is machine-checked: `VendorSnippetValidationTests` extracts each
-`json credprox-snippet` block from this folder and binds + validates it through the
-real fail-closed startup path (unknown/misspelled keys refuse startup), so a snippet
-can never rot into a config that fails at someone's deploy.
+The configuration blocks use `secret:` references only, and placeholders for
+tenant-specific values are written `<like-this>`. CredProx ships no built-in vendor
+presets. If you want a vendor's fixed values as reusable configuration, package them as
+a preset (`CredProx:Presets` or `IPresetSource`; see [Extending](../extending.md)).
 
-| Vendor | Auth model | CredProx type | Sample | Fact level |
+Every block is tested: the build extracts each `json credprox-snippet` block from these
+pages and runs it through CredProx's startup validation, so a block with an unknown or
+misspelled key fails the build.
+
+| Vendor | Auth model | CredProx type | Sample | How the facts are checked |
 |---|---|---|---|---|
-| [Microsoft Graph](graph.md) | Entra client credentials or managed identity | `OAuthClientCredentials` / `TokenCredential` | [`samples/MicrosoftGraph`](../../samples/MicrosoftGraph/README.md) | sample + live M26 tenant-verified |
-| [ADP](adp.md) | client credentials + mTLS on both hops | `OAuthClientCredentials` + `Connections` | [`samples/ADP`](../../samples/ADP/README.md) | sample-verified endpoints; portal facts UNVERIFIED |
-| [Workday](workday.md) | JWT Bearer Grant (RFC 7523) to a tenant API client; PKCE is the user flow | `JwtAssertion` + `JwtBearerGrant` | — | grant type reported (doc.workday.com — portal not openable from here); endpoint/scopes **UNVERIFIED** |
+| [Microsoft Graph](graph.md) | Entra client credentials or managed identity | `OAuthClientCredentials` / `TokenCredential` | [`samples/MicrosoftGraph`](../../samples/MicrosoftGraph/README.md) | sample-verified; validated against a live tenant |
+| [ADP](adp.md) | client credentials + mTLS on both hops | `OAuthClientCredentials` + `Connections` | [`samples/ADP`](../../samples/ADP/README.md) | endpoints sample-verified; portal facts UNVERIFIED |
+| [Workday](workday.md) | JWT Bearer Grant (RFC 7523) to a tenant API client; PKCE is the user flow | `JwtAssertion` + `JwtBearerGrant` | — | grant type reported from Workday docs; endpoint and scopes UNVERIFIED |
 | [Salesforce](salesforce.md) | Connected App OAuth 2.0 | `OAuthClientCredentials` (`FormPost`) | [`samples/AgentEgress`](../../samples/AgentEgress/README.md) | org metadata cited; flow enablement UNVERIFIED |
-| [ServiceNow](servicenow.md) | per-instance OAuth 2.0 API client (client credentials) | `OAuthClientCredentials` | — | endpoint + grant cited; enablement property reported (KB1645212, support-portal-gated); scopes/lifetimes UNVERIFIED |
-| [GitHub Apps](github-apps.md) | app JWT → installation token | `JwtAssertion` + `BearerExchange` | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) | sample + vendor docs cited |
-| [OpenAI](openai.md) | API key as bearer | `StaticKey` | [`samples/AiGateway`](../../samples/AiGateway/README.md) | vendor docs cited (2026-11-24); credential shape sample-verified |
-| [Slack](slack.md) | bot token (`xoxb-…`) as bearer | `StaticKey` | — | vendor docs cited (2026-11-24); credential shape sample-verified |
-| [Stripe](stripe.md) | secret/restricted API key (Basic or bearer) | `StaticKey` | — | vendor docs cited (2026-11-24); credential shape sample-verified |
-| [Atlassian](atlassian.md) | Basic with email + API token | `StaticKey` (pre-encoded pair) | — | vendor docs cited (2026-11-24); Basic expressible with existing types |
-| [Google APIs](google.md) | service-account JWT → OAuth token | `JwtAssertion` + `JwtBearerGrant` + `ScopeInAssertion` | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) | vendor docs cited (2026-11-24); scope-in-claim placement pinned offline against a Google-shaped stand-in; live Google answers **UNVERIFIED** |
+| [ServiceNow](servicenow.md) | per-instance OAuth 2.0 API client (client credentials) | `OAuthClientCredentials` | — | endpoint and grant cited; enablement property reported; scopes and lifetimes UNVERIFIED |
+| [GitHub Apps](github-apps.md) | app JWT → installation token | `JwtAssertion` + `BearerExchange` | [`samples/GitHubApp`](../../samples/GitHubApp/README.md) | sample-verified; vendor docs cited |
+| [OpenAI](openai.md) | API key as bearer | `StaticKey` | [`samples/OpenAI`](../../samples/OpenAI/README.md) | vendor docs cited; sample-verified; validated live |
+| [Slack](slack.md) | bot token (`xoxb-…`) as bearer | `StaticKey` | — | vendor docs cited; credential shape sample-verified |
+| [Stripe](stripe.md) | secret or restricted API key (Basic or bearer) | `StaticKey` | — | vendor docs cited; credential shape sample-verified |
+| [Atlassian](atlassian.md) | Basic with email + API token | `StaticKey` (pre-encoded pair) | — | vendor docs cited |
+| [Google APIs](google.md) | service-account JWT → OAuth token | `JwtAssertion` + `JwtBearerGrant` + `ScopeInAssertion` | [`samples/Google`](../../samples/Google/README.md) | vendor docs cited; claim placement tested offline; validated live |
 
-**Fact levels** (the honesty rule): a claim is *sample-verified* when a repo sample
-or test proves it (cited as "verified in sample EX"), *cited* when a vendor's public
-docs URL is given (fetched date noted), and marked **UNVERIFIED** otherwise — those
-say "confirm against vendor docs" rather than guessing. Placeholders for
-tenant-specific values are always `<like-this>`.
+**How the facts are checked.** A fact is *sample-verified* when a sample or test in this
+repository proves it. It is *cited* when a link to the vendor's public documentation is
+given. *Validated live* means the configuration has been run against the real vendor
+(see [Live testing](../live-testing.md)). Anything else is marked **UNVERIFIED** and
+says to confirm it against the vendor's documentation. Vendor documentation changes;
+check the linked pages before you rely on a detail.

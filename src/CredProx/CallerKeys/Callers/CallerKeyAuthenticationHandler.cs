@@ -143,7 +143,7 @@ public sealed class CallerKeyAuthenticationHandler : AuthenticationHandler<Calle
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         await CredProxProblemResponses
-            .WriteAsync(Response, StatusCodes.Status401Unauthorized, "credprox.caller_unauthenticated",
+            .WriteAsync(Response, StatusCodes.Status401Unauthorized, ProblemCodes.CallerUnauthenticated,
                 "A valid caller API key is required.")
             .ConfigureAwait(false);
     }

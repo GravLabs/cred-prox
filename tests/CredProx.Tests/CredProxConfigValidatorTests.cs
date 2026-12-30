@@ -17,6 +17,16 @@ public sealed class CredProxConfigValidatorTests
     private static (CredProxConfigValidator Validator, ReloadableMemoryConfigurationProvider Reloadable) Build(
         Dictionary<string, string?> entries)
     {
+        var (validator, reloadable, _, _) = BuildLive(entries);
+        return (validator, reloadable);
+    }
+
+    private static (
+        CredProxConfigValidator Validator,
+        ReloadableMemoryConfigurationProvider Reloadable,
+        CredentialRegistryProvider Credentials,
+        IConfigurationRoot Config) BuildLive(Dictionary<string, string?> entries)
+    {
         var source = new ReloadableMemoryConfigurationSource(entries);
         var config = new ConfigurationBuilder().Add(source).Build();
 
@@ -45,7 +55,7 @@ public sealed class CredProxConfigValidatorTests
         var validator = new CredProxConfigValidator(
             credentialProvider, destinations, connections, config);
         return (validator, (ReloadableMemoryConfigurationProvider)config.Providers
-            .OfType<ReloadableMemoryConfigurationProvider>().Single());
+            .OfType<ReloadableMemoryConfigurationProvider>().Single(), credentialProvider, config);
     }
 
     private static Dictionary<string, string?> Entries()
@@ -255,10 +265,12 @@ public sealed class CredProxConfigValidatorTests
         reloadable.Set("CredProx:Credentials:broken:Type", "Magic"); // fails the rebind
         reloadable.Reload();
 
-        var error = Assert.Single(await validator.ValidateRouteAsync(
-            Route(new() { [CredProxMetadata.Credential] = "oauth" })));
+        var errors = await validator.ValidateRouteAsync(
+            Route(new() { [CredProxMetadata.Credential] = "oauth" }));
 
-        Assert.Contains("unknown connection 'ghost'", error.Message, StringComparison.Ordinal);
+        Assert.Equal(2, errors.Count);
+        Assert.Contains(errors, e => e.Message.Contains("unknown connection 'ghost'", StringComparison.Ordinal));
+        Assert.Contains(errors, IsCredentialHold);
     }
 
     [Fact]
@@ -274,8 +286,10 @@ public sealed class CredProxConfigValidatorTests
         reloadable.Set("CredProx:Credentials:broken:Type", "Magic"); // fails the rebind
         reloadable.Reload();
 
-        Assert.Empty(await validator.ValidateRouteAsync(
+        // The live binding's 'contoso' is known, so the only error is the failed-rebind hold.
+        var error = Assert.Single(await validator.ValidateRouteAsync(
             Route(new() { [CredProxMetadata.Credential] = "oauth" })));
+        Assert.True(IsCredentialHold(error));
     }
 
     [Fact]
@@ -290,10 +304,12 @@ public sealed class CredProxConfigValidatorTests
         reloadable.Set("CredProx:Credentials:broken:Type", "Magic");
         reloadable.Reload();
 
-        var error = Assert.Single(await validator.ValidateRouteAsync(
-            Route(new() { [CredProxMetadata.Credential] = "contoso" })));
+        var errors = await validator.ValidateRouteAsync(
+            Route(new() { [CredProxMetadata.Credential] = "contoso" }));
 
-        Assert.Contains("unknown connection 'late-conn'", error.Message, StringComparison.Ordinal);
+        Assert.Equal(2, errors.Count);
+        Assert.Contains(errors, e => e.Message.Contains("unknown connection 'late-conn'", StringComparison.Ordinal));
+        Assert.Contains(errors, IsCredentialHold);
     }
 
     [Fact]
@@ -314,11 +330,13 @@ public sealed class CredProxConfigValidatorTests
         reloadable.Set("CredProx:Credentials:broken:Type", "Magic");
         reloadable.Reload();
 
-        var error = Assert.Single(await validator.ValidateRouteAsync(
-            Route(new() { [CredProxMetadata.Credential] = "oauth" })));
+        var errors = await validator.ValidateRouteAsync(
+            Route(new() { [CredProxMetadata.Credential] = "oauth" }));
 
-        Assert.Contains("unknown connection 'ghost'", error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("unknown credential", error.Message, StringComparison.Ordinal);
+        Assert.Equal(2, errors.Count);
+        Assert.Contains(errors, e => e.Message.Contains("unknown connection 'ghost'", StringComparison.Ordinal));
+        Assert.DoesNotContain(errors, e => e.Message.Contains("unknown credential", StringComparison.Ordinal));
+        Assert.Contains(errors, IsCredentialHold);
     }
 
     private static Dictionary<string, string?> OAuthWithConnection(string connection)
@@ -349,18 +367,82 @@ public sealed class CredProxConfigValidatorTests
     }
 
     [Fact]
-    public async Task ConnectionDeclaredInConfigWithStaleRegistry_IsAccepted()
+    public async Task ConnectionDeclaredInConfigWithFailedRebind_IsHeld()
     {
+        // A cluster naming a connection carries a client certificate: while the connection
+        // rebind failed, the load is refused rather than applied against the old registry.
         var (validator, reloadable) = Build(Entries());
 
         reloadable.Set("CredProx:Connections:fresh:ClientCertificate", "secret:fresh-cert");
         reloadable.Set("CredProx:Connections:broken:ClientCertificate", "secret:missing"); // unresolvable
         reloadable.Reload();
 
-        Assert.Empty(await validator.ValidateClusterAsync(new ClusterConfig
+        var error = Assert.Single(await validator.ValidateClusterAsync(new ClusterConfig
         {
             ClusterId = "c",
             Metadata = new Dictionary<string, string> { [CredProxMetadata.Connection] = "fresh" },
         }));
+        Assert.Equal(
+            "Cluster 'c' names a connection, but the CredProx connection registry has not bound the current configuration (its rebind failed or is held); the previous proxy configuration keeps serving.",
+            error.Message);
     }
+
+    [Fact]
+    public async Task FailedCredentialRebind_HoldsCredentialRoutes_UntilACleanReload()
+    {
+        // A reload retargets the upstream and breaks the credential section: the credential
+        // registry keeps the previous definitions, so a route naming a credential must not
+        // load, or the previous vendor's credential would ride to the new upstream.
+        var (validator, reloadable) = Build(Entries());
+        var credentialRoute = Route(new() { [CredProxMetadata.Credential] = "contoso" });
+        Assert.Empty(await validator.ValidateRouteAsync(credentialRoute));
+
+        reloadable.Set("CredProx:Credentials:contoso:Type", "Magic"); // fails the rebind
+        reloadable.Reload();
+
+        var error = Assert.Single(await validator.ValidateRouteAsync(credentialRoute));
+        Assert.Equal(
+            "Route 'r' names a credential, but the CredProx credential registry has not bound the current configuration (its rebind failed or is held); the previous proxy configuration keeps serving.",
+            error.Message);
+        Assert.Empty(await validator.ValidateRouteAsync(Route(new()))); // no credential, no hold
+
+        reloadable.Set("CredProx:Credentials:contoso:Type", "StaticKey");
+        reloadable.Reload();
+
+        Assert.Empty(await validator.ValidateRouteAsync(credentialRoute));
+    }
+
+    [Fact]
+    public async Task ValidatorRunningBeforeTheRegistryReloads_SeesTheNewCredentials()
+    {
+        // YARP's reload callback can run before the registries' own callbacks: a callback
+        // registered after the registries runs first on the root's reload token. Validation
+        // there must not pass a route against a registry still serving the previous load.
+        var (validator, reloadable, credentials, config) = BuildLive(Entries());
+        reloadable.Set("CredProx:Credentials:fresh:Type", "StaticKey");
+        reloadable.Set("CredProx:Credentials:fresh:Secret", "secret:contoso-key");
+        reloadable.Set("CredProx:Credentials:fresh:Name", "X-Fresh");
+
+        var staleBeforeValidation = false;
+        var boundAfterValidation = false;
+        IList<Exception>? errors = null;
+        using var early = config.GetReloadToken().RegisterChangeCallback(
+            _ =>
+            {
+                staleBeforeValidation = !credentials.Current.TryGet("fresh", out CredentialBinding? _);
+                errors = validator.ValidateRouteAsync(
+                    Route(new() { [CredProxMetadata.Credential] = "fresh" })).AsTask().GetAwaiter().GetResult();
+                boundAfterValidation = credentials.Current.TryGet("fresh", out CredentialBinding? _);
+            },
+            null);
+        reloadable.Reload();
+
+        Assert.True(staleBeforeValidation); // the ordering this test is about did happen
+        Assert.NotNull(errors);
+        Assert.Empty(errors);
+        Assert.True(boundAfterValidation);
+    }
+
+    private static bool IsCredentialHold(Exception error) =>
+        error.Message.Contains("credential registry has not bound", StringComparison.Ordinal);
 }

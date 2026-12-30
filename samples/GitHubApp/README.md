@@ -1,4 +1,4 @@
-# GitHub App installation tokens, as configuration
+# GitHubApp: installation tokens, as configuration
 
 ## What it shows
 
@@ -33,7 +33,7 @@ caller-side. The raw token still verifiably reaches the vendor — the stand-in'
 
 ## Run it
 
-Nothing is needed for the offline check — `StubApi/` is a GitHub stand-in the cells run
+Nothing is needed for the offline check — `StubApi/` is a GitHub stand-in the tests run
 (it verifies the app JWT with an independent implementation: RS256 signature against the
 generated public key plus `iss`/`aud`/`exp`/`jti`, the same checks GitHub's verifier
 makes). A real GitHub App is needed for the live run.
@@ -47,7 +47,7 @@ The key goes through `env` rather than `export`: the secret's name contains `-`,
 shell allows in a variable name — `export` refuses it and the value never reaches the
 process.
 
-Offline, use `./smoke.sh`: the stand-in this sample checks against is the cells' private
+Offline, use `./smoke.sh`: the stand-in this sample checks against is the tests' private
 project, and its documented offline path runs it for you.
 
 Then call through the proxy — GitHub answers as the App installation:
@@ -58,7 +58,7 @@ curl -s http://localhost:5081/github/repos/octocat/hello-world
 
 ### The credential-failure path, with nothing else
 
-The full exchange needs the stand-in the cells run, but the credential-failure path is
+The full exchange needs the stand-in the tests run, but the credential-failure path is
 consumer-checkable with nothing but the sample: start the host with no key in the
 environment and call through the proxy.
 
@@ -69,7 +69,7 @@ dotnet run
 
 ```bash
 curl -s http://localhost:5081/github/repos/octocat/hello-world
-# {"type":"urn:credprox:errors:proxy","title":"The outbound credential could not be obtained.","status":502,"extensions":{"code":"credprox.credential_unavailable"}}
+# {"type":"urn:credprox:errors:proxy","title":"The outbound credential could not be obtained.","status":502,"code":"credprox.credential_unavailable"}
 ```
 
 With no signing key the app JWT cannot be minted, so CredProx answers the 502 above and
@@ -77,7 +77,7 @@ nothing leaves the machine — the host log carries no `Proxying` line for the r
 
 ## Expected output
 
-The offline smoke drives five cells against the stand-in: the exchanged installation
+The offline smoke drives five tests against the stand-in: the exchanged installation
 token arrives at the vendor byte-exactly, a reflecting JSON echo comes back redacted,
 the token is cached across requests (one exchange for many calls), the keyless host
 answers the credential problem without leaking values, and a foreign key is refused by
@@ -131,7 +131,7 @@ set above.
   one (curl and every standard HTTP client do); CredProx forwards the caller's unchanged
   and sends its own (`CredProx/<version>`) on the token exchange it originates.
 - Until the key is set, the host starts but every request answers
-  `credprox.credential_unavailable` — a cell pins that refusal (and that no key or token
+  `credprox.credential_unavailable` — a test pins that refusal (and that no key or token
   material leaks into the host's output). A key GitHub does not know is refused the same
   way: the stand-in's 401 on the token exchange surfaces as the static credential problem,
   never as the vendor's body.

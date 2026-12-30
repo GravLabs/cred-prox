@@ -73,7 +73,9 @@ public sealed class CallerTokenOptions : AuthenticationSchemeOptions
 
     /// <summary>
     /// Claim names carrying the token's scopes, checked in order: <c>roles</c> (app roles
-    /// the client-credentials shape) and <c>scp</c> (delegated user tokens). The raw names
+    /// the client-credentials shape) and <c>scp</c> (delegated user tokens). A delegated
+    /// scope claim (<c>scp</c> or <c>scope</c>) wins over the others whatever its position,
+    /// so a delegated token gets its client's consented scopes, never the user's app roles. The raw names
     /// arrive because the caller-token scheme turns the stock JWT bearer handler's inbound
     /// claim mapping off (<c>MapInboundClaims = false</c>) — nothing renames them to the
     /// long claim types, and another issuer's claim naming is met by configuration here

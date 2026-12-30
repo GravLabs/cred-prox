@@ -13,7 +13,27 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-30): `0.20.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-30): `0.21.0` is **published on nuget.org, on GitHub and on the
+registry**. A minor: the M64–M66 quality and security work — one token-lifetime rule for
+every token provider, complete startup reporting for `CallerAuth` and `CallerToken`, the
+configuration completeness hold closing its timing gap and surviving overlapping rebinds,
+`CredProx:Health:ProbeTimeout` bounding each health probe, and the M66 documentation set
+(architecture, configuration reference, error catalogue, secure hosting, the sample
+READMEs). APICompat against the published `0.20.0` shows only the additive experimental
+surface (the Azure `TokenCredential` constructors and `CredProxHealthOptions.ProbeTimeout`).
+Tag `0.21.0` sits on the public commit `520f830` (tree identical to Gitea main `67ca401`,
+the merge of the reviewed candidate); the nuget.org publish ran as run 52735854344. `main`
+here is open at `0.21.1-dev`.
+Gates at the candidate: build 0W/0E on both frameworks; the trio 3106/36/40 green on
+net10.0 and net11.0; smokes 159/159; LiveOffline 257; E2E 3; pack 6/6 with 0 CP0 against
+`0.20.0`; doc checks 4/4. The bench gate against `baselines/0.20.0` read one OpsNoMetering
+FAIL (+62 B), settled by a 10,000-op probe at -6 B, and a real +31 B on MeteredUsage fixed
+before release (evidence: p200, p210, pfix and bench-compare-10f7048 in the release
+folder). Security: audit run 6 found none (0 confirmed); three independent adversarial
+reviews of the configuration hold. Two process notes: the SampleSmokes stamp gate catches
+stale artifacts and packages, so repack and evict the machine cache before smokes; and a
+GitHub CI Docker Hub pull failure was rerun green.
+Previously: `0.20.0` is **published on nuget.org, on GitHub and on the
 registry**. A minor: the M65 quality and edge-case work plus five security fixes —
 caller-token roles keep their spaces and a space-separated scp splits into scopes; the
 query credential rebuild drops case-variant copies and encodes `;`; the token-cache
@@ -203,7 +223,16 @@ build/baselines/CredProx.Testing.0.19.0.nupkg       9d8d9a2d26f3ff127dca39fa53ab
 ```
 
 ```
-nuget.org-served 0.20.0 (publish run 52650841713):
+pushed 0.21.0 bytes (GitHub Release assets; nuget.org publish run 52735854344):
+945200ee838f61f5b336cdcddb2a47ec387ae010076dfd5d102d7aa8b5468d4f  CredProx.0.21.0.nupkg
+04107f42722360b9877fcbbc8497d38a4e1bf9c63b66211ef5dbcae15440bd08  CredProx.Abstractions.0.21.0.nupkg
+d1e596f13187b62e90a350016b7deb1e6675ffc9374fe9d0d91db6ba8238026b  CredProx.Azure.0.21.0.nupkg
+5834584497bad22133c323c778e34fddffafde3d9c455329a700015a978818fe  CredProx.Identity.0.21.0.nupkg
+72411b4eb87c4cb61a82f81d55f1e85483e730369aaa3eeca340c864a93b8197  CredProx.Operations.0.21.0.nupkg
+db3cc35f6e63348bf9e90f8d7e57f447d823d2aca1afa30b42b98630ee82f70a  CredProx.Testing.0.21.0.nupkg
+```
+```
+pushed 0.20.0 bytes (publish run 52650841713):
 3bf4209a144277894c2bf1738cd18c73f0dd17fd7bce9aff445b534044fbc10f  CredProx.0.20.0.nupkg
 5bc3f088df401bc0a7696ad45279c14e4ebeb5b6801269982a24d38371fc82ee  CredProx.Abstractions.0.20.0.nupkg
 4e6a13c6510d18f3d410194fdeac75968201e3f9d43877dfd4bc25b6752fd046  CredProx.Azure.0.20.0.nupkg
@@ -283,17 +312,55 @@ Feed: the `credprox` source from machine-local NuGet config (anonymous download 
    in the release history entry. There is no nightly benchmark run: timing on shared
    hardware is too noisy to gate on between releases.
 7. **Security audit (required since 2026-12-28):** before every release, run the
-   `security-audit` skill (cloudflare/security-audit-skill, pinned commit `c1c8a8c`)
-   read-only over the library code in `src/`. The checker runs it, not the author of the
+   `security-audit` skill (cloudflare/security-audit-skill) read-only over the library
+   code in `src/`, at the **latest upstream version**. First compare the installed copy's
+   pinned commit with upstream; if upstream has moved, review the skill's diff for
+   supply-chain risk (network access, writes outside the run directory, reading
+   credentials, unsafe agent instructions), then update the pinned copy and record the
+   new commit. Never run an unreviewed version. Record the skill commit in the release
+   history entry. The checker runs it, not the author of the
    change, so the audit stays independent of the build.
    - **Every release:** audit the `src/` changes since the last audited commit. A release
      with no `src/` change records that the audit scope was empty.
    - **Every minor release, and at least every three months:** a full deep audit of all
      six packages.
+   - **Independent adversarial review:** when the release changes security-relevant
+     code (credential acquisition and caching, caller authentication and allow-lists,
+     response scrubbing, configuration reload and the completeness hold, signing,
+     header handling), a reviewer other than the skill run and the change's author
+     also reviews those changes adversarially. A skill run that returns nothing in
+     minutes on a large diff is not enough on its own.
+   - Before publishing, check the gate itself: is this a minor (then the deep audit ran),
+     and has it been three months since the last deep audit (then it ran)? A skipped deep
+     audit blocks the release like a finding.
    - Any confirmed finding blocks the release until it is fixed or the owner accepts it
      explicitly. Record the audited commit, the mode (incremental or full) and the
      finding counts in the release history entry. The audit reports stay outside the
      repository.
+8. **Documentation review (required since 2026-12-30):** before every release, the
+   documentation must describe exactly what the release ships. Every release, patch
+   included, checks:
+   - **The landing page and package pages:** `README.md`, each `src/*/README.md` (what
+     nuget.org shows) and the package descriptions and tags. Every feature and behaviour
+     change in the release appears where a reader would look for it, and the examples
+     table lists every sample.
+   - **The guides:** `docs/README.md` (the index), `production.md`, `secure-hosting.md`,
+     `architecture.md`, `upgrading.md` (a section for this release), `extending.md`,
+     `docs/vendors/` and every `samples/*/README.md`. Config keys, defaults and commands
+     are checked against the code.
+   - **The generated references:** regenerate `docs/reference/configuration.md` and
+     `llms-full.txt`, and diff them against the previous release. A section, key,
+     default or bound that disappeared without a code change is a generator bug, not a
+     doc change.
+   - **The CHANGELOG entry** reads plainly for a user and matches the release.
+   - **No internal provenance in user-facing docs:** no milestone ids, finding ids,
+     internal names, row or decision ids, or local paths.
+   - **Links resolve:** `build/link-check.py`, plus anchors.
+   - **An independent review:** someone other than the author of the changes reads the
+     changed pages for accuracy against the code and for clarity, and their findings are
+     fixed before publishing.
+   A release does not publish until this review passes. Record in the release history
+   entry that it ran and what it changed.
 
 ## Publish steps
 

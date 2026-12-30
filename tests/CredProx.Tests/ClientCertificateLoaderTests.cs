@@ -47,6 +47,31 @@ public sealed class ClientCertificateLoaderTests
         Assert.Equal(source.Thumbprint, loaded.Thumbprint);
     }
 
+    // A PEM file saved on Windows usually has CRLF line endings.
+    [Fact]
+    public void CrlfPemBundle_Loads()
+    {
+        using var source = TestCertificates.CreateSelfSigned("loader-pem-crlf");
+
+        using var loaded = ClientCertificateLoader.Load(
+            TestCertificates.PemBundle(source).ReplaceLineEndings("\r\n"), null, "contoso-cert");
+
+        Assert.True(loaded.HasPrivateKey);
+        Assert.Equal(source.Thumbprint, loaded.Thumbprint);
+    }
+
+    [Fact]
+    public void CrlfEncryptedPemKey_LoadsWithPassword()
+    {
+        using var source = TestCertificates.CreateSelfSigned("loader-pem-pw-crlf");
+
+        using var loaded = ClientCertificateLoader.Load(
+            TestCertificates.EncryptedPemBundle(source, "p@ss").ReplaceLineEndings("\r\n"), "p@ss", "contoso-cert");
+
+        Assert.True(loaded.HasPrivateKey);
+        Assert.Equal(source.Thumbprint, loaded.Thumbprint);
+    }
+
     [Fact]
     public void EncryptedPemKey_LoadsWithPassword()
     {

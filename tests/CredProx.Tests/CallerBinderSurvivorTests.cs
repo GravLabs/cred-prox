@@ -30,20 +30,6 @@ public sealed class CallerBinderSurvivorTests
         "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyValue))).ToLowerInvariant();
 
     [Fact]
-    public void Rebind_NullPrevious_Throws()
-    {
-        // The provider always passes the live registry; the guard is the public contract
-        // (callers are plain data but the parameter is non-nullable).
-        var binder = Binder(new Dictionary<string, string?>
-        {
-            ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
-            ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash("v1"),
-        });
-
-        Assert.Throws<ArgumentNullException>(() => binder.Rebind(null!));
-    }
-
-    [Fact]
     public void DuplicateKeyId_SecondKeyAlsoMissingHash_ReportsOnlyTheDuplicate()
     {
         // The duplicate check short-circuits the rest of the key's validation: one defect,
@@ -100,7 +86,7 @@ public sealed class CallerBinderSurvivorTests
         // A rebind that would drop the query-parameter opt-in on a bad name is a
         // refusal, not a silent fall back to the header path — the same rule the
         // startup Bind enforces, on the path that keeps serving.
-        var good = Binder(new Dictionary<string, string?>
+        _ = Binder(new Dictionary<string, string?>
         {
             ["CredProx:Callers:app-a:Keys:0:KeyId"] = "k1",
             ["CredProx:Callers:app-a:Keys:0:KeyHash"] = Hash("v1"),
@@ -114,6 +100,6 @@ public sealed class CallerBinderSurvivorTests
             ["CredProx:Callers:app-a:QueryParameterName"] = " ",
         });
 
-        Assert.Throws<OptionsValidationException>(() => broken.Rebind(good));
+        Assert.Throws<OptionsValidationException>(() => broken.Rebind());
     }
 }

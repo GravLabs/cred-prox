@@ -153,7 +153,6 @@ public sealed class JsonEscapedEchoTests
         Assert.Equal(
             "[redacted]",
             problem.RootElement
-                .GetProperty("extensions")
                 .GetProperty("vendor_detail")
                 .GetProperty("k")
                 .GetString());

@@ -171,7 +171,7 @@ Tracing `curl http://localhost:5085/graph/v1.0/users?$top=1`:
 ## Verify it (offline)
 
 No Azure account needed: a WireMock stand-in plays Entra ID's token endpoint and Graph
-itself (`wiremock/mappings/`, needs Docker). The cells drive the real host:
+itself (`wiremock/mappings/`, needs Docker). The tests drive the real host:
 
 ```bash
 dotnet test tests/CredProx.SampleSmokes --filter Sample=MicrosoftGraph

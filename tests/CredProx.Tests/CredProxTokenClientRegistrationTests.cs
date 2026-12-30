@@ -67,5 +67,6 @@ public sealed class CredProxTokenClientRegistrationTests
         var primary = Assert.IsType<SocketsHttpHandler>(builder.PrimaryHandler);
         Assert.False(primary.AllowAutoRedirect);
         Assert.Single(builder.AdditionalHandlers.OfType<RedirectRefusingHandler>());
+        Assert.Single(builder.AdditionalHandlers.OfType<CredentialResponseSizeHandler>());
     }
 }

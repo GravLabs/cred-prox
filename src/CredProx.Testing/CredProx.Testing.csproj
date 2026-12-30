@@ -1,11 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Fakes and conformance test suites for CredProx plugin authors: a fake token
-    server, a fake upstream, a captured log sink, and conformance base classes
-    (CredentialProviderConformanceTests and friends) that hand a plugin author the
-    token-cache, failure-mode, refresh-on-401 and no-secret-in-logs checks from plan §5.2
-    for free. The built-ins run the same suites (tests/CredProx.ConformanceTests).</Description>
+    <Description>Test helpers for CredProx plugin authors: conformance test suites for credential types, secret sources and token caches, plus a fake upstream, a fake token server and a captured log sink. For xUnit test projects.</Description>
+    <PackageTags>credprox;yarp;testing;xunit;conformance;credentials;plugin</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

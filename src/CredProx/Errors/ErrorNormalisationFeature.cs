@@ -50,9 +50,6 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
     /// <summary>RFC 7807 <c>type</c> identifying a problem whose origin is the vendor.</summary>
     internal const string VendorErrorType = "urn:credprox:errors:vendor";
 
-    /// <summary>Uniform extension code for every normalised vendor error.</summary>
-    internal const string VendorErrorCode = "credprox.vendor_error";
-
     internal const string VendorTitle = "The upstream vendor returned an error.";
 
     private static readonly JsonDocumentOptions LooseJson = new()
@@ -91,34 +88,13 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
             return; // not the proxied-response moment (or no upstream response)
         }
 
-        if ((int)response.StatusCode < 400)
+        if (!IsNormalisable(context, response))
         {
-            return; // only errors get normalised; successes flow untouched
-        }
-
-        if (context.Features.Get<ScrubRefusalMarker>() is not null)
-        {
-            return; // a scrubber refusal is already CredProx's own problem shape
-        }
-
-        if (HttpMethods.IsHead(context.Request.Method))
-        {
-            return; // a HEAD response must not gain a body
-        }
-
-        if (CredProxMetadata.GetRouteMetadata(context) is { } metadata
-            && metadata.TryGetValue(CredProxMetadata.ErrorNormalisation, out var optOut)
-            && string.Equals(optOut, OptOutValue, StringComparison.OrdinalIgnoreCase))
-        {
-            return; // the route asked for the vendor's own error shape
+            return;
         }
 
         var content = response.Content;
         var contentType = content?.Headers.ContentType;
-        if (ResponseBodies.IsEventStream(contentType))
-        {
-            return; // streaming framing is never buffered wholesale
-        }
 
         var empty = content is null || content.Headers.ContentLength == 0;
         if (!empty && !ResponseBodies.IsTextLike(contentType))
@@ -170,6 +146,43 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
         _logger.LogDebug(
             "The vendor's {Status} error body was normalised to application/problem+json.",
             (int)response.StatusCode);
+    }
+
+    /// <summary>
+    /// Whether this upstream response is one the feature rewrites at all: an error, not
+    /// already CredProx's own problem shape, allowed a body, not opted out by its route, and
+    /// not a stream.
+    /// </summary>
+    private static bool IsNormalisable(HttpContext context, HttpResponseMessage response)
+    {
+        if ((int)response.StatusCode < 400)
+        {
+            return false; // only errors get normalised; successes flow untouched
+        }
+
+        if (context.Features.Get<ScrubRefusalMarker>() is not null)
+        {
+            return false; // a scrubber refusal is already CredProx's own problem shape
+        }
+
+        if (HttpMethods.IsHead(context.Request.Method))
+        {
+            return false; // a HEAD response must not gain a body
+        }
+
+        if (CredProxMetadata.GetRouteMetadata(context) is { } metadata
+            && metadata.TryGetValue(CredProxMetadata.ErrorNormalisation, out var optOut)
+            && string.Equals(optOut, OptOutValue, StringComparison.OrdinalIgnoreCase))
+        {
+            return false; // the route asked for the vendor's own error shape
+        }
+
+        if (ResponseBodies.IsEventStream(response.Content?.Headers.ContentType))
+        {
+            return false; // streaming framing is never buffered wholesale
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -259,7 +272,7 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
         string? vendorText,
         MediaTypeHeaderValue? vendorContentType)
     {
-        var extensions = new Dictionary<string, object?> { ["code"] = VendorErrorCode };
+        var extensions = new Dictionary<string, object?> { ["code"] = ProblemCodes.VendorError };
         if (vendorText is { Length: > 0 })
         {
             if (vendorContentType is not null)

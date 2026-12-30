@@ -75,8 +75,14 @@ public sealed class AzureTokenCredentialProvider : ICredentialProvider<TokenCred
             context.CredentialName,
             context.Partition,
             ct => FetchAsync(context.CredentialName, options.Scope, ct),
-            cancellationToken);
+            cancellationToken,
+            OptionsFingerprint.ForBound(options, static o => Fingerprint(o)));
     }
+
+    // The scope is the only option the minted token depends on: a reload that changes it
+    // must miss the cache instead of serving the token minted for the old scope.
+    internal static string Fingerprint(TokenCredentialOptions options) =>
+        OptionsFingerprint.Compute(options.Scope);
 
     private async ValueTask<(string Value, DateTimeOffset ExpiresAt)> FetchAsync(
         string credentialName,

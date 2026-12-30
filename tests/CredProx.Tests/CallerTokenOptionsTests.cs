@@ -188,7 +188,7 @@ public sealed class CallerTokenOptionsTests
         var services = new ServiceCollection();
         var config = Config(
             Row("CredProx:CallerToken:Authority", "https://login.microsoftonline.com/tenant-id/v2.0"),
-            Row("CredProx:CallerToken:MaxTokenAge", "15"));
+            Row("CredProx:CallerToken:MaxTokenAge", "15.00:00:00"));
 
         var ex = Assert.Throws<OptionsValidationException>(
             () => services.AddCredProxCallerTokenAuthentication(config));
@@ -289,10 +289,12 @@ public sealed class CallerTokenOptionsTests
         var ex = Assert.Throws<OptionsValidationException>(
             () => services.AddCredProxCallerTokenAuthentication(config));
 
+        // The shared TimeSpan rule refuses the bare number before the value validator runs.
         Assert.Contains(
             ex.Failures,
-            f => f.Contains("MaxTokenAge", StringComparison.Ordinal)
-                && f.Contains("00:15:00", StringComparison.Ordinal));
+            f => f.Contains("'MaxTokenAge'", StringComparison.Ordinal)
+                && f.Contains("'15'", StringComparison.Ordinal)
+                && f.Contains("a bare number is read as days", StringComparison.Ordinal));
     }
 
     [Fact]

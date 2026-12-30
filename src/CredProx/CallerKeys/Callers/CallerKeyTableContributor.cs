@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Security.Cryptography;
-using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 
 namespace CredProx;
@@ -106,13 +104,3 @@ internal sealed class CallerKeyTableContributor(
         return hash;
     }
 }
-
-/// <summary>The key table committed with one generation.</summary>
-/// <param name="Entries">Every accepted key, across all callers.</param>
-internal sealed record CallerKeyTable(IReadOnlyList<CallerKeyEntry> Entries);
-
-/// <summary>
-/// One committed key entry: who it belongs to and its constant-time comparison material.
-/// The presented key value never appears here — only its stored hash.
-/// </summary>
-internal sealed record CallerKeyEntry(string CallerId, string KeyId, byte[] Hash, DateTimeOffset? ExpiresAt);

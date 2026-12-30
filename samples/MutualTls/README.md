@@ -57,11 +57,13 @@ key-per-file secret directory (not committed — `secrets.d/` is gitignored):
 
 ```bash
 mkdir -p secrets.d
-curl -s https://badssl.com/certs/client.badssl.com.crt -o /tmp/badssl.crt
-curl -s https://badssl.com/certs/client.badssl.com.key -o /tmp/badssl.key
-cat /tmp/badssl.crt /tmp/badssl.key > secrets.d/CredProx__Secrets__client-cert
+curl -s https://badssl.com/certs/badssl.com-client.pem -o secrets.d/CredProx__Secrets__client-cert
 ASPNETCORE_ENVIRONMENT=Badssl dotnet run
 ```
+
+The published file is one PEM whose private key is encrypted with the password
+`badssl.com`, so `appsettings.Badssl.json` sets `ClientCertificatePassword` on the
+connection; the generated-certificate variant needs no password.
 
 ```bash
 curl -s http://localhost:5083/ | head -3
@@ -143,7 +145,7 @@ Tracing `curl http://localhost:5083/`:
 
 ## Verify it
 
-One cell, driving the real host over real sockets from `tests/CredProx.SampleSmokes`:
+One test, driving the real host over real sockets from `tests/CredProx.SampleSmokes`:
 it generates the PKI, starts nginx from `docker-compose.yml`, and checks that nginx
 echoes the subject of the client certificate the proxy presented.
 

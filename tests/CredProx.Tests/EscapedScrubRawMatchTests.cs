@@ -16,7 +16,7 @@ public sealed class EscapedScrubRawMatchTests
     private static async Task<string> ScrubStreamAsync(string body, params string[] secrets)
     {
         await using var scrubbing = new ScrubbingStream(
-            new MemoryStream(Encoding.UTF8.GetBytes(body)), secrets, escapedEcho: true);
+            new MemoryStream(Encoding.UTF8.GetBytes(body)), secrets, escaping: EchoEscaping.Json);
         using var output = new MemoryStream();
         await scrubbing.CopyToAsync(output).ConfigureAwait(false);
         return Encoding.UTF8.GetString(output.ToArray());

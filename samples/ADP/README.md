@@ -18,7 +18,7 @@ certificate stores it.
 - **GET-only routing** (`/adp/{**catch-all}` → PathRemovePrefix → the vendor cluster),
   bearer attached and scrubbed from the caller's view. The route declares
   `"Methods": ["GET"]`; the restriction surfaces as the routing layer's refusal: POST →
-  404 (no matching route), GET → 200, asserted by the cells. YARP owns route matching;
+  404 (no matching route), GET → 200, asserted by the tests. YARP owns route matching;
   the sample proves the shipped config's effect rather than re-implementing method routing.
 
 The offline stack is honest about enforcement: nginx with `ssl_verify_client on` sits in
@@ -90,8 +90,8 @@ Three independent witnesses, one request:
 ### Wire shape (measured, not assumed)
 
 The token call this sample puts on the wire, read from the stub's own journal by the
-offline cells each run. The committed `samples/ADP/wire-check.txt` is the pinned record
-from a green run, and a cell asserts this run's journal-derived recording matches it:
+offline tests each run. The committed `samples/ADP/wire-check.txt` is the pinned record
+from a green run, and a test asserts this run's journal-derived recording matches it:
 
 ```
 POST /auth/oauth/v2/token?grant_type=client_credentials
@@ -102,8 +102,8 @@ grant_type=client_credentials
 
 The configured URL is sent verbatim (so the query-string grant travels), and CredProx
 additionally sends the RFC 6749 form-body grant. The known-working original sent the same
-URL with an empty body. The extra body parameter is the only difference; a real-vendor
-smoke is the remaining check of ADP's acceptance.
+URL with an empty body. The extra body parameter is the only difference; a run against
+a real ADP tenant is the remaining check.
 
 No `scope` is sent (the original sent none); add `"Scope": "..."` only if your ADP tenant
 asks for one. Token refresh follows CredProx's cache policy (refresh at 80 % of lifetime,
@@ -132,8 +132,8 @@ auto-renewable, read here as a plain secret. On rotation the provider re-reads o
 reload interval and the connection registry swaps the certificate onto new connections —
 no restart.
 
-The offline cells prove exactly that without Azure: `ASPNETCORE_ENVIRONMENT=KeyVaultOffline`
-runs the same provider against a loopback stub (only the transport is swapped), the cell
+The offline tests prove exactly that without Azure: `ASPNETCORE_ENVIRONMENT=KeyVaultOffline`
+runs the same provider against a loopback stub (only the transport is swapped), the test
 swaps the served PFX mid-run with a bumped `attributes.updated` — the signal a real
 rotation carries — and the next request presents the new certificate. A real-vault run is
 still its own check. By hand,
@@ -160,7 +160,7 @@ deliberately declares no `ClientId` and no `Secrets` keys, so the values you exp
 (or keep in user-secrets, or serve from Key Vault) reach the app untouched; a source
 cannot shadow a key it does not declare. The Key Vault style takes the vault endpoint
 itself from `KeyVault__Uri` and refuses at startup, naming `KeyVault:Uri`, when it is
-missing. The offline cells watch all these behaviors — the exported values reaching the
+missing. The offline tests watch all these behaviors — the exported values reaching the
 real-vendor host, the provider dialing the exported endpoint, and the fail-fast without
 one.
 
@@ -189,7 +189,7 @@ cd samples/ADP && ./smoke.sh
 dotnet test tests/CredProx.SampleSmokes --filter Sample=ADP
 ```
 
-Ten cells drive the real host against the docker stack: certificate + bearer + caller-side
+Ten tests drive the real host against the docker stack: certificate + bearer + caller-side
 scrub on the API hop, the wire shape matched against the pinned `wire-check.txt`, the
 client certificate named by nginx's log on both hops, the TLS-layer refusal of a
 certificateless request, the certificateless host refusing with no key material in its

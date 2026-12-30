@@ -1,4 +1,4 @@
-# AI agent egress
+# AgentEgress: an AI agent's tool calls behind per-agent allow-lists
 
 ## What it shows
 
@@ -23,7 +23,7 @@ plain config; the Salesforce integration is vendor facts, not vendor C#.
   `secret:sf-client-secret`, `Scope: api`.
 - **One shared credential, one cached token**: both agents ride the same `salesforce`
   credential; the token cache means exactly one issuance at the token endpoint no matter
-  how many agents call (the cells count issuances). Each agent still gets its own key,
+  how many agents call (the tests count issuances). Each agent still gets its own key,
   its own tool allow-list, and its own audit identity.
 - **The session token never reaches the agent**: the stand-in's data API echoes the
   `Authorization` header it validated into a `debug_authorization` field — the same thing
@@ -74,7 +74,7 @@ client authentication and scope. The stand-in echoes the validated `Authorizatio
 
 ### The production shape: an MCP server as the agent runtime
 
-The cells play the agent's role with `HttpClient`. In production the agent runtime is one
+The tests play the agent's role with `HttpClient`. In production the agent runtime is one
 hop away and holds exactly one secret — its CredProx key. With the Model Context Protocol
 SDK the tool handler is roughly:
 
@@ -124,7 +124,7 @@ cd samples/AgentEgress && ./smoke.sh
 dotnet test tests/CredProx.SampleSmokes --filter Sample=AgentEgress
 ```
 
-Four cells against the stand-in: keyless and forged keys → 401 with the token endpoint
+Four tests against the stand-in: keyless and forged keys → 401 with the token endpoint
 untouched; the CRM agent's read → 200 with the record echoed, the debug field redacted,
 and exactly one issuance; the tool boundaries — CRM on Case →
 `403 credprox.operation_not_allowed`, support on query → 403, support's create → 200

@@ -12,6 +12,10 @@ namespace CredProx;
 /// partition and is rejected like any unmapped value.
 /// </summary>
 /// <remarks>
+/// The partition comes only from the <see cref="CallerIdentity"/> feature the caller stage
+/// publishes after its registry check. A <c>credprox.caller</c> claim that host
+/// authentication put on <see cref="HttpContext.User"/> is not read: on a route CredProx did
+/// not authenticate, that claim would select a configured caller's vendor account.
 /// Rejection is <see cref="PartitionRejection.Forbidden"/>: the caller did not request a
 /// bad value — their identity simply has no mapping — so the answer is
 /// <c>403 credprox.operation_not_allowed</c>, not <c>400</c>.
@@ -27,28 +31,6 @@ public sealed class CallerPartitionSource : IPartitionSource
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var identity = context.Features.Get<CallerIdentity>() ?? CallerIdentity.FromPrincipal(context.User);
-        return new(identity?.CallerId);
-    }
-}
-
-/// <summary>The <see cref="IPartitionSourceFactory"/> for the <c>caller:</c> scheme.</summary>
-[Experimental("CREDPROX001")]
-public sealed class CallerPartitionSourceFactory : IPartitionSourceFactory
-{
-    /// <inheritdoc />
-    public string Scheme => "caller";
-
-    /// <inheritdoc />
-    public IPartitionSource CreateSource(string argument)
-    {
-        if (!string.IsNullOrEmpty(argument))
-        {
-            throw new ArgumentException(
-                "The 'caller:' partition source takes no argument; the partition is the authenticated caller id.",
-                nameof(argument));
-        }
-
-        return new CallerPartitionSource();
+        return new(context.Features.Get<CallerIdentity>()?.CallerId);
     }
 }

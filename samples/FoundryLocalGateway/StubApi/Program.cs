@@ -1,5 +1,5 @@
 // The Foundry Local stand-in the offline sample cells drive, measured against the real
-// loopback build's shape (docs/foundry-local-notes.md): NO authentication anywhere —
+// loopback build's shape (docs/project/foundry-local-notes.md): NO authentication anywhere —
 // the vendor trusts whatever reaches its loopback port, so whatever gates this port is
 // the only gate the deployment has. /v1/chat/completions answers non-stream requests
 // with an inline usage block and stream requests with SSE deltas; token usage on a

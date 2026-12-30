@@ -189,6 +189,29 @@ public sealed class CallerAuthenticationFeatureTests
         Assert.Equal("raw-credential-user", context.User.FindFirst("sub")?.Value);
     }
 
+    [Fact]
+    public async Task CarriedCallerClaimInAnotherCase_IsStrippedToo()
+    {
+        // FindFirst matches claim types ignoring case, so a carried "CredProx.Caller"
+        // would still answer ahead of the verified identity if the strip were exact-case.
+        var carried = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim("CredProx.Caller", "other-caller"),
+                new Claim("CREDPROX.KEYID", "forged-k"),
+                new Claim("Credprox.ClientId", "forged-client"),
+            ],
+            authenticationType: "stub"));
+        var context = CarryingContext(carried);
+
+        await Feature(context).ApplyAsync(context, default);
+
+        Assert.Equal(new CallerIdentity("configured-a", "k1"), CallerIdentity.FromPrincipal(context.User));
+        Assert.Equal(
+            1,
+            context.User.Claims.Count(claim =>
+                string.Equals(claim.Type, CallerIdentity.CallerClaimType, StringComparison.OrdinalIgnoreCase)));
+    }
+
     private static DefaultHttpContext CarryingContext(ClaimsPrincipal carried)
     {
         var context = M4Contexts.Create(out _);

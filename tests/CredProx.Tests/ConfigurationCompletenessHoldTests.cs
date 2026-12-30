@@ -44,7 +44,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         {
             Directory.Delete(_dir, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // A watcher can still hold the directory right after a test; the OS temp dir
             // collects it. Never fail a green run over cleanup.
@@ -59,17 +59,6 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
             $"\"{c.Cred}\":{{\"Type\":\"StaticKey\",\"Secret\":\"secret:{c.SecretRef}\",\"Name\":\"X-{c.Cred}\"}}"));
         var secrets = string.Join(",", creds.Select(c => $"\"{c.SecretRef}\":\"{c.Value}\""));
         return $"{{\"CredProx\":{{\"Credentials\":{{{credentials}}},\"Secrets\":{{{secrets}}}}}}}";
-    }
-
-    /// <summary>
-    /// Writes atomically (temp file + rename) so the watcher sees exactly one change event
-    /// carrying exactly the final content - the pattern ConfigLoadFailureRecipeTests proved.
-    /// </summary>
-    private static void WriteAtomically(string path, string content)
-    {
-        var temp = path + ".pending";
-        File.WriteAllText(temp, content);
-        File.Move(temp, path, overwrite: true);
     }
 
     private static ServiceProvider BuildServices(IConfiguration config, CapturingLoggerFactory logs)
@@ -139,7 +128,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task BrokenFile_OtherProviderReload_HoldsRebind_KeepsRegistryAndSecrets()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -148,7 +137,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var registry1 = registry.Current;
         Assert.Contains("contoso", registry1.Names);
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => config["CredProx:Secrets:contoso-key"] is null && LoadErrorCount(logs) == 1,
             "the truncated save to clear the file provider's data and be recorded");
@@ -170,7 +159,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task BrokenFile_ThenGoodSave_RecoversOnceAndRebindsOnce()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -178,7 +167,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => config["CredProx:Secrets:contoso-key"] is null && LoadErrorCount(logs) == 1,
             "data cleared and the failure recorded");
@@ -186,7 +175,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Same(registry1, registry.Current);
         Assert.Equal(1, logs.Entries.Count(IsHoldWarning));
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] == "v2", "the good save to land");
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the recovery rebind");
 
@@ -203,8 +192,8 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     {
         var pathA = PathFor("a");
         var pathB = PathFor("b");
-        WriteAtomically(pathA, GoodJson(("contoso", "contoso-key", "v1")));
-        WriteAtomically(pathB, GoodJson(("fabrikam", "fabrikam-key", "v1")));
+        WatchedFile.Replace(pathA, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(pathB, GoodJson(("fabrikam", "fabrikam-key", "v1")));
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .AddJsonFile(pathA, optional: false, reloadOnChange: true)
             .AddJsonFile(pathB, optional: false, reloadOnChange: true)
@@ -218,8 +207,8 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Contains("contoso", registry1.Names);
         Assert.Contains("fabrikam", registry1.Names);
 
-        WriteAtomically(pathA, Truncated);
-        WriteAtomically(pathB, Truncated);
+        WatchedFile.Replace(pathA, Truncated);
+        WatchedFile.Replace(pathB, Truncated);
         await WaitUntil(
             () => config["CredProx:Secrets:contoso-key"] is null
                 && config["CredProx:Secrets:fabrikam-key"] is null
@@ -229,14 +218,14 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Same(registry1, registry.Current);
 
         // A alone recovers: still incomplete overall, so still no rebind.
-        WriteAtomically(pathA, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(pathA, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] == "v2", "file A to reload cleanly");
         await Task.Delay(200); // a rebind, if it were coming, fires synchronously on this token
         Assert.Same(registry1, registry.Current);
         Assert.Equal(0, logs.Entries.Count(IsRecovery));
 
         // B joins it: exactly one recovery line, one rebind, new values resolvable.
-        WriteAtomically(pathB, GoodJson(("fabrikam", "fabrikam-key", "v2")));
+        WatchedFile.Replace(pathB, GoodJson(("fabrikam", "fabrikam-key", "v2")));
         await WaitUntil(() => config["CredProx:Secrets:fabrikam-key"] == "v2", "file B to reload cleanly");
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the recovery rebind");
 
@@ -251,7 +240,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task HostSetOnLoadExceptionHandler_IsStillCalled_AndHoldEngages()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var builder = new ConfigurationBuilder()
             .AddJsonFile(path, optional: false, reloadOnChange: true)
             .Add(ProbeSource());
@@ -268,7 +257,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => hostRan && config["CredProx:Secrets:contoso-key"] is null,
             "the host handler to run and the data to clear");
         Probe(config).Reload();
@@ -285,7 +274,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task ParseOkInvalidSave_StillTakesTheExistingFailedRebindPath()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -293,7 +282,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path,
+        WatchedFile.Replace(path,
             "{\"CredProx\":{\"Credentials\":{\"contoso\":{\"Type\":\"StaticKey\",\"Secret\":\"secret:contoso-key\",\"Name\":\"X-Contoso\"},\"bad\":{\"Type\":\"NoSuchType\",\"Name\":\"X-Bad\"}},\"Secrets\":{\"contoso-key\":\"v2\"}}}");
         await WaitUntil(
             () => logs.Entries.Any(e => e.Level == LogLevel.Error
@@ -324,7 +313,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     private async Task RunOrderCase(bool registerFirst)
     {
         var path = PathFor(registerFirst ? "first" : "last");
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
 
@@ -355,7 +344,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
             ? null
             : ChangeToken.OnChange(config.GetReloadToken, ProbeCallback);
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] is null, "data cleared");
         Probe(config).Reload();
 
@@ -369,7 +358,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task ChainedRootFile_BrokenPlusOtherReload_Holds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var inner = (ConfigurationRoot)new ConfigurationBuilder()
             .AddJsonFile(path, optional: false, reloadOnChange: true)
             .Build();
@@ -383,7 +372,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => outer["CredProx:Secrets:contoso-key"] is null && LoadErrorCount(logs) == 1,
             "the inner file's data to clear and the failure to be recorded");
@@ -402,7 +391,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task OtherReload_BetweenDataClearAndLoadErrorCallback_Holds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         ReloadableMemoryConfigurationProvider? probe = null;
         var fired = 0;
         var logs = new CapturingLoggerFactory();
@@ -439,7 +428,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => LoadErrorCount(logs) == 1, "the load failure to be recorded");
 
         Assert.Equal(1, Volatile.Read(ref fired));
@@ -447,7 +436,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Same(registry1, registry.Current);
         Assert.Equal("v1", await secrets.GetSecretAsync("contoso-key", default));
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the recovery rebind");
         Assert.Single(logs.Entries, IsRecovery);
         Assert.Equal(1, logs.Entries.Count(IsHoldWarning));
@@ -477,7 +466,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         // The host adds a JSON source after AddCredProx ran; a root change first lets the
         // re-walk attach the observer (and the registry legitimately picks fabrikam up).
         var late = PathFor("late");
-        WriteAtomically(late, GoodJson(("fabrikam", "fabrikam-key", "v-fab")));
+        WatchedFile.Replace(late, GoodJson(("fabrikam", "fabrikam-key", "v-fab")));
         config.AddJsonFile(late, optional: false, reloadOnChange: true);
         Probe(config).Reload();
         await WaitUntil(
@@ -486,7 +475,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
             "the late provider to bind in");
         var registry2 = registry.Current;
 
-        WriteAtomically(late, Truncated);
+        WatchedFile.Replace(late, Truncated);
         await WaitUntil(() => config["CredProx:Secrets:fabrikam-key"] is null, "the late file's data to clear");
         Probe(config).Reload();
 
@@ -525,7 +514,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task RequiredFileDeleted_Holds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -533,7 +522,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        File.Delete(path);
+        WatchedFile.Delete(path);
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] is null, "the deletion to reload");
         Probe(config).Reload();
 
@@ -545,7 +534,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task RequiredFileDeleted_ThenRestored_Releases()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -553,7 +542,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        File.Delete(path);
+        WatchedFile.Delete(path);
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] is null, "the deletion to reload");
         Probe(config).Reload();
         Assert.Same(registry1, registry.Current);
@@ -562,7 +551,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
             && e.Message.Contains("is required but missing", StringComparison.Ordinal)
             && e.Message.Contains(Path.GetFileName(path), StringComparison.Ordinal));
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the rebind after the file returns");
 
         Assert.Contains("contoso", registry.Current.Names);
@@ -578,8 +567,8 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     {
         var fixedPath = PathFor("fixed");
         var livePath = PathFor("live");
-        WriteAtomically(fixedPath, GoodJson(("contoso", "contoso-key", "v1")));
-        WriteAtomically(livePath, GoodJson(("fabrikam", "fabrikam-key", "v1")));
+        WatchedFile.Replace(fixedPath, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(livePath, GoodJson(("fabrikam", "fabrikam-key", "v1")));
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .AddJsonFile(fixedPath, optional: false, reloadOnChange: false)
             .AddJsonFile(livePath, optional: false, reloadOnChange: true)
@@ -590,8 +579,8 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        File.Delete(fixedPath);
-        WriteAtomically(livePath, GoodJson(("fabrikam", "fabrikam-key", "v2")));
+        WatchedFile.Delete(fixedPath);
+        WatchedFile.Replace(livePath, GoodJson(("fabrikam", "fabrikam-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the other source's change to rebind");
 
         Assert.Contains("contoso", registry.Current.Names);
@@ -605,7 +594,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task OptionalFileDeleted_StillRebinds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .AddInMemoryCollection(FabrikamData)
             .AddJsonFile(path, optional: true, reloadOnChange: true)
@@ -616,7 +605,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var registry = services.GetRequiredService<CredentialRegistryProvider>();
         Assert.Contains("contoso", registry.Current.Names);
 
-        File.Delete(path);
+        WatchedFile.Delete(path);
         await WaitUntil(
             () => !registry.Current.Names.Contains("contoso", StringComparer.OrdinalIgnoreCase),
             "the deletion of an optional file to rebind");
@@ -632,7 +621,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task ConfigurationManagerSourcesRebuilt_ThenFileBreaksAndRecovers_Releases()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = new ConfigurationManager();
         IConfigurationBuilder builder = config;
         builder.Add(new MemoryConfigurationSource { InitialData = FabrikamData });
@@ -650,14 +639,14 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var registry2 = registry.Current;
         Assert.Contains("contoso", registry2.Names);
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => config["CredProx:Secrets:contoso-key"] is null && LoadErrorCount(logs) == 1,
             "the failure on the rebuilt provider to be recorded");
         Probe(config).Reload();
         Assert.Same(registry2, registry.Current);
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry2, registry.Current), "the recovery rebind");
 
         Assert.Contains("contoso", registry.Current.Names);
@@ -668,7 +657,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task ConfigurationManagerBrokenSourceRemoved_Releases()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = new ConfigurationManager();
         IConfigurationBuilder builder = config;
         builder.Add(new MemoryConfigurationSource { InitialData = FabrikamData });
@@ -679,7 +668,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var registry = services.GetRequiredService<CredentialRegistryProvider>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => LoadErrorCount(logs) == 1, "the failure to be recorded");
         Probe(config).Reload();
         Assert.Same(registry1, registry.Current);
@@ -700,7 +689,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void DataProbe_CollectionModified_DoesNotThrowIntoTheHold()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var json = new InstrumentedJsonSource { Path = path, Optional = false, ReloadOnChange = true };
         json.ResolveFileProvider();
         using var config = (ConfigurationRoot)new ConfigurationBuilder().Add(json).Add(ProbeSource()).Build();
@@ -720,7 +709,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task FileLegitimatelyEmptied_StillRebinds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .AddInMemoryCollection(FabrikamData)
             .AddJsonFile(path, optional: false, reloadOnChange: true)
@@ -731,7 +720,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var registry = services.GetRequiredService<CredentialRegistryProvider>();
         Assert.Contains("contoso", registry.Current.Names);
 
-        WriteAtomically(path, "{}");
+        WatchedFile.Replace(path, "{}");
         await WaitUntil(
             () => !registry.Current.Names.Contains("contoso", StringComparer.OrdinalIgnoreCase),
             "the emptied file to rebind");
@@ -749,7 +738,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task HostIgnoresTheFailure_StillHolds_ReleasesOnRecovery()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var builder = new ConfigurationBuilder()
             .AddInMemoryCollection(FabrikamData)
             .AddJsonFile(path, optional: false, reloadOnChange: true)
@@ -767,7 +756,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var completeness = ((IConfigurationBackedSecretSource)services.GetRequiredService<ISecretSource>()).Completeness;
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => config["CredProx:Secrets:contoso-key"] is null && LoadErrorCount(logs) == 1,
             "the ignored failure to be recorded");
@@ -777,7 +766,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Same(registry1, registry.Current);
         Assert.Equal("v1", await secrets.GetSecretAsync("contoso-key", default));
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the recovery rebind");
 
         Assert.False(completeness.ShouldHold());
@@ -792,7 +781,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task HostReplacesTheHandlerAfterArming_IsRewrapped()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -804,7 +793,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Probe(config).Reload(); // any root change re-walks
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => hostRan && LoadErrorCount(logs) == 1, "the host handler and the recorded failure");
         Probe(config).Reload();
 
@@ -815,7 +804,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task SecondFailureAfterRecovery_HoldsAgain()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = BuildFileConfig(path, ProbeSource());
         var logs = new CapturingLoggerFactory();
         using var services = BuildServices(config, logs);
@@ -823,16 +812,16 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => LoadErrorCount(logs) == 1, "the first failure to be recorded");
         Probe(config).Reload();
         Assert.Same(registry1, registry.Current);
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => !ReferenceEquals(registry1, registry.Current), "the recovery rebind");
         var registry2 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => LoadErrorCount(logs) == 2, "the second failure to be recorded");
         Probe(config).Reload();
 
@@ -848,7 +837,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void HoldCheck_DoesNotEnumerateTheProvidersKeys()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var json = new InstrumentedJsonSource { Path = path, Optional = false, ReloadOnChange = true };
         json.ResolveFileProvider();
         using var config = (ConfigurationRoot)new ConfigurationBuilder().Add(json).Add(ProbeSource()).Build();
@@ -873,7 +862,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task HeldEpisode_SecretReads_DoNotReEvaluateTheHold()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var json = new InstrumentedJsonSource { Path = path, Optional = false, ReloadOnChange = true };
         json.ResolveFileProvider();
         using var config = (ConfigurationRoot)new ConfigurationBuilder().Add(json).Add(ProbeSource()).Build();
@@ -881,7 +870,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         using var services = BuildServices(config, logs);
         var secrets = services.GetRequiredService<ISecretSource>();
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => LoadErrorCount(logs) == 1, "the failure to be recorded");
         Probe(config).Reload(); // the snapshot's token fires: from here every read recaptures
         Assert.Equal("v1", await secrets.GetSecretAsync("contoso-key", default));
@@ -895,7 +884,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         Assert.Equal(before, json.Provider.TryGetCalls);
 
         // The cache never outlives a release: the clean save recovers as before.
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2")));
         await WaitUntil(() => config["CredProx:Secrets:contoso-key"] == "v2", "the clean save");
         Assert.Equal("v2", await secrets.GetSecretAsync("contoso-key", default));
     }
@@ -906,7 +895,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void DataProbe_AnyNonFatalProviderException_ReadsAsDataPresent()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var json = new InstrumentedJsonSource { Path = path, Optional = false, ReloadOnChange = true };
         json.ResolveFileProvider();
         using var config = (ConfigurationRoot)new ConfigurationBuilder().Add(json).Add(ProbeSource()).Build();
@@ -977,7 +966,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void ConfigurationManagerRebuildFails_ProviderNeverJoins_NoPermanentHold()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = new ConfigurationManager();
         IConfigurationBuilder builder = config;
         var extra = new MemoryConfigurationSource { InitialData = new Dictionary<string, string?> { ["Extra"] = "x" } };
@@ -989,7 +978,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var completeness = ((IConfigurationBackedSecretSource)services.GetRequiredService<ISecretSource>()).Completeness;
         Assert.False(completeness.ShouldHold());
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         Assert.ThrowsAny<Exception>(() => builder.Sources.Remove(extra)); // the rebuild's load fails
         Assert.Equal(1, LoadErrorCount(logs));
         Assert.Equal("v1", config["CredProx:Secrets:contoso-key"]); // the old provider still serves
@@ -1061,7 +1050,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void ConfigurationManagerRebuild_IgnoredFailure_CheckedBeforeTheSwap_StillHolds()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         using var config = new ConfigurationManager();
         IConfigurationBuilder builder = config;
         builder.Add(new MemoryConfigurationSource { InitialData = FabrikamData });
@@ -1078,7 +1067,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var completeness = ((IConfigurationBackedSecretSource)services.GetRequiredService<ISecretSource>()).Completeness;
         var registry1 = registry.Current;
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         var checkedMidRebuild = false;
         hook.OnLoad = () =>
         {
@@ -1101,7 +1090,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task RequiredFileRecopiedInTheWatcherGap_HoldsUntilTheProviderHasItBack()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var files = new GatedFileProvider(_dir);
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .AddInMemoryCollection(FabrikamData)
@@ -1121,12 +1110,12 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
         var secrets = services.GetRequiredService<ISecretSource>();
         var registry1 = registry.Current;
 
-        File.Delete(path);
+        WatchedFile.Delete(path);
         files.Fire(); // the watcher delivers the deletion: the provider reloads it as empty
         Assert.Null(config["CredProx:Secrets:contoso-key"]);
         Assert.Same(registry1, registry.Current);
 
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v2"))); // no watcher event
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v2"))); // no watcher event
         Probe(config).Reload();
         Assert.Contains("contoso", registry.Current.Names); // never released onto the empty provider
 
@@ -1144,7 +1133,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void FileProviderThrows_MissingCheckReadsAsPresent()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var files = new GatedFileProvider(_dir);
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .Add(new JsonConfigurationSource
@@ -1209,7 +1198,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
 
     private static Action BreakAndWaitForTheRecord(string path, CapturingLoggerFactory logs) => () =>
     {
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         Assert.True(SpinWait.SpinUntil(() => LoadErrorCount(logs) == 1, TimeSpan.FromSeconds(15)),
             "the failure was never recorded");
     };
@@ -1218,7 +1207,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public void FileFailsDuringTheCredentialRebind_PartialRegistryIsDiscarded()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var hook = new HookSource(FabrikamData);
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .Add(hook)
@@ -1243,7 +1232,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     public async Task FileFailsDuringTheSecretCapture_PartialSnapshotIsDiscarded()
     {
         var path = PathFor();
-        WriteAtomically(path, GoodJson(("contoso", "contoso-key", "v1")));
+        WatchedFile.Replace(path, GoodJson(("contoso", "contoso-key", "v1")));
         var hook = new HookSource(FabrikamData);
         using var config = (ConfigurationRoot)new ConfigurationBuilder()
             .Add(hook)
@@ -1267,7 +1256,7 @@ public sealed class ConfigurationCompletenessHoldTests : IDisposable
     {
         var path = PathFor();
         var hash = "sha256:" + new string('a', 64);
-        WriteAtomically(path,
+        WatchedFile.Replace(path,
             "{\"CredProx\":{\"Callers\":{\"app-a\":{\"Keys\":[{\"KeyId\":\"k1\",\"KeyHash\":\"" + hash + "\"}]}}}}");
         var hook = new HookSource(new Dictionary<string, string?>
         {

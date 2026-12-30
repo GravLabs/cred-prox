@@ -156,4 +156,28 @@ public sealed class HmacSignerAlgorithmsTests
         Assert.Contains("path component carries the configured separator", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("query component", ex.Message, StringComparison.Ordinal);
     }
+
+    // An extension method is any HTTP token, and '|' is a token character: "GET|admin"
+    // reaches the signer as the method and would shift the boundary like a path could.
+    [Fact]
+    public void MethodComponentCarryingSeparator_RefusedNamingMethod()
+    {
+        var request = new HttpRequestMessage(new HttpMethod("GET|admin"), "https://vendor.example/v1/orders");
+
+        var ex = Assert.Throws<HmacCanonicalAmbiguousException>(() => HmacSigner.BuildCanonicalString(
+            [(HmacComponentKind.Method, string.Empty), (HmacComponentKind.Path, string.Empty)], request,
+            Array.Empty<byte>(), new HmacOptions { Separator = "|" }, DateTimeOffset.UnixEpoch, path: "/v1/orders"));
+        Assert.Contains("method component carries the configured separator", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PlainMethod_WithCustomSeparator_IsSigned()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "https://vendor.example/v1/orders");
+
+        var canonical = HmacSigner.BuildCanonicalString(
+            [(HmacComponentKind.Method, string.Empty), (HmacComponentKind.Path, string.Empty)], request,
+            Array.Empty<byte>(), new HmacOptions { Separator = "|" }, DateTimeOffset.UnixEpoch, path: "/v1/orders");
+        Assert.Equal("POST|/v1/orders", canonical);
+    }
 }

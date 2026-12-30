@@ -50,6 +50,40 @@ public sealed class SigningCredentialTests
     }
 
     [Fact]
+    public void JwtValidator_RejectsCertificatePasswordWithoutCertificate()
+    {
+        var options = ValidJwtOptions();
+        options.SigningCertificatePassword = "secret:pfx-password";
+
+        var failure = Assert.Single(new JwtAssertionOptionsValidator().Validate("c", options).Failures!);
+        Assert.Contains("SigningCertificatePassword", failure);
+        Assert.DoesNotContain("pfx-password", failure);
+    }
+
+    [Fact]
+    public void JwtValidator_AcceptsCertificatePasswordWithCertificate()
+    {
+        var options = ValidJwtOptions();
+        options.SigningKey = null;
+        options.SigningCertificate = "secret:cert";
+        options.SigningCertificatePassword = "secret:pfx-password";
+
+        Assert.True(new JwtAssertionOptionsValidator().Validate("c", options).Succeeded);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void JwtValidator_RejectsBlankKeyId(string keyId)
+    {
+        var options = ValidJwtOptions();
+        options.KeyId = keyId;
+
+        Assert.Contains("KeyId", Assert.Single(
+            new JwtAssertionOptionsValidator().Validate("c", options).Failures!));
+    }
+
+    [Fact]
     public void JwtValidator_RejectsRelativeEndpointAndNonPositiveLifetime()
     {
         var options = ValidJwtOptions();

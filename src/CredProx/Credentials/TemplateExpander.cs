@@ -54,6 +54,16 @@ public static class TemplateExpander
         return await ExpandSecretsAsync(withPartition, secrets, cancellationToken).ConfigureAwait(false);
     }
 
+    // For optional settings: an unset value stays unset rather than becoming "".
+    internal static async ValueTask<string?> ExpandOptionalAsync(
+        string? template,
+        string? partition,
+        ISecretAccessor secrets,
+        CancellationToken cancellationToken) =>
+        template is null
+            ? null
+            : await ExpandAsync(template, partition, secrets, cancellationToken).ConfigureAwait(false);
+
     private static string ExpandPartition(string template, string? partition)
     {
         if (!template.Contains(PartitionPlaceholder, StringComparison.Ordinal))

@@ -26,7 +26,7 @@ public sealed class ConfigLoadFailureRecipeTests : IDisposable
         {
             Directory.Delete(_dir, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // best effort on a temp dir
         }
@@ -41,16 +41,7 @@ public sealed class ConfigLoadFailureRecipeTests : IDisposable
         "},\"Secrets\":{" +
         string.Join(",", credentialNames.Select(n => $"\"secret:{n}\":\"v-{n}\"")) + "}}}";
 
-    /// <summary>
-    /// Writes atomically (temp file + rename) so the file watcher sees exactly one change
-    /// event carrying exactly the final content — no half-written reads.
-    /// </summary>
-    private void WriteConfigAtomically(string content)
-    {
-        var temp = ConfigPath + ".pending";
-        File.WriteAllText(temp, content);
-        File.Move(temp, ConfigPath, overwrite: true);
-    }
+    private void WriteConfigAtomically(string content) => WatchedFile.Replace(ConfigPath, content);
 
     // The README recipe verbatim, with a variant switch ONLY for the negative control.
     private static void ObserveConfigLoadFailures(

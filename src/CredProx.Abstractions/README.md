@@ -1,39 +1,12 @@
 # CredProx.Abstractions
 
-The plugin contract for [CredProx](https://github.com/GravLabs/cred-prox): the interfaces a
-credential-type plugin, secret source, preset source, partition source, audit sink or
-pipeline feature implements. This package has no dependencies beyond .NET and no
-implementation — implement it against a released `CredProx` and your plugin needs no
-fork of the library.
+The plugin contracts for [CredProx](https://github.com/GravLabs/cred-prox), the outbound
+credential broker for .NET built on YARP. Reference this package when you write a credential
+type, secret source, caller authenticator or pipeline feature for CredProx; an application
+host installs `CredProx` instead, which brings these contracts with it.
 
-The contract is versioned with the library and stable within a minor version (`0.x.*`);
-APIs marked `[Experimental]` may change before 1.0.
-
-## What you can build
-
-| Interface | You provide |
-|---|---|
-| `ICredentialProvider` | a new credential type (vendor auth flow) |
-| `ISecretSource` | a new secret store (vault, KMS, database) |
-| `IPresetSource` | vendor presets as data, without touching the library |
-| `IPartitionSource` | per-tenant/per-environment partitioning |
-| `IAuditSink` | where credential-use audit records go |
-| `IPipelineFeature` / `IRequestFeature` / `IResponseFeature` / `IConnectionFeature` | pipeline behaviour at a declared `Stage` |
-| `ITokenCache` | a distributed token cache backing |
-| `ICredentialHealthProbe` | vendor-specific health checking |
-
-Providers can also name an outcome precisely with the sealed signal exceptions:
-`InboundTokenRejectedException` becomes `401 credprox.inbound_token_invalid`, and
-`ConsentRequiredException(authorizeUrl)` becomes `401 credprox.consent_required` with the
-URL as the problem's `authorize_url` member — anything else is the generic
-`502 credprox.credential_unavailable`.
-
-## Start here
-
-This package registers nothing — it is contracts only; the registration calls live in
-`CredProx`. [`samples/CustomPlugin`](https://github.com/GravLabs/cred-prox/tree/main/samples/CustomPlugin)
-is a complete custom credential type in ~50 lines, registered explicitly and tested with
-the `CredProx.Testing` conformance suites — the template for community plugins.
+The package holds interfaces and their data types only, with no implementation and no
+dependency beyond the ASP.NET Core shared framework.
 
 ## Install
 
@@ -41,9 +14,56 @@ the `CredProx.Testing` conformance suites — the template for community plugins
 dotnet add package CredProx.Abstractions
 ```
 
-Reference it directly when you write your own plugin against the contract; an app
-host installs `CredProx` instead, which brings the contract with it.
+Targets `net10.0` and `net11.0`.
+
+## Register
+
+This package registers nothing. You implement a contract here and the host registers it
+with the calls in `CredProx`, for example a new credential type:
+
+```csharp
+// Your plugin: implements ICredentialProvider<VendorSessionOptions> from this package.
+builder.Services.AddCredProx(builder.Configuration)
+    .WithCredentialType<VendorSessionProvider, VendorSessionOptions>("VendorSession");
+```
+
+## What you can implement
+
+| Contract | You provide |
+|---|---|
+| `ICredentialProvider<TOptions>` | a credential type: how to obtain and attach a credential for a configured entry |
+| `ISecretSource` | a secret store that `secret:` references resolve against |
+| `ICallerAuthenticator`, `ICallerRegistryValidator`, `ICallerStore` | inbound caller authentication and checks over the caller registry |
+| `IPresetSource` | vendor presets as data |
+| `IPartitionSource` | per-tenant or per-environment credential partitioning |
+| `IAuditSink` | where credential-use audit records go |
+| `IPipelineFeature`, `IRequestFeature`, `IResponseFeature`, `IConnectionFeature` | behaviour on each proxied request at a declared `Stage` |
+| `ITokenCache` | a token cache backing, for example a distributed one |
+| `ICredentialHealthProbe` | a vendor-specific credential health check |
+
+A provider can signal a precise outcome with the sealed exceptions:
+`InboundTokenRejectedException` becomes `401 credprox.inbound_token_invalid`, and
+`ConsentRequiredException(authorizeUrl)` becomes `401 credprox.consent_required` with the URL
+in the problem's `authorize_url` member. Any other failure is
+`502 credprox.credential_unavailable`.
+
+## Configuration
+
+This package reads no configuration. A credential type's options bind from its entry under
+`CredProx:Credentials:<name>`, selected by `Type`; see the
+[configuration reference](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/configuration.md).
+
+## Documentation
+
+- [Extending CredProx](https://github.com/GravLabs/cred-prox/blob/main/docs/extending.md)
+- [`CustomPlugin` sample](https://github.com/GravLabs/cred-prox/tree/main/samples/CustomPlugin):
+  a complete credential type, registered and tested with the `CredProx.Testing` conformance
+  suites
+- [Error codes](https://github.com/GravLabs/cred-prox/blob/main/docs/reference/errors.md)
+
+The contracts are versioned with the library and stable within a minor version (`0.x.*`);
+APIs marked `[Experimental]` may change before 1.0.
 
 ## License
 
-MIT
+MIT. See [LICENSE](https://github.com/GravLabs/cred-prox/blob/main/LICENSE).

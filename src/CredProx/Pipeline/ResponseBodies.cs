@@ -37,9 +37,9 @@ internal static class ResponseBodies
 
     /// <summary>
     /// Whether the media type is text-like enough that byte-level rewriting cannot
-    /// mangle it: <c>text/*</c>, the structured text types, and the <c>+json</c> /
-    /// <c>+xml</c> / <c>+javascript</c> suffixed forms. Everything else — including a
-    /// missing content type — is left byte-identical.
+    /// mangle it: <c>text/*</c>, the structured text types, every JSON shape
+    /// (<see cref="IsJsonLike"/>) and the <c>+xml</c> / <c>+javascript</c> suffixed
+    /// forms. Everything else — including a missing content type — is left byte-identical.
     /// </summary>
     internal static bool IsTextLike(MediaTypeHeaderValue? contentType)
     {
@@ -53,57 +53,84 @@ internal static class ResponseBodies
             return true;
         }
 
-        var separator = mediaType.IndexOf('/');
-        if (separator < 0)
+        var subtype = Subtype(mediaType);
+        if (subtype.IsEmpty)
         {
             return false;
         }
 
-        var subtype = mediaType[(separator + 1)..];
-        if (subtype.EndsWith("+json", StringComparison.OrdinalIgnoreCase)
+        if (IsJsonSubtype(subtype)
             || subtype.EndsWith("+xml", StringComparison.OrdinalIgnoreCase)
             || subtype.EndsWith("+javascript", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        return subtype.Equals("json", StringComparison.OrdinalIgnoreCase)
-            || subtype.Equals("xml", StringComparison.OrdinalIgnoreCase)
-            || subtype.Equals("xhtml+xml", StringComparison.OrdinalIgnoreCase)
+        return subtype.Equals("xml", StringComparison.OrdinalIgnoreCase)
             || subtype.Equals("javascript", StringComparison.OrdinalIgnoreCase)
             || subtype.Equals("x-javascript", StringComparison.OrdinalIgnoreCase)
             || subtype.Equals("ecmascript", StringComparison.OrdinalIgnoreCase)
             || subtype.Equals("x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
             || subtype.Equals("yaml", StringComparison.OrdinalIgnoreCase)
-            || subtype.Equals("x-yaml", StringComparison.OrdinalIgnoreCase)
-            || subtype.Equals("ndjson", StringComparison.OrdinalIgnoreCase)
-            || subtype.Equals("x-ndjson", StringComparison.OrdinalIgnoreCase);
+            || subtype.Equals("x-yaml", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
-    /// Whether the media type is a JSON shape: <c>json</c> as the subtype or its
-    /// suffix (<c>+json</c>, ndjson and the vendor variants). Only these bodies open
-    /// the scrubber's escaped-echo matcher — the <c>\uXXXX</c> rendering is JSON's
-    /// and every other text body keeps the plain byte path untouched.
+    /// Whether the media type is a JSON shape: a subtype that names <c>json</c> anywhere —
+    /// <c>json</c> itself, the <c>+json</c> suffix, ndjson and jsonl, <c>json-seq</c> and
+    /// vendor forms such as <c>x-amz-json-1.1</c>. Only these bodies open the scrubber's
+    /// escaped-echo matcher — the <c>\uXXXX</c> rendering is JSON's.
     /// </summary>
-    internal static bool IsJsonLike(MediaTypeHeaderValue? contentType)
+    internal static bool IsJsonLike(MediaTypeHeaderValue? contentType) =>
+        contentType?.MediaType is { Length: > 0 } mediaType
+        && Subtype(mediaType) is { IsEmpty: false } subtype
+        && IsJsonSubtype(subtype);
+
+    /// <summary>
+    /// The encoding the scrubber reads an echo back through for this media type: JSON
+    /// escapes for a JSON shape (<see cref="IsJsonLike"/>), character references for HTML
+    /// and XML (<c>text/html</c>, <c>xml</c> and the <c>+xml</c> suffix), and raw bytes
+    /// for every other body.
+    /// </summary>
+    internal static EchoEscaping EchoEscapingOf(MediaTypeHeaderValue? contentType)
     {
+        if (IsJsonLike(contentType))
+        {
+            return EchoEscaping.Json;
+        }
+
         if (contentType?.MediaType is not { Length: > 0 } mediaType)
         {
-            return false;
+            return EchoEscaping.None;
         }
 
-        var separator = mediaType.IndexOf('/');
-        if (separator < 0)
+        var subtype = Subtype(mediaType);
+        if (subtype.IsEmpty)
         {
-            return false;
+            return EchoEscaping.None;
         }
 
-        var subtype = mediaType[(separator + 1)..];
-        // A media type carries no parameters here (MediaTypeHeaderValue.MediaType is
-        // the bare type), so a plain suffix test is exact.
-        return subtype.EndsWith("json", StringComparison.OrdinalIgnoreCase);
+        return subtype.Equals("html", StringComparison.OrdinalIgnoreCase)
+            || subtype.Equals("xml", StringComparison.OrdinalIgnoreCase)
+            || subtype.EndsWith("+xml", StringComparison.OrdinalIgnoreCase)
+            ? EchoEscaping.Html
+            : EchoEscaping.None;
     }
+
+    // A media type carries no parameters here (MediaTypeHeaderValue.MediaType is the bare
+    // type), so the subtype is everything after the slash.
+    // A span, not a substring: every caller only compares, and the scrub path asks
+    // for the subtype twice per response — a string here would allocate per request.
+    private static ReadOnlySpan<char> Subtype(string mediaType)
+    {
+        var separator = mediaType.IndexOf('/');
+        return separator < 0 ? [] : mediaType.AsSpan(separator + 1);
+    }
+
+    // Vendors name JSON variants freely (x-amz-json-1.1, json-seq, jsonl), so any subtype
+    // naming json is one: reading a non-JSON body as text costs only a scan.
+    private static bool IsJsonSubtype(ReadOnlySpan<char> subtype) =>
+        subtype.Contains("json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a declared charset is one a UTF-8 reader decodes without loss: absent
@@ -173,10 +200,22 @@ internal static class ResponseBodies
         return Decoding.Chained;
     }
 
+    /// <summary>
+    /// Whether a body in this content coding can be read: <c>identity</c> or a coding with
+    /// a decoder here. The outbound <c>Accept-Encoding</c> narrowing offers only these.
+    /// </summary>
+    internal static bool IsDecodable(string coding)
+    {
+        ArgumentNullException.ThrowIfNull(coding);
+        return coding.Trim().Equals("identity", StringComparison.OrdinalIgnoreCase) || CreateDecoder(coding) is not null;
+    }
+
+    // The "deflate" content coding is the zlib format (RFC 9110 section 8.4.1.2): a zlib
+    // header and checksum around the raw deflate data, so it reads through ZLibStream.
     private static Func<Stream, Stream>? CreateDecoder(string encoding) => encoding.Trim().ToLowerInvariant() switch
     {
         "gzip" or "x-gzip" => stream => new GZipStream(stream, CompressionMode.Decompress),
-        "deflate" => stream => new DeflateStream(stream, CompressionMode.Decompress),
+        "deflate" => stream => new ZLibStream(stream, CompressionMode.Decompress),
         "br" => stream => new BrotliStream(stream, CompressionMode.Decompress),
         _ => null,
     };

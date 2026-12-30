@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -68,6 +66,14 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
     // Direct-JWKS refresh window; a key-not-found rejection also evicts the entry so the
     // next request refetches (rotation self-heals within one request).
     private static readonly TimeSpan JwksRefreshInterval = TimeSpan.FromMinutes(15);
+
+    // The shortest time between two key-not-found evictions of one key set. Anyone can send
+    // a token with a made-up kid, so without it every such token would cost a JWKS fetch;
+    // the first one after a quiet spell still evicts, so a real rotation heals at once.
+    // Five minutes matches the identity-model refresh interval that throttles Authority mode.
+    internal static readonly TimeSpan JwksForcedRefreshInterval = TimeSpan.FromMinutes(5);
+
+    private readonly ConcurrentDictionary<(string Url, bool RequireHttps), DateTimeOffset> _jwksEvictedAt = new();
 
     private sealed record CachedKeys(IList<SecurityKey> Keys, DateTimeOffset FetchedAt);
 
@@ -153,7 +159,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         string inbound,
         CancellationToken cancellationToken)
     {
-        var audience = await ExpandRequired(options.InboundAudience!, context.Partition, secrets, cancellationToken)
+        var audience = await TemplateExpander.ExpandAsync(options.InboundAudience!, context.Partition, secrets, cancellationToken)
             .ConfigureAwait(false);
 
         IEnumerable<SecurityKey>? signingKeys;
@@ -162,7 +168,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         ConfigurationManager<OpenIdConnectConfiguration>? oidcManager = null;
         if (!string.IsNullOrEmpty(options.Authority))
         {
-            var authority = await ExpandRequired(options.Authority!, context.Partition, secrets, cancellationToken)
+            var authority = await TemplateExpander.ExpandAsync(options.Authority!, context.Partition, secrets, cancellationToken)
                 .ConfigureAwait(false);
             var manager = CreateOidcManager(authority, options.Connection, options.RequireHttpsMetadata);
             oidcManager = (ConfigurationManager<OpenIdConnectConfiguration>)manager;
@@ -172,7 +178,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         }
         else
         {
-            directJwksUri = await ExpandRequired(options.JwksUri!, context.Partition, secrets, cancellationToken)
+            directJwksUri = await TemplateExpander.ExpandAsync(options.JwksUri!, context.Partition, secrets, cancellationToken)
                 .ConfigureAwait(false);
             signingKeys = await GetDirectKeysAsync(directJwksUri, options, forceRefresh: false, cancellationToken)
                 .ConfigureAwait(false);
@@ -195,8 +201,15 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
         if (!result.IsValid && directJwksUri is not null && result.Exception is SecurityTokenSignatureKeyNotFoundException)
         {
             // A key-not-found in direct-JWKS mode is usually rotation: evict so the next
-            // request refetches. The reported kind is still "signature" for this request.
-            _directJwks.TryRemove((directJwksUri, options.RequireHttpsMetadata), out _);
+            // request refetches, at most once per cool-down. The reported kind is still
+            // "signature" for this request.
+            var cacheKey = (directJwksUri, options.RequireHttpsMetadata);
+            var now = _time.GetUtcNow();
+            if (now - _jwksEvictedAt.GetValueOrDefault(cacheKey, DateTimeOffset.MinValue) >= JwksForcedRefreshInterval)
+            {
+                _jwksEvictedAt[cacheKey] = now;
+                _directJwks.TryRemove(cacheKey, out _);
+            }
         }
 
         if (!result.IsValid && oidcManager is not null && result.Exception is SecurityTokenSignatureKeyNotFoundException)
@@ -337,7 +350,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
 
         if (options.RequestedAudience is { Length: > 0 })
         {
-            var requestedAudience = await ExpandRequired(options.RequestedAudience, partition, secrets, cancellationToken)
+            var requestedAudience = await TemplateExpander.ExpandAsync(options.RequestedAudience, partition, secrets, cancellationToken)
                 .ConfigureAwait(false);
             // RFC 8693 names this parameter `audience` (Keycloak rejects `aud`).
             form.Add(new KeyValuePair<string, string>("audience", requestedAudience));
@@ -350,33 +363,20 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
 
         if (options.Scope is { Length: > 0 })
         {
-            var scope = await ExpandRequired(options.Scope, partition, secrets, cancellationToken).ConfigureAwait(false);
+            var scope = await TemplateExpander.ExpandAsync(options.Scope, partition, secrets, cancellationToken).ConfigureAwait(false);
             form.Add(new KeyValuePair<string, string>("scope", scope));
         }
 
-        var clientId = await ExpandRequired(options.ClientId!, partition, secrets, cancellationToken).ConfigureAwait(false);
-        var clientSecret = await Expand(options.ClientSecret, partition, secrets, cancellationToken)
+        var clientId = await TemplateExpander.ExpandAsync(options.ClientId!, partition, secrets, cancellationToken).ConfigureAwait(false);
+        var clientSecret = await TemplateExpander.ExpandOptionalAsync(options.ClientSecret, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
 
-        if (options.ClientAuthentication == OAuthClientAuthentication.BasicHeader)
-        {
-            // RFC 6749 §2.3.1: both halves are form-encoded before the colon.
-            var pair = Encoding.UTF8.GetBytes(
-                $"{Uri.EscapeDataString(clientId ?? string.Empty)}:{Uri.EscapeDataString(clientSecret ?? string.Empty)}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(pair));
-        }
-        else
-        {
-            if (clientId is not null)
-            {
-                form.Add(new KeyValuePair<string, string>("client_id", clientId));
-            }
-
-            if (clientSecret is not null)
-            {
-                form.Add(new KeyValuePair<string, string>("client_secret", clientSecret));
-            }
-        }
+        ClientAuthentication.Apply(
+            request,
+            form,
+            options.ClientAuthentication == OAuthClientAuthentication.BasicHeader,
+            clientId,
+            clientSecret);
 
         request.Content = new FormUrlEncodedContent(form);
 
@@ -422,11 +422,11 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
     {
         if (!string.IsNullOrEmpty(options.TokenEndpoint))
         {
-            return await ExpandRequired(options.TokenEndpoint, partition, secrets, cancellationToken).ConfigureAwait(false);
+            return await TemplateExpander.ExpandAsync(options.TokenEndpoint, partition, secrets, cancellationToken).ConfigureAwait(false);
         }
 
         // Authority mode: the discovered token_endpoint.
-        var authority = await ExpandRequired(options.Authority!, partition, secrets, cancellationToken)
+        var authority = await TemplateExpander.ExpandAsync(options.Authority!, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
         var manager = CreateOidcManager(authority, options.Connection, options.RequireHttpsMetadata);
         var oidc = await GetConfigurationAsync(manager, "authority", cancellationToken).ConfigureAwait(false);
@@ -474,24 +474,6 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
             throw new InvalidOperationException($"The token-exchange {what} could not be retrieved: {ex.Message}", ex);
         }
     }
-
-    private static async ValueTask<string?> Expand(
-        string? template,
-        string? partition,
-        ISecretAccessor secrets,
-        CancellationToken cancellationToken)
-        => template is null
-            ? null
-            : await TemplateExpander.ExpandAsync(template, partition, secrets, cancellationToken).ConfigureAwait(false);
-
-    // For fields the startup validator guarantees non-empty; the expander itself never
-    // returns null for a non-null template.
-    private static async ValueTask<string> ExpandRequired(
-        string template,
-        string? partition,
-        ISecretAccessor secrets,
-        CancellationToken cancellationToken)
-        => await TemplateExpander.ExpandAsync(template, partition, secrets, cancellationToken).ConfigureAwait(false);
 
     // Every option that decides which token the vendor issues, or whose subject it
     // belongs to: the inbound validation settings decide whose "sub" a cached entry is

@@ -130,6 +130,6 @@ public sealed class OperationAllowListFeature(CallerRegistryProvider registryPro
     }
 
     private static ValueTask AbortAsync(CredProxRequestState state) => state.AbortAsync(
-        StatusCodes.Status403Forbidden, "credprox.operation_not_allowed",
+        StatusCodes.Status403Forbidden, ProblemCodes.OperationNotAllowed,
         "The caller is not allowed this operation.");
 }

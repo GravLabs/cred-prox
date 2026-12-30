@@ -3,8 +3,6 @@ using CredProx;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -425,22 +423,3 @@ public static class CredProxServiceCollectionExtensions
         return services;
     }
 }
-
-/// <summary>
-/// Registration marker for <see cref="CredProxServiceCollectionExtensions.AddCredProx"/>:
-/// its presence means the core defaults are registered, so a repeated call is a no-op.
-/// It carries the configuration pass the host handed the entry — the reverse-proxy leg
-/// reads it back from here, because a web host's own IConfiguration registration (by
-/// factory) gives the leg nothing to read at registration time.
-/// Internal: no public surface, and hosts never resolve it.
-/// </summary>
-internal sealed record CoreDefaultsRegistered(IConfiguration Configuration);
-
-/// <summary>Marker: the caller-key machinery registered itself — either through this
-/// assembly's entry scan or an explicit <c>AddCredProxCallerAuthentication</c>
-/// call; whichever runs first wins, the second is a no-op.</summary>
-internal sealed class CallerKeyMachineryRegistered;
-
-/// <summary>Marker: the shared <c>credprox-token</c> named client is configured; a second
-/// pass must not stack a second primary-handler chain onto the same client.</summary>
-internal sealed class TokenClientConfigured;

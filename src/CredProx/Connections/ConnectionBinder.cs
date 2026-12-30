@@ -169,7 +169,13 @@ internal sealed class ConnectionBinder
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            errors.Add($"The connection '{name}' could not load its ClientCertificate: {ex.Message}");
+            // The loader's text can carry the certificate itself when ClientCertificate is a
+            // literal (PEM or base64 PKCS#12), and a secret source's text is its own: the
+            // error names the failure kind and a secret reference, never the message.
+            var reference = certificateReference.StartsWith(SecretReferences.Prefix, StringComparison.Ordinal)
+                ? $" '{certificateReference}'"
+                : string.Empty;
+            errors.Add($"The connection '{name}' could not load its ClientCertificate{reference} ({ex.GetType().Name}).");
             return false;
         }
 

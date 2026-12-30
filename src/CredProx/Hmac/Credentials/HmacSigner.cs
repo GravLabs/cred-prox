@@ -80,8 +80,9 @@ internal static class HmacSigner
             // canonicalize to ONE string, and the signature then no longer says which
             // request it covers. The canonical form is not escaped — the vendor computes
             // the same join, and escaping would break every signature — so the ambiguous
-            // case is refused instead. Only caller-carried components are checked:
-            // method, timestamp and bodyHash are fixed-form derivations, not smugglable
+            // case is refused instead. Only caller-carried components are checked, the
+            // method among them (an extension method is any token, so "GET|/x" is one);
+            // timestamp and bodyHash are fixed-form derivations, not smugglable
             // bytes; an empty separator does not "join nothing" — string.Join("")
             // concatenates the parts outright, so no boundary byte exists at all.
             // It stays accepted for vendor concatenation schemes; the startup
@@ -106,11 +107,14 @@ internal static class HmacSigner
                     }
 
                     break;
-                case HmacComponentKind.Path or HmacComponentKind.Query
+                case HmacComponentKind.Method or HmacComponentKind.Path or HmacComponentKind.Query
                     when options.Separator.Length > 0 && part.Contains(options.Separator, StringComparison.Ordinal):
-                    throw Ambiguous(kind == HmacComponentKind.Path
-                        ? "path component carries the configured separator"
-                        : "query component carries the configured separator");
+                    throw Ambiguous(kind switch
+                    {
+                        HmacComponentKind.Method => "method component carries the configured separator",
+                        HmacComponentKind.Path => "path component carries the configured separator",
+                        _ => "query component carries the configured separator",
+                    });
             }
 
             parts.Add(part);
@@ -217,14 +221,4 @@ internal static class HmacSigner
         HmacSignatureEncoding.Base64 => Convert.ToBase64String(bytes),
         _ => throw new InvalidOperationException($"Unsupported signature encoding '{encoding}'."),
     };
-}
-
-internal enum HmacComponentKind
-{
-    Method,
-    Path,
-    Query,
-    Timestamp,
-    BodyHash,
-    Header,
 }

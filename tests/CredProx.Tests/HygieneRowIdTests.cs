@@ -28,7 +28,7 @@ public class HygieneRowIdTests
 {
     private static readonly Regex Pattern = new(@"qitem-[0-9a-z]", RegexOptions.Compiled);
     private static readonly string[] ScannedExtensions =
-        [".cs", ".sh", ".md", ".yml", ".yaml", ".json", ".props", ".csproj", ".slnx",
+        [".cs", ".sh", ".ps1", ".md", ".yml", ".yaml", ".json", ".props", ".csproj", ".slnx",
          ".txt", ".xml", ".conf", ".config", ".py", ".js", ".tmpl"];
     private static string FindRepoRoot()
     {

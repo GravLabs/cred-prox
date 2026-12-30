@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:ff79ce00-3b80-4c7d-94df-5e8df4a4b049",
+  "serialNumber": "urn:uuid:54d3c691-94bf-48c2-9748-f0770b7126d3",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-30T09:36:54Z",
+    "timestamp": "2026-12-30T20:23:33Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Operations@0.21.0",
+      "bom-ref": "CredProx.Operations@0.22.0",
       "name": "CredProx.Operations",
-      "version": "0.21.0"
+      "version": "0.22.0"
     }
   },
   "components": [
@@ -2506,7 +2506,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Operations@0.21.0",
+      "ref": "CredProx.Operations@0.22.0",
       "dependsOn": [
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",

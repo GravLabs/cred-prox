@@ -1,99 +1,75 @@
-# Live testing (on demand, local only)
+# Live testing
 
-Live tests run a sample host **as shipped** against the real vendor, from your own
-machine, when you choose to. They never run in CI and never run with a plain
-`dotnet test CredProx.slnx` — the project `tests/CredProx.LiveTests` is kept out of
-the solution the same way the vendor stub projects are, and guard cells in
-`CredProx.Tests` fail CI if that ever changes. Run evidence lands in
-`docs/project/live-validation-report.md` when a run happens.
+Live tests run a shipped sample against the real vendor, to show that a configuration
+works outside the offline stand-ins. They are opt-in: you run them from your own
+machine, with your own accounts, and some of them cost money. They never run in CI or
+in a plain `dotnet test CredProx.slnx`; the `tests/CredProx.LiveTests` project is kept
+out of the solution, and a test fails the build if that changes.
 
-## One command
+## Running a live test
 
 ```bash
-./scripts/live-run.sh githubapp
-./scripts/live-run.sh aigateway
-./scripts/live-run.sh graph
-./scripts/live-run.sh agenttokens
-./scripts/live-run.sh aca
+./scripts/live-run.sh <run>
 ```
 
-Exit codes: **PASS 0**, **FAIL 1**, **SKIP or refused 2**. A run is vendor-scoped:
-running one vendor never executes the other vendor's live cell, so filling one
-vendor's file can never spend or touch the other — and it is doubly enforced
-inside the cells: `scripts/live-run.sh` exports `CREDPROX_LIVE_VENDOR` for its
-own leg only, and every live attribute requires it to name its own vendor, so a
-plain `dotnet test` of the live project skips every live cell even when the env
-file or leftover scratch is present. An aigateway run still starts the
-GitHubApp sample against its local stand-in for the shared offline legs; that makes no
-GitHub traffic. The graph run carries a real lifecycle: `scripts/live-graph-app.sh`
-creates one Entra app registration (plus its service principal and one 30-day
-secret, held only in a mode-600 scratch file), the run uses it, and destroy deletes
-it again on every exit path — the destroy's read-back (zero apps, zero service
-principals) decides whether the run may PASS. The agenttokens run mirrors that
-discipline with `scripts/live-agenttokens-app.sh`: three app registrations (one
-resource app carrying an `api://` identifier and two application roles,
-`docs-read` and `model-call`, both assigned to both client apps, whose 30-day
-secrets are piped straight into the mode-600 scratch handoff), and the same
-destroy read-back over all three names plus zero leftover app-role values
-gating the PASS. The agenttokens and foundrylocal runs share this one lifecycle
-script and scratch, so they never run at the same time: create refuses while the
-scratch's `resource-audience.txt` handoff already exists, and destroy removes
-the scratch. The aca
-run drives `scripts/live-m46-aca.sh` end to end: apply creates the resource set
-(resource group, Key Vault, two user-assigned identities, container apps environment,
-registry) and resolves every role id from the API at run time, material writes the
-run's three vault secrets from mode-600 scratch files only, push builds and pushes
-three images with docker and reads back each pushed digest, deploy attaches the
-identities before applying each spec and refuses on any identity or digest read-back
-mismatch, verify starts one acacheck job whose C-lines decide, and destroy deletes
-everything back to the resource group on every exit path with poll-to-gone read-backs.
-Its live leg is script-driven — the app serves internal ingress only, so no test
-process can reach it (disclosed; the offline proofs are canned-az and a loopback cell).
-The azureopenai run creates and destroys its OWN resource (the standing-resource
-form was removed on 2026-11-24 at the owner's choice): under the go-ahead flag,
-`scripts/live-m52-aoai.sh` creates a dedicated resource group, an Azure OpenAI
-account with local (key) auth disabled, one small chat deployment, and grants
-"Cognitive Services OpenAI User" to the signed-in `az` principal at the account
-scope; the runner polls the created endpoint until the role is live — bounded,
-with the deadline printed — then exports the run's endpoint and deployment to
-the test process, and on every exit path destroys the group again with
-read-backs (group gone; the soft-deleted account purged and its absence read
-back from the soft-deleted list — the read-back, not the verb's exit, is the
-verdict; role assignments zero — an unresolvable scope prints
-SKIPPED, explicitly NOT a confirmed zero, rather than claim a zero it never
-measured). A run only ever touches a resource group it created itself: the
-fixed group name must be FREE — if it already exists, `create` refuses before
-any write and names how to clear it, and `destroy` deletes only the group its
-own scratch recorded, never the fixed name as a guess (no recorded group means
-a SKIPPED group read-back and a non-zero exit, not a sweep). If a group of
-that name is a leftover from an earlier run whose handoff was lost, the owner
-confirms by hand that it holds only `credprox-m52` resources and deletes it
-themselves; the script never deletes a group it did not create. Only names come
-from `live.env` — location, model, model version, account SKU,
-deployment SKU; the run mints the account name `credprox-m52-<6 hex>` itself, because the
-account name and its DNS subdomain are global namespaces. The zero-billable run
-needs neither `az` nor `curl`: the create, the authenticated role-wait probe
-and both those gates belong to the armed leg, and the single tiny chat spends
-only under `CREDPROX_M52_BILLABLE=1`.
-Every outward step (create, destroy,
-deploy) is live, billable and runs on the maintainer's own credentials, so it belongs to the
-maintainer; everyone else proves only the offline legs. The PASS line names what was
-observed — for githubapp the exchange count, cache hits and the two forwarded
-calls and their 200s; for aigateway the forwarded models call, its 200 and the two
-refusal statuses; for graph the two credential styles' Graph statuses; for
-agenttokens the mapped caller's 200 and the unconfigured client's 401 (plus the
-real agent round-trip when the billable opt-in is on); for aca the
-acacheck pass count and the job status; for azureopenai the caller's 200 on the
-admitted deployment with its usage counts, and the 403 on the deployment its rule
-does not admit — and never
-contains an App id, installation id, token, caller key, repository name, or tenant
-or subscription id.
+| Run | Sample | What the run creates and removes | Billable |
+|---|---|---|---|
+| `githubapp` | GitHubApp | nothing | no |
+| `aigateway` | AiGateway, pointed at Anthropic | nothing | no (the models list only) |
+| `graph` | MicrosoftGraph | one Entra app registration with a 30-day secret | no |
+| `agenttokens` | AgentTokens | three Entra app registrations with app roles and secrets | only with `CREDPROX_M53_BILLABLE=1` |
+| `foundrylocal` | FoundryLocalAgent (and FoundryLocalCloud for the billable leg) | shares the agenttokens apps; needs a local model server | only with `CREDPROX_M54_BILLABLE=1` |
+| `aca` | AzureContainerApps | a resource group with Key Vault, two identities, a Container Apps environment and a registry | yes, for the minutes it exists |
+| `azureopenai` | AzureOpenAI | a resource group with an Azure OpenAI account and one small chat deployment | only with `CREDPROX_M52_BILLABLE=1` |
+| `google` | Google | nothing | no |
+| `openai` | OpenAI | nothing | only with `CREDPROX_M56_BILLABLE=1` (two small chat calls) |
+
+The exit code is **0** for PASS, **1** for FAIL and **2** for SKIP or a refused run. The
+PASS line names what was observed, for example the exchange count and the statuses of
+the forwarded calls. It never contains an app id, installation id, token, caller key,
+repository name, tenant id or subscription id.
+
+### Safety rules
+
+- **One vendor per run.** `scripts/live-run.sh` sets `CREDPROX_LIVE_VENDOR` for the
+  run, and each live test runs only when it names its own vendor. A plain `dotnet test`
+  of the live project skips every live test. An `aigateway` run also starts the
+  GitHubApp sample against its local stand-in for shared offline checks; that makes no
+  GitHub calls.
+- **A run deletes what it creates, and checks.** The Entra runs
+  (`scripts/live-graph-app.sh`, `scripts/live-agenttokens-app.sh`) and the Azure runs
+  (`scripts/live-m46-aca.sh`, `scripts/live-m52-aoai.sh`) delete everything they
+  created on every exit path, including failures. Then they read back that nothing is
+  left: no app registrations, service principals, app-role values, role assignments,
+  resource group or soft-deleted account. Any leftover fails the run.
+- **Run-created secrets never leave a mode-600 scratch file.** They are piped there
+  directly and never printed.
+- **A run never touches resources it did not create.** The `azureopenai` run refuses to
+  start if its fixed resource-group name already exists, and its destroy step deletes
+  only the group its own scratch file recorded. If a group of that name is left over
+  from an interrupted run, check that it holds only `credprox-m52` resources and delete
+  it yourself. The run creates its account name (`credprox-m52-<6 hex>`) itself,
+  because account names are global.
+- **`agenttokens` and `foundrylocal` cannot run at the same time.** They share one
+  lifecycle script and scratch directory; the create step refuses while the other
+  run's scratch exists.
+- **The `aca` run is driven by its script.** The app has internal ingress only, so no
+  test process can reach it. The script deploys, runs an in-cluster check job and
+  reads the job's result. Offline tests cover the same checks against a canned `az`
+  and on loopback.
+- **A leak scan runs over every log.** The runner and the tests scan the host log and
+  the test output for every loaded secret, every run-created secret and token shapes.
+  A match fails the run and names the kind of secret, never its value.
+
+Only the person who owns the accounts should run the live legs: every create, deploy
+and destroy step acts on real accounts and may bill them. Anyone can run the offline
+legs (see the last section).
 
 ## Secrets: one central file, mode 600
 
-Every live vendor reads ONE machine-local file: `~/.config/credprox-live/live.env`,
-mode **exactly 600** (the runner refuses any other mode). Flat `KEY=VALUE` lines,
-`#` comments. Variable names only — never commit this file, never paste it anywhere:
+Every live run reads one file on your machine: `~/.config/credprox-live/live.env`,
+with mode **exactly 600** (the runner refuses any other mode). It holds `KEY=VALUE`
+lines and `#` comments. Never commit this file or paste it anywhere. The variables:
 
 | Variable | Vendor(s) | What it is |
 |---|---|---|
@@ -109,7 +85,7 @@ mode **exactly 600** (the runner refuses any other mode). Flat `KEY=VALUE` lines
 | `AZURE_OPENAI_MODEL` | azureopenai | the chat model the run deploys (e.g. `gpt-4o`) |
 | `AZURE_OPENAI_MODEL_VERSION` | azureopenai | the exact model version to deploy (e.g. `2024-11-20`) |
 | `AZURE_OPENAI_SKU` | azureopenai | the account SKU the run creates (e.g. `s0`) |
-| `AZURE_OPENAI_DEPLOYMENT_SKU` | azureopenai | the deployment SKU tier the run requests for its chat deployment (e.g. `Standard`; the tier choice and its trade-off are in `docs/azureopenai-notes.md`) |
+| `AZURE_OPENAI_DEPLOYMENT_SKU` | azureopenai | the deployment SKU tier the run requests for its chat deployment (e.g. `Standard`; the tier choice and its trade-off are in [azureopenai-notes.md](project/azureopenai-notes.md)) |
 | `CREDPROX_M52_BILLABLE` | azureopenai | set to `1` to arm the whole billable run: create the resource, spend one tiny chat through it, destroy it again; absent or any other value creates nothing and skips the chat |
 | `CREDPROX_M52_AOAI_ROLE_WAIT_SECONDS` | azureopenai | OPTIONAL: how long the armed run waits for its role assignment to go live on the created endpoint (default 300); must be a positive whole number of seconds or the run refuses |
 | `CREDPROX_M52_AOAI_PURGE_WAIT_SECONDS` | azureopenai | OPTIONAL: how long destroy polls the soft-deleted list for the run's account name to go absent (default 300); must be a positive whole number of seconds or destroy refuses before issuing any write |
@@ -120,26 +96,22 @@ mode **exactly 600** (the runner refuses any other mode). Flat `KEY=VALUE` lines
 | `CREDPROX_M56_BILLABLE` | openai | `1` arms the billable chat+stream cell (2 calls); else skips |
 | `OPENAI_CHAT_MODEL` | openai | OPTIONAL model id; overrides run-time choice (not a secret) |
 
-A file holding only some vendors' variables is normal, not an error: each run
-SKIPs listing its own missing names and says nothing about the rest. Vendor
-isolation stays: a vendor's run sees only its own variables — another vendor's
-line in this file never reaches its test process. The only exceptions are the
-opt-in billable extras: agenttokens children receive `ANTHROPIC_API_KEY` and
-`CREDPROX_M53_BILLABLE` as well when set, and foundrylocal children receive
-`CREDPROX_M54_BILLABLE` and `ANTHROPIC_API_KEY` — but only together and only
-when `CREDPROX_M54_BILLABLE=1`, so a stray key can never arm a billable call;
-azureopenai armed runs hand their children `CREDPROX_M52_BILLABLE` plus the endpoint
-and deployment THE RUN CREATED (runner-exported from the scratch handoff) — a stray
-`AZURE_OPENAI_ENDPOINT` or `AZURE_OPENAI_DEPLOYMENT` sitting in the file is simply
-ignored, the standing-resource form is gone — and openai children receive
-`CREDPROX_M56_BILLABLE` only inside an openai run and only when this file carries it
-set to `1`, so a stray value can never arm a billable chat, plus the OPTIONAL
-`OPENAI_CHAT_MODEL` when this file carries it (again only inside an openai run;
-a plain name, and the chat cell's outright override of its run-time model choice);
-and the runner's leak scan
-covers the loaded values of every secret variable present, whoever put it there.
-Old per-vendor files are no longer read; if one still sits beside the central
-file, the runner names it once and says it is ignored, never echoing its content.
+The file may hold variables for only some runs. A run with missing variables SKIPs
+and lists the names it needs. Each run passes only its own variables to its test
+process, with these additions:
+
+- `agenttokens` also passes `ANTHROPIC_API_KEY` and `CREDPROX_M53_BILLABLE` when set.
+- `foundrylocal` passes `CREDPROX_M54_BILLABLE` and `ANTHROPIC_API_KEY` together, and
+  only when `CREDPROX_M54_BILLABLE=1`.
+- `azureopenai`, when armed, passes `CREDPROX_M52_BILLABLE` and the endpoint and
+  deployment the run created. An `AZURE_OPENAI_ENDPOINT` or `AZURE_OPENAI_DEPLOYMENT`
+  in the file is ignored.
+- `openai` passes `CREDPROX_M56_BILLABLE` only when it is `1`, and `OPENAI_CHAT_MODEL`
+  when set.
+
+A stray value therefore never arms a billable call. The leak scan covers every secret
+variable in the file, whichever run it belongs to. Older per-vendor files are not
+read; if one is still present, the runner says once that it is ignored.
 
 The one command that fills the file (hidden prompts; Enter keeps a value as it is):
 
@@ -149,17 +121,14 @@ The one command that fills the file (hidden prompts; Enter keeps a value as it i
 ```
 
 The GitHub App private key is taken as a PEM file path and stored base64 on one
-line; the Anthropic key is asked for with `read -rsp`, so it shows on no command
-line and stays out of your shell history; `TENANT_ID` can be read from your
-(read-only) az sign-in instead of typed. A tenant id is not a secret, but it
-follows the same file discipline, and the graph run's client id and secret, the
-agenttokens run's apps and secrets, and the aca run's vault material are NOT in
-this file — each run creates them and deletes them again. The agenttokens billable
-leg, on the other hand, reads its API key and its opt-in flag from this file like
-every other live variable.
+line. API keys are read with `read -rsp`, so they appear on no command line and stay
+out of your shell history. `TENANT_ID` can be read from your `az` sign-in instead of
+typed. The graph run's client id and secret, the agenttokens run's apps and secrets,
+and the aca run's vault material are not in this file: each run creates them and
+deletes them again.
 
-Or build the file by hand — the `umask` makes it owner-only as it is created,
-`read -rsp` hides the key, and the final `chmod` is explicit:
+You can also build the file by hand. The `umask` makes it owner-only from the start,
+`read -rsp` hides the key, and the final `chmod` sets the mode explicitly:
 
 ```bash
 umask 077
@@ -176,12 +145,11 @@ unset key
 chmod 600 ~/.config/credprox-live/live.env
 ```
 
-Drop the lines for vendors you do not run; the file may hold any subset. The Entra/Azure
-vendors (graph, agenttokens, foundrylocal, aca) also need the az CLI on PATH and signed in
-(`az login`) — both gates are read-only; the sign-in is what the secretless
-credential style rides. An aca run additionally needs the az `containerapp`
-extension — its gate dies before any write verb — and docker on PATH for the push
-step, which runs after apply.
+Leave out the lines for runs you do not use. The Entra and Azure runs (graph,
+agenttokens, foundrylocal, aca, azureopenai) also need the `az` CLI on `PATH` and signed
+in (`az login`); the secretless credential style uses that sign-in. The aca run also
+needs the `az containerapp` extension, and Docker for the image push. These are checked
+before anything is created.
 
 ## Outcomes
 
@@ -189,21 +157,30 @@ step, which runs after apply.
 |---|---|---|
 | PASS | every check for that vendor below held against the real vendor | 0 |
 | FAIL | a check failed, or secret material appeared in the run log (the kind is named, the content never is) | 1 |
-| SKIP / refused | env file missing or a variable missing (each name listed), or mode is not exactly 600 (the actual octal is named); for the Azure vendors (graph, agenttokens, foundrylocal, aca) also when the az CLI is absent or not signed in — both checked before anything is created; for the armed azureopenai leg also when az is absent, not signed in, or curl is missing (the zero-billable azureopenai run needs none of them); for foundrylocal also when no loopback model server answers, or the selected model id answers no tiny chat (SKIP names the id and the http code; nothing is created) | 2 |
+| SKIP / refused | a prerequisite is missing; nothing has been created (see below) | 2 |
+
+A run SKIPs when:
+
+- the file or a variable is missing (each missing name is listed);
+- the file's mode is not exactly 600 (the actual mode is named);
+- for the Entra and Azure runs, `az` is missing or not signed in;
+- for an armed `azureopenai` run, `curl` is missing (the unarmed run needs neither `az`
+  nor `curl`);
+- for `foundrylocal`, no local model server answers, or the selected model fails one
+  tiny chat (the model id and HTTP status are named).
 
 Values are read exactly as written, with no quote stripping. A value with the wrong shape (a quoted
 key, a key that is not base64) is not a SKIP: the live cell checks it and FAILs, naming which
 variable is wrong, never its content.
-The secret wait is an outcome source too: if a run-created client secret never mints a token within
-CREDPROX_M46_SECRET_WAIT_SECONDS (default 120, polled every 5 s with a 15 s cap per poll), the run
-FAILs before the live cell starts — and the armed destroys still run, so nothing created is left
-behind by the timeout.
-The role wait is a second outcome source of the same shape: Entra lands a fresh
-app-role assignment into issued tokens only after a delay, so an agenttokens run
-waits for the mapped token to carry BOTH app roles (docs-read and model-call) and
-FAILs before the live cell starts — armed destroys still running — when it never
-does within CREDPROX_M46_ROLE_WAIT_SECONDS (default 300, polled every 5 s with a
-15 s cap per poll; a run can overshoot that budget by about 20 s).
+Two waits can also FAIL a run before its live test starts. In both cases the destroy
+step still runs, so nothing is left behind:
+
+- A run-created client secret must mint a token within
+  `CREDPROX_M46_SECRET_WAIT_SECONDS` (default 120, polled every 5 seconds).
+- Entra adds a new app-role assignment to issued tokens only after a delay. An
+  agenttokens run waits until the mapped token carries both app roles (`docs-read` and
+  `model-call`), for up to `CREDPROX_M46_ROLE_WAIT_SECONDS` (default 300; a run can
+  overshoot by about 20 seconds).
 
 ## What a GitHubApp PASS proves
 
@@ -265,6 +242,7 @@ Everything the live test does against GitHub is read-only.
   credentials carry no charge, and the run creates nothing in any resource group.
 
 ## What an AgentTokens PASS proves
+
 - The shipped AgentTokens sample, with only the overrides its README names
   (`Authority` for the run's tenant, `Audience` — the API's own client id, the
   form Entra's v2 access tokens carry — and the mapped client's id in the
@@ -277,7 +255,7 @@ Everything the live test does against GitHub is read-only.
   own `credprox.caller_unauthenticated` problem document, and the stand-in's
   request counter did not move: the refusal is CredProx's decision before any
   upstream was touched, not a vendor artifact.
-- Disclosed deviation: the shipped destination is the `docs.example.com`
+- One change from the shipped sample: the destination is the `docs.example.com`
   placeholder, so the run repoints it (and only it) at a loopback stand-in. The
   destination is not the thing under proof; the token validation and caller
   mapping are. The stand-in never echoes the `Authorization` value it receives.
@@ -302,6 +280,7 @@ Everything the live test does against GitHub is read-only.
   Secrets table above), one cell runs the shipped agent for real against the vendor
   — cheapest model, small token budget, fixed short prompt, a few cents. Without
   the opt-in that cell skips with a stated reason; it never fails for being absent.
+
 ## What an AzureContainerApps PASS proves
 
 - The shipped AzureContainerApps sample ran **as shipped** — two containers in one
@@ -326,21 +305,20 @@ Everything the live test does against GitHub is read-only.
   deletion is read back: resource group polled to gone, Key Vault **PURGED** (purge
   protection is omitted, not disabled), registry and both identities gone, role
   assignments zero, scratch removed — any survivor fails the run.
-- Disclosures. The live leg is script-driven and internal-only: no test process
+- Limits. The live leg is driven by the script and internal-only: no test process
   reaches the app from outside; the offline proofs are canned-az read-back cells and
   a loopback cell that runs the same three checks against the shipped host and
   stand-in on localhost. The two containers share a pod, so the proxy reaches the
   stand-in at localhost (stated in the app template header). And deploy passes
   `--urls` as a container arg because the shipped `appsettings` `Urls` setting beats
-  the `ASPNETCORE_URLS` value baked in the image (verified empirically).
+  the `ASPNETCORE_URLS` value set in the image.
 - Cost per run: the SKUs are the smallest available — a standard Key Vault, a Basic
   registry, Consumption execution for app and job — and the resource set lives for
   minutes; after destroy nothing bills. A what-if plan of the resource set
-  (`infra/azure/credprox-m46-aca-sub.bicep`) is available before apply; like every
-  other live step, running it is a live, billable, outward action for the maintainer
-  holding the credentials.
+  (`infra/azure/credprox-m46-aca-sub.bicep`) is available before apply. Like every
+  other live step, running it acts on your Azure subscription.
 
-## Proving the scaffold without any secrets
+## Offline checks, without secrets
 
 The offline legs of `tests/CredProx.LiveTests` always run (Layer=Offline): the
 witness counts exactly one exchange and one cache hit against the local stand-in,
@@ -348,8 +326,8 @@ the AiGateway cell shows the provider key reaching its stand-in while the caller
 sees only `Bearer [redacted]` and both refusals leaving the stand-in's call count
 untouched, the leak scanner bites on planted fake secret material (including a
 lone `gho_` and a lone `sk-ant-` value), and the env-file contract (missing names,
-mode refusal, 600 round-trip, value-shape problems) is pinned for all five vendors.
-The Entra vendors' lifecycle scripts are pinned too, against a canned `az` stub on
+mode refusal, 600 round-trip, value-shape problems) is tested for every run.
+The Entra vendors' lifecycle scripts are tested too, against a canned `az` stub on
 PATH: the destroy read-back flips its own exit code when the canned lists still
 show leftovers (app registrations and service principals for both vendors, plus
 leftover app-role values for agenttokens), create
@@ -367,7 +345,7 @@ digest is read back from the registry rather than trusted, the deploy
 identity/pull/stamp read-backs are asserted to flip the exit code, a verify start
 that returns no name consults the execution list exactly once, and destroy's
 read-backs — purge state, zero role assignments, resource group gone — each have
-their own leftover cell. The acacheck trio is additionally pinned offline by a
+their own leftover cell. The acacheck trio is also tested offline by a
 loopback cell that execs the shipped host, the shipped stand-in and the harness's
 acacheck mode on localhost.
 The live cells skip loudly when an env file is absent and the runner turns that

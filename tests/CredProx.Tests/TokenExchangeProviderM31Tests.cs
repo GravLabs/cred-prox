@@ -170,6 +170,33 @@ public sealed class TokenExchangeProviderM31Tests
         Assert.Equal(1, TokenCalls(handler));
     }
 
+    // A made-up kid looks like rotation too, and anyone can send one: after one eviction,
+    // further key-not-found rejections inside the cool-down reuse the cached set.
+    [Fact]
+    public async Task KeyNotFound_Repeated_EvictsAtMostOncePerCoolDown()
+    {
+        var (provider, handler, time) = Create((req, _) => req.RequestUri!.AbsolutePath.Contains("/jwks")
+            ? Json(HttpStatusCode.OK, JwksWith())
+            : Json(HttpStatusCode.OK, """{"access_token":"down-tok","expires_in":300}"""));
+        var inbound = IssueToken(OtherRsa);
+
+        async Task RejectAsync() => await Assert.ThrowsAsync<InboundTokenRejectedException>(() => provider
+            .GetCredentialAsync(Options_direct(), TestSecrets.AccessorFor([]), Ctx(inbound), default).AsTask());
+
+        for (var i = 0; i < 5; i++)
+        {
+            await RejectAsync();
+        }
+
+        Assert.Equal(2, JwksCalls(handler)); // the first fetch and one refetch, not one per token
+
+        time.Advance(TokenExchangeProvider.JwksForcedRefreshInterval);
+        await RejectAsync();
+        await RejectAsync();
+
+        Assert.Equal(3, JwksCalls(handler));
+    }
+
     // The other half of the rule: an expired token is NOT rotation. Evicting then would
     // turn every stale inbound into a JWKS refetch — a cheap IdP hammer from callers.
     [Fact]

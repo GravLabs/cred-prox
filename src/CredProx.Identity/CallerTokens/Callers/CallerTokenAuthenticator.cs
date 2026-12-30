@@ -17,7 +17,9 @@ namespace CredProx;
 /// <see cref="ICallerTokenMapper"/> runs this authenticator enforces
 /// <c>CredProx:CallerToken:MaxTokenAge</c> against the raw <c>iat</c>, so the bound cannot be
 /// dropped by a replaced mapper; it is read once at startup, so changing it requires a
-/// restart. A refused token is logged server-side with its reason (stale / unlisted), never
+/// restart. A presented token that fails validation is refused, never passed on to the next
+/// authenticator. A refused token is logged server-side with its reason (invalid / stale /
+/// unlisted), never
 /// in the response body. On success the credential's own <c>Authorization</c> header is
 /// reported as the presented credential, so header hygiene strips it from the outbound
 /// request before the vendor's credential is attached.
@@ -67,7 +69,16 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
             .ConfigureAwait(false);
         if (!tokenResult.Succeeded || tokenResult.Principal is not { } tokenPrincipal)
         {
-            return CallerAuthenticationResult.NoCredential();
+            // A token that was presented and failed validation (signature, audience,
+            // lifetime) is a refusal: it must never fall through to a later authenticator.
+            // Only a request with no token at all is no credential.
+            if (tokenResult.Failure is null)
+            {
+                return CallerAuthenticationResult.NoCredential();
+            }
+
+            LogRefusal(context, "invalid", clientId: null);
+            return CallerAuthenticationResult.Refused();
         }
 
         // MaxTokenAge is CredProx's bound, not the mapper's — this check
@@ -98,16 +109,16 @@ internal sealed class CallerTokenAuthenticator : ICallerAuthenticator
                 mapping.Identity, mapping.Scopes, "Authorization", tokenPrincipal);
         }
 
-        // Diagnosability: name the refusal server-side; the problem+json
-        // body stays the generic 401 detail.
-        context.RequestServices
-            .GetService<ILogger<CallerTokenAuthenticator>>()?
-            .LogWarning(
-                "Caller token refused ({Reason}); client id '{ClientId}'.",
-                refusal,
-                FirstClaimValue(tokenPrincipal, options.ClientClaimNames));
+        LogRefusal(context, refusal, FirstClaimValue(tokenPrincipal, options.ClientClaimNames));
         return CallerAuthenticationResult.Refused();
     }
+
+    // Diagnosability: name the refusal server-side; the problem+json body stays the
+    // generic 401 detail.
+    private static void LogRefusal(HttpContext context, string? reason, string? clientId) =>
+        context.RequestServices
+            .GetService<ILogger<CallerTokenAuthenticator>>()?
+            .LogWarning("Caller token refused ({Reason}); client id '{ClientId}'.", reason, clientId);
 
     private const string IssuedAtClaim = "iat";
 

@@ -87,7 +87,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.False(root.TryGetProperty("detail", out _));
         Assert.False(root.TryGetProperty("instance", out _));
 
-        var extensions = root.GetProperty("extensions");
+        var extensions = root;
         Assert.Equal("credprox.vendor_error", extensions.GetProperty("code").GetString());
         Assert.StartsWith("application/json", extensions.GetProperty("vendor_content_type").GetString());
         var detail = extensions.GetProperty("vendor_detail");
@@ -168,7 +168,7 @@ public sealed class ErrorNormalisationFeatureTests
         var response = VendorError(HttpStatusCode.InternalServerError, Content("disk on fire", "text/plain"));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var detail = problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail");
+        var detail = problem.RootElement.GetProperty("vendor_detail");
 
         Assert.Equal(JsonValueKind.String, detail.ValueKind);
         Assert.Equal("disk on fire", detail.GetString());
@@ -181,7 +181,7 @@ public sealed class ErrorNormalisationFeatureTests
         var response = VendorError(HttpStatusCode.BadRequest, Content("{oops", "application/json"));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var detail = problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail");
+        var detail = problem.RootElement.GetProperty("vendor_detail");
 
         Assert.Equal(JsonValueKind.String, detail.ValueKind);
         Assert.Equal("{oops", detail.GetString());
@@ -195,7 +195,7 @@ public sealed class ErrorNormalisationFeatureTests
             Content("""[{"field":"name","why":"missing"}]""", "application/json"));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var detail = problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail");
+        var detail = problem.RootElement.GetProperty("vendor_detail");
 
         Assert.Equal(JsonValueKind.Array, detail.ValueKind);
         Assert.Equal("name", detail[0].GetProperty("field").GetString());
@@ -209,7 +209,7 @@ public sealed class ErrorNormalisationFeatureTests
         var response = VendorError(HttpStatusCode.ServiceUnavailable, new StringContent(""));
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
 
         Assert.Equal(503, problem.RootElement.GetProperty("status").GetInt32());
         Assert.Equal("credprox.vendor_error", extensions.GetProperty("code").GetString());
@@ -290,8 +290,7 @@ public sealed class ErrorNormalisationFeatureTests
 
         Assert.Equal(
             "gzipped_bad",
-            problem.RootElement.GetProperty("extensions")
-                .GetProperty("vendor_detail").GetProperty("error").GetString());
+            problem.RootElement.GetProperty("vendor_detail").GetProperty("error").GetString());
         Assert.Empty(response.Content.Headers.ContentEncoding); // the body is now plain JSON
     }
 
@@ -310,10 +309,9 @@ public sealed class ErrorNormalisationFeatureTests
                 "application/json"));
         using var problem = await ApplyAndReadProblem(Feature(), response);
         Assert.Equal("credprox.vendor_error",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
         Assert.Equal("Authorization_RequestDenied",
-            problem.RootElement.GetProperty("extensions")
-                .GetProperty("vendor_detail").GetProperty("error").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("vendor_detail").GetProperty("error").GetProperty("code").GetString());
     }
 
     // - the cap: overflow never truncates, never explodes ----
@@ -388,7 +386,7 @@ public sealed class ErrorNormalisationFeatureTests
 
         using var problem = await ApplyAndReadProblem(Feature(cap: 64), response);
 
-        Assert.Equal(body, problem.RootElement.GetProperty("extensions").GetProperty("vendor_detail").GetString());
+        Assert.Equal(body, problem.RootElement.GetProperty("vendor_detail").GetString());
     }
 
     // - the opt-outs ----
@@ -508,7 +506,7 @@ public sealed class ErrorNormalisationFeatureTests
         Assert.Equal("urn:credprox:errors:proxy", problem.RootElement.GetProperty("type").GetString());
         Assert.Equal(
             "credprox.circuit_open",
-            problem.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            problem.RootElement.GetProperty("code").GetString());
     }
 
     // - charset eligibility: the embed decodes to text, so only
@@ -529,7 +527,7 @@ public sealed class ErrorNormalisationFeatureTests
 
         using var problem = await ApplyAndReadProblem(Feature(), response);
 
-        var extensions = problem.RootElement.GetProperty("extensions");
+        var extensions = problem.RootElement;
         Assert.Equal("credprox.vendor_error", extensions.GetProperty("code").GetString());
         Assert.Equal("bad widget", extensions.GetProperty("vendor_detail").GetString());
     }
@@ -595,7 +593,7 @@ public sealed class ErrorNormalisationFeatureTests
         using var problem = await ApplyAndReadProblem(Feature(logs: logs), response);
 
         Assert.Equal("urn:credprox:errors:vendor", problem.RootElement.GetProperty("type").GetString());
-        Assert.False(problem.RootElement.GetProperty("extensions").TryGetProperty("vendor_detail", out _));
+        Assert.False(problem.RootElement.TryGetProperty("vendor_detail", out _));
         Assert.DoesNotContain(logs, l => l is not null && l.Contains("charset", StringComparison.OrdinalIgnoreCase));
     }
 }

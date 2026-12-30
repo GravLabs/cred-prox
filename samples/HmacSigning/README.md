@@ -1,4 +1,4 @@
-# HMAC request signing
+# HmacSigning: HMAC request signing
 
 The `Hmac` credential against a local signature-verifying stub. Nothing
 external is needed: the stub vendor lives in the same process and verifies with an
@@ -16,6 +16,12 @@ vendor's verifier does.
 - Signing runs at `Stage.Sign` — after header shaping and credential attachment — so
   the signature covers exactly what the vendor receives.
 
+## When to use it
+
+Your vendor authenticates each request with an HMAC signature over a canonical string
+(method, path, timestamp, a body hash or selected headers), and you want the signing key held
+by CredProx instead of every caller.
+
 ## Run it
 
 ```bash
@@ -30,30 +36,34 @@ curl -s -X POST localhost:5098/api/verify -d 'hello'
 # signature valid
 
 curl -s -X POST localhost:5098/small/verify -d 'this body is comfortably longer than the sixteen-byte cap'
-# {"type":"urn:credprox:errors:proxy","title":"The request body is too large to sign.","status":413,"extensions":{"code":"credprox.body_too_large_to_sign"}}
+# {"type":"urn:credprox:errors:proxy","title":"The request body is too large to sign.","status":413,"code":"credprox.body_too_large_to_sign"}
 ```
 
 The first call is signed with the `signer` credential and the stub's independent
 verifier answers `signature valid`; the second routes through `signer-small`
 (`MaxBodyBytes: 16`) and CredProx answers the 413 without forwarding anything.
 
-## Run the check (CI, no Docker)
+## Configuration
 
-One cell per behavior, driving the host over real sockets from
-`tests/CredProx.SampleSmokes`:
+The `signer` credential in `appsettings.json`:
 
-```bash
-dotnet test tests/CredProx.SampleSmokes --filter Sample=HmacSigning
-# or the one-line wrapper:
-cd samples/HmacSigning && ./smoke.sh
+```json
+"signer": {
+  "Type": "Hmac",
+  "Secret": "secret:hmac-key",
+  "Algorithm": "SHA256",
+  "Encoding": "HexLower",
+  "Components": [ "method", "path", "timestamp", "bodyHash" ],
+  "Separator": "\n",
+  "TimestampFormat": "UnixSeconds",
+  "SignatureHeader": "X-Signature",
+  "TimestampHeader": "X-Timestamp",
+  "BufferBody": true,
+  "MaxBodyBytes": 1048576
+}
 ```
 
-The cells post a signed body to the stub (the independent verifier answers
-`signature valid`), then a body over the cap (413 with the documented code).
-
-## Point it at a real vendor
-
-Copy the `signer` credential block, set `Secret` to your vendor key reference, and adapt
+To point it at a real vendor, copy the `signer` credential block, set `Secret` to your vendor key reference, and adapt
 `Components`, `Separator`, `Algorithm`, `Encoding` and the header names to the vendor's
 documented scheme. The three component layouts proven by the test suite
 (`tests/CredProx.Tests/HmacSignFeatureTests.cs`) cover the common shapes:
@@ -72,3 +82,17 @@ separator check cannot apply then — every value contains the empty string — 
 requests keep being signed and each credential configured that way logs one startup
 warning naming it; the other ambiguity refusals still apply (a multi-value header
 whose values contain a comma, or a signed name carried on both header collections).
+
+## Verify it
+
+One test per behavior, driving the host over real sockets from
+`tests/CredProx.SampleSmokes`:
+
+```bash
+dotnet test tests/CredProx.SampleSmokes --filter Sample=HmacSigning
+# or the one-line wrapper:
+cd samples/HmacSigning && ./smoke.sh
+```
+
+The tests post a signed body to the stub (the independent verifier answers
+`signature valid`), then a body over the cap (413 with the documented code).

@@ -68,6 +68,29 @@ public sealed class TokenExchangeOptionsValidatorTests
             new TokenExchangeOptionsValidator().Validate("c", options).Failures!));
     }
 
+    [Theory]
+    [InlineData(@"http:\\idp.example/jwks")]
+    [InlineData(@"HTTP:/\idp.example/jwks")]
+    [InlineData(@"http:\/idp.example/jwks")]
+    public void RejectsHttpJwksUri_WrittenWithBackslashes(string jwksUri)
+    {
+        // The URI parser reads every one of these as an http URL.
+        Assert.Equal(Uri.UriSchemeHttp, new Uri(jwksUri).Scheme);
+        var options = Valid();
+        options.JwksUri = jwksUri;
+
+        Assert.Contains("RequireHttpsMetadata", string.Join(" ",
+            new TokenExchangeOptionsValidator().Validate("c", options).Failures!));
+        Assert.True(TokenExchangeOptions.IsPlainHttp(jwksUri));
+    }
+
+    [Theory]
+    [InlineData("https://idp.example/jwks")]
+    [InlineData(@"https:\\idp.example\jwks")]
+    [InlineData("{secret:jwks-uri}")]
+    public void IsPlainHttp_LeavesHttpsAndTemplatesAlone(string value) =>
+        Assert.False(TokenExchangeOptions.IsPlainHttp(value));
+
     [Fact]
     public void RejectsHttpJwksUriByDefault()
     {

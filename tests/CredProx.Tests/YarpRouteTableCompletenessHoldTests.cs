@@ -79,7 +79,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         {
             Directory.Delete(_dir, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // A watcher can still hold the directory; the OS temp dir collects it.
         }
@@ -100,13 +100,6 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         var clusters = string.Join(",", ids.Select(i =>
             $"\"r-{i}\":{{\"Destinations\":{{\"static\":{{\"Address\":\"http://static.example/\"}}}}}}"));
         return $"{{\"CredProx\":{{\"Destinations\":{{{dest}}},\"Credentials\":{{\"contoso\":{{\"Type\":\"StaticKey\",\"Secret\":\"secret:contoso-key\",\"Name\":\"X-Contoso\"}}}},\"Secrets\":{{\"contoso-key\":\"contoso-key-value\"}}}},\"ReverseProxy\":{{\"Routes\":{{{routes}}},\"Clusters\":{{{clusters}}}}}}}";
-    }
-
-    private static void WriteAtomically(string path, string content)
-    {
-        var temp = path + ".pending";
-        File.WriteAllText(temp, content);
-        File.Move(temp, path, overwrite: true);
     }
 
     private sealed record ProxyHost(
@@ -237,13 +230,13 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task GuttedReload_AllRoutesInBrokenFile_RoutesKeepServing()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta"));
         var p = StartFileHost(path);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
         Assert.Equal(200, await GetAsync(p.Host, "/beta"));
         Assert.Equal(1, p.Listener.Applied); // the startup configuration
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await GutAndWait(p);
         p.Probe.Reload(); // the unrelated tick (d6 lever 3): fires the root token
         await Task.Delay(TimeSpan.FromSeconds(1)); // YARP's reload loop, if unheld, acts in ms
@@ -260,7 +253,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task GuttedReload_PartialShape_RoutesFromBothSourcesKeepServing()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var p = StartFileHost(path, probeExtra: new Dictionary<string, string?>
         {
             ["CredProx:Destinations:r-gamma:Template"] = "http://upstream.example/gamma",
@@ -273,7 +266,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
         Assert.Equal(200, await GetAsync(p.Host, "/gamma"));
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await GutAndWait(p);
         p.Probe.Reload();
         await Task.Delay(TimeSpan.FromSeconds(1));
@@ -290,11 +283,11 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task Recovery_FiresExactlyOneReload_AndFixEditsApply()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta"));
         var p = StartFileHost(path);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await GutAndWait(p);
         p.Probe.Reload();
         // The hold announcement is the event the old fixed one-second settle raced:
@@ -305,7 +298,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
         Assert.Equal(1, p.Listener.Applied);
 
-        WriteAtomically(path, ConfigJson("acme", "beta", "extra")); // the operator's fix
+        WatchedFile.Replace(path, ConfigJson("acme", "beta", "extra")); // the operator's fix
         await WaitUntil(async () => await GetAsync(p.Host, "/extra") == 200,
             "the fixed file to serve its new route");
         await Task.Delay(TimeSpan.FromSeconds(1)); // settle: no second application behind it
@@ -321,11 +314,11 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task GoodRouteEdit_NoBreakage_AppliesAsToday()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var p = StartFileHost(path);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
 
-        WriteAtomically(path, ConfigJson("acme", "extra"));
+        WatchedFile.Replace(path, ConfigJson("acme", "extra"));
         await WaitUntil(async () => await GetAsync(p.Host, "/extra") == 200,
             "the good save to serve its new route");
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
@@ -338,7 +331,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task LateProvider_RegisteredAfterAddCredProx_WarnedUnprotected()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var p = StartFileHost(path, lateProvider: true);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
 
@@ -355,7 +348,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task NoBreakage_BehaviorUnchanged_NoHoldNoWarnings()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var p = StartFileHost(path);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
 
@@ -445,14 +438,14 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task BrokenFileAtStartup_HostStillStarts_AndRecoversWhenHealed()
     {
         var path = PathFor();
-        WriteAtomically(path, Truncated); // broken before the host ever builds
+        WatchedFile.Replace(path, Truncated); // broken before the host ever builds
         var p = StartFileHost(path, ignoreBrokenStart: true);
 
         // The host came up (reaching here proves it): no snapshot existed at the initial load,
         // so the hold passed the configuration through as it was - empty routes, plain 404.
         Assert.Equal(404, await GetAsync(p.Host, "/acme"));
 
-        WriteAtomically(path, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta"));
         await WaitUntil(async () => await GetAsync(p.Host, "/acme") == 200,
             "the healed file to serve");
         Assert.Equal(200, await GetAsync(p.Host, "/beta"));
@@ -464,7 +457,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task RealHostPath_HoldAndRelease_RouteTableLinesAnnounceOnceEach()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta"));
         var p = StartFileHost(path);
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));
 
@@ -472,7 +465,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(0, RouteHoldLines(p.Logs));
         Assert.Equal(0, RouteReleaseLines(p.Logs));
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await GutAndWait(p);
         p.Probe.Reload(); // the d6 lever-3 tick. This cell never calls GetConfig: the only
                           // puller on this path is YARP's hosted watcher, and while the hold is
@@ -486,7 +479,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             && e.Message.Contains("2 routes", StringComparison.Ordinal)); // names the held count
         Assert.Equal(200, await GetAsync(p.Host, "/acme")); // held table still serves
 
-        WriteAtomically(path, ConfigJson("acme", "beta", "extra"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta", "extra"));
         await WaitUntil(async () => await GetAsync(p.Host, "/extra") == 200,
             "the healed file to serve its new route");
         await Task.Delay(TimeSpan.FromSeconds(1)); // let the release settle
@@ -510,7 +503,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task KeyedProvider_RegisteredBeforeAddCredProx_SurvivesUnwrappedAndIsNamed()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var transport = _upstream.GetTestServer().CreateHandler();
         var logs = new CapturingLoggerFactory();
         var keyed = new EmptyLateProvider();
@@ -586,7 +579,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task SameTypeTwice_RegisteredBeforeAddCredProx_BothInstancesSurvive()
     {
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var transport = _upstream.GetTestServer().CreateHandler();
         var logs = new CapturingLoggerFactory();
 
@@ -654,7 +647,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task RootDispatchedBeforeInnerRebuild_RecoveryNeverServesGuttedSnapshot()
     {
         var path = PathFor("ordering-root-first");
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(root, r => r["CredProx:Secrets:contoso-key"] is not null);
@@ -667,7 +660,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             _ => served.Enqueue(sut.GetConfig().Routes.Count), null);
 
         inner.Arm(); // AFTER the wrapper: on root dispatch, the wrapper's root callback runs first
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is null),
             "the failed reload to clear the file data");
@@ -677,7 +670,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             "the tick-driven rebuild to come back empty and announce the hold");
         Assert.Equal(2, sut.GetConfig().Routes.Count); // the held snapshot serves through the episode
 
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again");
@@ -697,7 +690,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
     public async Task RootDispatchedAfterInnerRebuild_ReleaseServesTheCompleteTable()
     {
         var path = PathFor("ordering-inner-first");
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(root, r => r["CredProx:Secrets:contoso-key"] is not null);
@@ -710,7 +703,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         pull.ChangeToken.RegisterChangeCallback(
             _ => served.Enqueue(sut.GetConfig().Routes.Count), null);
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is null),
             "the failed reload to clear the file data");
@@ -720,7 +713,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             "the tick-driven rebuild to come back empty and announce the hold");
         Assert.Equal(2, sut.GetConfig().Routes.Count);
 
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again");
@@ -745,8 +738,8 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         var proxyPath = PathFor("proxy-healthy");
         var brokenPath = PathFor("broken-no-proxy");
         const string BrokenOk = "{\"CredProx\":{\"Secrets\":{\"other-key\":\"v\"}}}";
-        WriteAtomically(proxyPath, ConfigJson("acme", "beta"));
-        WriteAtomically(brokenPath, BrokenOk);
+        WatchedFile.Replace(proxyPath, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(brokenPath, BrokenOk);
         var (root, logs, tick) = StartUnitRoot(proxyPath, brokenPath);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(
@@ -760,7 +753,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             _ => served.Enqueue(sut.GetConfig().Routes.Count), null);
 
         inner.Arm();
-        WriteAtomically(brokenPath, Truncated);
+        WatchedFile.Replace(brokenPath, Truncated);
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:other-key"] is null),
             "the broken route-less file to fail its provider");
@@ -771,7 +764,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         Assert.Equal(2, inner.CurrentRouteCount); // the proxy file is healthy; the table was never gutted
         Assert.Equal(2, sut.GetConfig().Routes.Count);
 
-        WriteAtomically(brokenPath, "{\"CredProx\":{\"Secrets\":{\"other-key\":\"v2\"}}}");
+        WatchedFile.Replace(brokenPath, "{\"CredProx\":{\"Secrets\":{\"other-key\":\"v2\"}}}");
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:other-key"] is not null),
             "the file to load cleanly again");
@@ -809,7 +802,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // routes to a YARP that pulls exactly then. The correct answer in the window is
         // the held lastComplete, never the current gutted object.
         var path = PathFor("nopull-window");
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(root, r => r["CredProx:Secrets:contoso-key"] is not null);
@@ -832,7 +825,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             _ => served.Enqueue(sut.GetConfig().Routes.Count), null);
 
         inner.Arm(); // AFTER this callback: on the clean reload it runs before the inner rebuild
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is null),
             "the failed reload to clear the file data");
@@ -842,7 +835,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             "the tick-driven rebuild to come back empty and announce the hold");
         // deliberately NO pull here - that is the difference from cell (j)
 
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again");
@@ -870,7 +863,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // gutted object (0) or, at release, a stale table instead of the rebuilt one - so
         // the recovery table carries a THIRD route and the release pull must be 3.
         var path = PathFor("window-third");
-        WriteAtomically(path, ConfigJson("acme", "beta"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(
@@ -894,7 +887,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             _ => served.Enqueue(sut.GetConfig().Routes.Count), null);
 
         inner.Arm();
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is null),
             "the failed reload to clear the file data");
@@ -904,7 +897,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
             "the tick-driven rebuild to come back empty and announce the hold");
         Assert.Equal(2, sut.GetConfig().Routes.Count); // the held snapshot serves through the episode
 
-        WriteAtomically(path, ConfigJson("acme", "beta", "gamma"));
+        WatchedFile.Replace(path, ConfigJson("acme", "beta", "gamma"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again with a third route");
@@ -936,7 +929,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // "unrecognized shape" instead, the raw provider serves gutted tables unprotected -
         // and the startup Warning then names it, which wrapped providers never are.
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var transport = _upstream.GetTestServer().CreateHandler();
         var logs = new CapturingLoggerFactory();
         var late = new EmptyLateProvider();
@@ -991,7 +984,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // and a factory keyed registration - are registered here so each chain link is
         // pinned by name, per key, in the one merged Warning.
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var transport = _upstream.GetTestServer().CreateHandler();
         var logs = new CapturingLoggerFactory();
 
@@ -1068,7 +1061,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // no announcement without a complete snapshot, and the initial configuration
         // passes through. RED: tick.Reload throws NRE; tip: this whole shape is quiet.
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(root, r => r["CredProx:Secrets:contoso-key"] is not null);
@@ -1078,7 +1071,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // Deliberate: NO pull before the break - _lastComplete stays null through the
         // whole incomplete phase, the exact startup-incomplete shape of.
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => Task.FromResult(completeness.ShouldHold()), "the hold to come up");
         tick.Reload(); // gutted rebuild + dispatch: OnInnerChange runs with _lastComplete null
         await WaitUntil(() => Task.FromResult(inner.CurrentRouteCount == 0), "the gutted rebuild");
@@ -1086,7 +1079,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         var startupPass = sut.GetConfig();
         Assert.Empty(startupPass.Routes); // the initial configuration passes through
 
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again");
@@ -1111,7 +1104,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // hold announces nothing without a complete snapshot, and release serves only
         // the post-recovery rebuild - gutted content is never served.
         var path = PathFor();
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         var (root, logs, tick) = StartUnitRoot(path);
         var completeness = new ConfigurationCompleteness(root, logs.CreateLogger("CredProx"));
         var inner = new RootWatchedFakeProvider(root, r => r["CredProx:Secrets:contoso-key"] is not null);
@@ -1119,7 +1112,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         var sut = new CompletenessHeldProxyConfigProvider(
             inner, completeness, root, logs.CreateLogger("CredProx"));
 
-        WriteAtomically(path, Truncated);
+        WatchedFile.Replace(path, Truncated);
         await WaitUntil(() => Task.FromResult(completeness.ShouldHold()),
             "the failed reload to put the hold up before any pull or dispatch");
         var held = sut.GetConfig(); // 107/:109 path: holding, config unseen by OnInnerChange
@@ -1133,7 +1126,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         // future change to the guard cannot flip this silently).
         Assert.Empty(sut.GetConfig().Routes);
 
-        WriteAtomically(path, ConfigJson("acme"));
+        WatchedFile.Replace(path, ConfigJson("acme"));
         await WaitUntil(
             () => Task.FromResult(root["CredProx:Secrets:contoso-key"] is not null),
             "the file to load cleanly again");

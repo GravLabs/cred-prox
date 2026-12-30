@@ -163,7 +163,7 @@ public sealed class CredProxScrubbingStreamKillTests
     {
         var pool = new TrackingPool();
         var inner = new MemoryStream(Encoding.UTF8.GetBytes("hello " + Secret + " world, this body is comfortably long"));
-        var stream = new ScrubbingStream(inner, [Secret], escapedEcho: false, pool: pool);
+        var stream = new ScrubbingStream(inner, [Secret], escaping: EchoEscaping.None, pool: pool);
         var buf = new byte[16];
         Assert.True(await stream.ReadAsync(buf) > 0); // produces the batch; most of it stays undrained
         stream.Dispose();
@@ -175,7 +175,7 @@ public sealed class CredProxScrubbingStreamKillTests
     {
         var pool = new TrackingPool();
         var inner = new MemoryStream(Encoding.UTF8.GetBytes("hello " + Secret + " world, this body is comfortably long"));
-        var stream = new ScrubbingStream(inner, [Secret], escapedEcho: false, pool: pool);
+        var stream = new ScrubbingStream(inner, [Secret], escaping: EchoEscaping.None, pool: pool);
         var buf = new byte[16];
         Assert.True(await stream.ReadAsync(buf) > 0);
         await stream.DisposeAsync();
@@ -245,7 +245,7 @@ public sealed class CredProxScrubbingStreamKillTests
         // the worst-case PARTIAL escape the fast path cannot see. While the gate is parked
         // there is no EOF, so NOTHING may be emitted; only Release (EOF) releases the tail.
         var gated = new GatedFeedStream("xyz"u8.ToArray(), 3);
-        var stream = new ScrubbingStream(gated, ["a"], escapedEcho: true);
+        var stream = new ScrubbingStream(gated, ["a"], escaping: EchoEscaping.Json);
         var buf = new byte[512];
         var readTask = stream.ReadAsync(buf);
         await Task.Delay(100);
@@ -258,7 +258,7 @@ public sealed class CredProxScrubbingStreamKillTests
     [Fact]
     public async Task ScrubbingStream_PlainModeLooksLikeJsonEscape_StaysLiteral()
     {
-        // escapedEcho is OFF: the body merely LOOKS like a \uXXXX escape. It must survive
+        // Escaping is None: the body merely LOOKS like a \uXXXX escape. It must survive
         // byte-for-byte — the escaped view never engages without the option.
         // (The body here is the eight characters X \ u 0 0 4 1 Y — a JSON escape LOOKALIKE,
         // not the character it would decode to.)
@@ -277,7 +277,7 @@ public sealed class CredProxScrubbingStreamKillTests
         var suffix = new string('T', 59_983);
         var body = prefix + "s3cr3t-long-key" + suffix;
         var inner = new MemoryStream(Encoding.UTF8.GetBytes(body));
-        var stream = new ScrubbingStream(inner, ["s3cr3t-long-key"], escapedEcho: false, pool: pool);
+        var stream = new ScrubbingStream(inner, ["s3cr3t-long-key"], escaping: EchoEscaping.None, pool: pool);
         Assert.Equal(prefix + Masked + suffix, await ReadAllAsync(stream));
         stream.Dispose(); // the pending buffer comes back at dispose, not at drain
         AssertPooledEverythingOnceCleared(pool);

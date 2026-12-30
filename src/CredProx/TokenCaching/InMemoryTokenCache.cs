@@ -88,6 +88,7 @@ public sealed class InMemoryTokenCache : ITokenCache
         return GetTokenAsync(state, credential, partition, acquire, cancellationToken);
     }
 
+    // Kept whole: the gate wait, the sequence and generation snapshots and the shared fetch form one single-flight critical section that reads top to bottom.
     private async ValueTask<string> GetTokenAsync(
         KeyState state,
         string credential,
@@ -242,6 +243,46 @@ public sealed class InMemoryTokenCache : ITokenCache
         }
     }
 
+    /// <inheritdoc />
+    public bool TryInvalidate(string credential, string? partition, string value, TimeSpan minimumInterval)
+    {
+        ArgumentNullException.ThrowIfNull(credential);
+        ArgumentNullException.ThrowIfNull(value);
+
+        var now = _time.GetUtcNow();
+        var refreshed = true;
+        foreach (var (key, state) in _states)
+        {
+            if (key.Credential != credential || key.Partition != partition)
+            {
+                continue;
+            }
+
+            lock (state.Sync)
+            {
+                // An entry that no longer holds the rejected value was already replaced (or is
+                // being refetched): the next acquire serves the newer token without a fetch.
+                if (state.Token is not { } token || !string.Equals(token.Value, value, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (now - state.ForcedAt < minimumInterval)
+                {
+                    refreshed = false;
+                    continue;
+                }
+
+                state.ForcedAt = now;
+                state.Generation++;
+                state.Token = null;
+                state.Failure = null;
+            }
+        }
+
+        return refreshed;
+    }
+
     /// <summary>
     /// Drops entries that hold nothing servable once the table passes
     /// <see cref="TokenCacheOptions.MaxTrackedKeys"/> (audit NV8: the partition dimension
@@ -349,6 +390,9 @@ public sealed class InMemoryTokenCache : ITokenCache
         public CachedToken? Token;
 
         public CachedFailure? Failure;
+
+        /// <summary>When <see cref="TryInvalidate"/> last dropped this entry.</summary>
+        public DateTimeOffset ForcedAt = DateTimeOffset.MinValue;
     }
 
     private sealed record CachedToken(string Value, DateTimeOffset RefreshAt);

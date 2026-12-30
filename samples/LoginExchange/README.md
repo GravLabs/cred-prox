@@ -134,7 +134,7 @@ Tracing `curl -H 'X-API-Env: uat' http://localhost:5101/acme/api/v1/timeoff`:
 
 ## Verify it
 
-One cell per behaviour above, driving the real host over real sockets from
+One test per behaviour above, driving the real host over real sockets from
 `tests/CredProx.SampleSmokes` against the stub from `docker-compose.yml`:
 
 ```bash

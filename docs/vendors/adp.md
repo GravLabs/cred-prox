@@ -5,7 +5,7 @@
 | **Auth model** | OAuth 2.0 client credentials at the ADP gateway, **plus mTLS on both the token call and the API calls** (verified in the [ADP sample](../../samples/ADP/README.md)) |
 | **CredProx credential** | `OAuthClientCredentials` + a `Connections` mTLS entry |
 | **Sample** | [`samples/ADP`](../../samples/ADP/README.md) — WireMock stub smoke; the real-vendor variant is [`appsettings.RealAdp.json`](../../samples/ADP/appsettings.RealAdp.json) |
-| **Verification** | The two-sided mTLS shape, the PFX-from-config/Key Vault handling and the certificate enforcement are verified offline in the ADP sample (nginx-enforced). The endpoints follow the known-working integration (token on `accounts.adp.com`, API on `api.adp.com`); ADP's developer portal could not be reached from this build environment (2026-11-05), so acceptance of the request body CredProx sends, per-API scope syntax and token lifetimes are marked below. |
+| **Verification** | The two-sided mTLS shape, the PFX-from-config/Key Vault handling and the certificate enforcement are verified offline in the ADP sample (nginx-enforced). The endpoints follow a working ADP integration (token on `accounts.adp.com`, API on `api.adp.com`); ADP's developer portal has not been checked, so ADP's acceptance of the request body CredProx sends, the per-API scope syntax and token lifetimes are marked **UNVERIFIED** below. |
 
 ## CredProx config
 
@@ -75,7 +75,7 @@ source (environment, file, Key Vault); `CredProx:Secrets` here is the inline sou
 
 ## Scopes and audiences
 
-- No `Scope` is sent by default — the known-working integration sent none. Add
+- No `Scope` is sent by default — a working ADP integration sends none. Add
   `"Scope": "..."` only if your ADP tenant asks for one (sent verbatim).
   **UNVERIFIED:** the real per-API scope strings — confirm against ADP's portal docs
   for the APIs you consume.
@@ -90,9 +90,9 @@ source (environment, file, Key Vault); `CredProx:Secrets` here is the inline sou
   `?grant_type=client_credentials` query travels; CredProx additionally sends the
   RFC 6749 form body `grant_type=client_credentials` (measured in the ADP sample's wire check —
   the curated `samples/ADP/wire-check.txt`, re-asserted by the sample's smoke against a
-  fresh recording each run). The known-working original sent the query with an empty body;
-  **UNVERIFIED:** ADP's acceptance of the duplicate parameter — first real-vendor
-  smoke should watch for it.
+  fresh recording each run). That integration sends the query with an empty body;
+  **UNVERIFIED:** ADP's acceptance of the duplicate parameter. Watch for it on your
+  first call to the real vendor.
 - **Token lifetime:** **UNVERIFIED**, confirm against vendor docs. CredProx caches per
   credential, refreshes early, and retries once on a vendor 401 (refresh-on-401), so a
   wrong lifetime assumption degrades gracefully rather than hard-failing.

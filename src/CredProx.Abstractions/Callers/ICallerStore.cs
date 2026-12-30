@@ -3,14 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 namespace CredProx.Abstractions;
 
 /// <summary>
-/// The result of a successful key lookup: who the key belongs to. Deliberately carries no
-/// key material and no hash — a store leak cannot reveal credentials.
-/// </summary>
-/// <param name="Identity">The authenticated caller and key.</param>
-[Experimental("CREDPROX001")]
-public sealed record CallerKeyMatch(CallerIdentity Identity);
-
-/// <summary>
 /// The caller-authentication plugin point: maps a
 /// presented inbound API key value to a caller. The built-in store reads hashed keys from
 /// the <c>CredProx:Callers</c> configuration section; third-party stores (databases

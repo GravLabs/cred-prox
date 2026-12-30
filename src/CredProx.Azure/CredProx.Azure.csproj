@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Azure add-on for CredProx: the AzureCredential credential type backed by an Azure SDK TokenCredential plus scope (e.g. a managed identity). Renamed from CredProx.AzureKeyVault at 0.15.0 - the package never held Key Vault code; a host reads Key Vault through the Azure SDK's own configuration provider (ADR-0007).</Description>
+    <Description>Azure add-on for CredProx, the YARP-based outbound credential broker: the TokenCredential credential type, which attaches Entra ID tokens from an Azure SDK credential such as a managed identity or workload identity, with no stored secret.</Description>
+    <PackageTags>credprox;yarp;reverse-proxy;credentials;azure;entra;managed-identity;workload-identity;azure-identity</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CredProx\CredProx.csproj" />

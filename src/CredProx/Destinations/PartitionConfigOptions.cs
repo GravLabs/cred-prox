@@ -24,27 +24,3 @@ public sealed class PartitionConfigOptions
     /// </summary>
     public List<string> Allowed { get; set; } = [];
 }
-
-/// <summary>
-/// Implemented by credential options that declare a <c>Partition</c> block
-/// (see <see cref="PartitionConfigOptions"/>). The binder resolves and validates the
-/// block at startup and stores the bound source on the
-/// <see cref="CredentialBinding"/>.
-/// </summary>
-[Experimental("CREDPROX001")]
-public interface IHasPartitionConfig
-{
-    /// <summary>The declared partition block, or <see langword="null"/> when unpartitioned.</summary>
-    PartitionConfigOptions? Partition { get; }
-}
-
-/// <summary>
-/// Implemented by credential options that reference a named connection
-/// (<c>"Connection": "adp"</c>) whose client certificate the token call uses.
-/// </summary>
-[Experimental("CREDPROX001")]
-public interface IHasConnection
-{
-    /// <summary>The referenced <c>CredProx:Connections</c> name, or <see langword="null"/>.</summary>
-    string? Connection { get; }
-}

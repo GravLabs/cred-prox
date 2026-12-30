@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -72,7 +74,7 @@ public sealed class LoggerAuditSink : IAuditSink
             var message = new StringBuilder("credprox.audit ").Append(eventName).Append(':');
             foreach (var field in fields)
             {
-                message.Append(' ').Append(field.Key).Append('=').Append(RenderValue(field.Value));
+                message.Append(' ').Append(Quote(field.Key)).Append('=').Append(RenderValue(field.Value));
             }
 
             return message.ToString();
@@ -81,11 +83,66 @@ public sealed class LoggerAuditSink : IAuditSink
         private static string RenderValue(object? value) => value switch
         {
             null => "-",
-            string text => text,
+            string text => Quote(text),
             IDictionary<string, object?> map =>
-                "{" + string.Join(", ", map.Select(e => e.Key + "=" + RenderValue(e.Value))) + "}",
-            _ => value.ToString() ?? "-",
+                "{" + string.Join(", ", map.Select(e => Quote(e.Key) + "=" + RenderValue(e.Value))) + "}",
+            _ => value.ToString() is { } text ? Quote(text) : "-",
         };
+
+        // Captured header values come from the caller, rejected calls included. A value
+        // that carries a separator (" caller=admin", "}") would read as a forged field in
+        // a plain-text log, so any text holding a separator, a quote, a backslash or a
+        // control character is written quoted and escaped. Plain values stay bare; an
+        // empty value and a literal "-" are quoted so neither reads as the null marker.
+        private static string Quote(string text)
+        {
+            if (!NeedsQuoting(text))
+            {
+                return text;
+            }
+
+            var quoted = new StringBuilder(text.Length + 2).Append('"');
+            foreach (var character in text)
+            {
+                _ = character switch
+                {
+                    '"' => quoted.Append("\\\""),
+                    '\\' => quoted.Append("\\\\"),
+                    '\n' => quoted.Append("\\n"),
+                    '\r' => quoted.Append("\\r"),
+                    '\t' => quoted.Append("\\t"),
+                    _ when IsControl(character) =>
+                        quoted.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture)),
+                    _ => quoted.Append(character),
+                };
+            }
+
+            return quoted.Append('"').ToString();
+        }
+
+        private static readonly SearchValues<char> Separators = SearchValues.Create(" =,{}\"\\");
+
+        private static bool NeedsQuoting(string text)
+        {
+            if (text.Length == 0 || text == "-" || text.AsSpan().ContainsAny(Separators))
+            {
+                return true;
+            }
+
+            foreach (var character in text)
+            {
+                if (IsControl(character) || char.IsWhiteSpace(character))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Unicode line and paragraph separators end a line in many log viewers too.
+        private static bool IsControl(char character) =>
+            char.IsControl(character) || character is '\u2028' or '\u2029';
 
         public KeyValuePair<string, object?> this[int index] => _items[index];
 

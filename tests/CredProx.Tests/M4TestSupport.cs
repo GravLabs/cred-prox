@@ -82,8 +82,14 @@ internal static class TestCertificates
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest(
             $"CN={commonName}", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        return request.CreateSelfSigned(
+        using var created = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(365));
+
+        // CreateSelfSigned leaves the key in memory only, and Windows TLS (SChannel) cannot use
+        // such a key for a Kestrel listener or a client certificate. A PFX round trip gives it
+        // a key TLS can use on every OS; Exportable keeps the PFX and PEM exports below working.
+        return X509CertificateLoader.LoadPkcs12(
+            created.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
     }
 
     public static string PfxBase64(X509Certificate2 certificate, string? password = null) =>

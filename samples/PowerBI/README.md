@@ -1,4 +1,4 @@
-# Power BI / Power Query
+# PowerBI: a Power Query report with its own caller key
 
 The analyst's report should refresh itself from the vendor's records feed without
 anyone pasting a vendor password into a data source dialog. This example puts
@@ -23,6 +23,12 @@ so everything runs offline.
   this caller rather than assumed: the header shape, and the `ApiKeyName`
   query-string shape the caller opts into with `QueryParameterName` and which
   is stripped before forwarding (the Learn quote below).
+
+## When to use it
+
+A Power BI or Power Query report reads a vendor API that needs a login, and you do not want
+the vendor password stored in the report or its gateway. The report holds only its own
+caller key, which you can rotate or revoke in CredProx.
 
 ## The files
 
@@ -145,12 +151,12 @@ and three `GET /records` calls — each carrying the session id in `Authorizatio
 and none carrying the caller key. The report's key never reaches the vendor, and
 the vendor's password never reaches the report. The login stub answers only a
 form that carries the configured user (`pipeline-reader`) — a credential edited
-to any other value cannot sign in — and one cell asserts the recorded sign-in
+to any other value cannot sign in — and one test asserts the recorded sign-in
 body carries exactly that user.
 
-## The checks
+## Verify it
 
-Run `samples/PowerBI/smoke.sh`. The cells (offline, in
+Run `samples/PowerBI/smoke.sh`. The tests (offline, in
 `tests/CredProx.SampleSmokes`):
 
 | Cell | What it pins down |

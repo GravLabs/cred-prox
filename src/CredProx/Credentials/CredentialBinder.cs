@@ -68,104 +68,10 @@ internal sealed class CredentialBinder
 
         foreach (var section in effective.GetSection("CredProx:Credentials").GetChildren())
         {
-            var name = section.Key;
-            var typeName = section["Type"];
-            if (string.IsNullOrEmpty(typeName))
+            if (BindOne(section, errors) is { } binding)
             {
-                errors.Add($"The credential '{name}' has no Type.");
-                continue;
+                bindings[section.Key] = binding;
             }
-
-            var registration = _registrations.FirstOrDefault(
-                r => string.Equals(r.TypeName, typeName, StringComparison.Ordinal));
-            if (registration is null)
-            {
-                var known = string.Join(", ", _registrations.Select(r => r.TypeName).Order(StringComparer.Ordinal));
-                // a type the core does not ship names its package and its
-                // one call — the only package knowledge the core keeps, as strings, so a
-                // host that skipped the add-on setup hears the fix at startup. One shape:
-                // "<thing> needs the <package> package: install it and call <call>."
-                // Hmac and LoginExchange ride the core and never reach here.
-                var packageHint = typeName switch
-                {
-                    "OAuthClientCredentials" or "TokenExchange" or "JwtAssertion" =>
-                        $" Credential type '{typeName}' needs the CredProx.Identity package: install it and call .AddIdentity().",
-                    "TokenCredential" =>
-                        " Credential type 'TokenCredential' needs the CredProx.Azure package: install it and call .AddAzure(credential).",
-                    _ => string.Empty,
-                };
-                errors.Add(
-                    $"The credential '{name}' uses unknown credential Type '{typeName}'. Registered types: {known}.{packageHint}");
-                continue;
-            }
-
-            // keys the binder does not consume are silently ignored by section.Bind
-            // so a misspelled optional field (e.g. "Scopee" for "Scope") binds to nothing and the
-            // credential runs without the setting it was meant to have — the same fail-open
-            // closed for callers. The allowed keys come from the options type by reflection, so a
-            // plugin credential declares its own keys simply by having them on its options type.
-            // This runs on the effective (post-preset) section, so host keys, preset-supplied keys
-            // and reloads are all covered; a rejected rebind keeps the previous registry.
-            var before = errors.Count;
-            ConfigKeyValidator.RejectUnknownKeys(
-                section, registration.OptionsType, $"credential '{name}'",
-                $"CredProx:Credentials:{name}", errors, addTypeAndPreset: true);
-            if (errors.Count > before)
-            {
-                continue;
-            }
-
-            var options = Activator.CreateInstance(registration.OptionsType)!;
-            section.Bind(options);
-
-            var validationErrors = ValidateOptions(name, registration.OptionsType, options);
-            if (validationErrors.Count > 0)
-            {
-                errors.AddRange(validationErrors.Select(e => $"The credential '{name}': {e}"));
-                continue;
-            }
-
-            var secrets = _accessorFactory.CreateAccessor(section);
-            object provider;
-            try
-            {
-                provider = _services.GetRequiredService(registration.ProviderType);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // The type is registered but its own dependencies are not — a startup
-                // misconfiguration, reported like every other binding problem.
-                errors.Add(
-                    $"The credential '{name}' of Type '{typeName}' cannot be constructed: {ex.Message}");
-                continue;
-            }
-
-            PartitionSourceBinding? partitionSource = null;
-            if (options is IHasPartitionConfig { Partition: { } partitionConfig })
-            {
-                if (!PartitionBinder.TryBind(
-                        partitionConfig.From, partitionConfig.Allowed, _partitionFactories,
-                        $"credential '{name}'", out partitionSource, out var partitionError))
-                {
-                    errors.Add(partitionError!);
-                    continue;
-                }
-            }
-
-            bindings[name] = new CredentialBinding
-            {
-                Name = name,
-                TypeName = registration.TypeName,
-                Options = options,
-                PartitionSource = partitionSource,
-                ConnectionName = (options as IHasConnection)?.Connection,
-                GetCredential = (Func<CredentialRequestContext, CancellationToken, ValueTask<string>>)
-                    BuildGetterMethod.MakeGenericMethod(registration.ProviderType, registration.OptionsType)
-                        .Invoke(null, [provider, options, secrets])!,
-                Attach = options is IHasAttachment attachment
-                    ? (request, value) => CredentialAttacher.Apply(request, attachment.Location, attachment.Name, value, attachment.Prefix)
-                    : null,
-            };
         }
 
         if (errors.Count > 0)
@@ -174,6 +80,130 @@ internal sealed class CredentialBinder
         }
 
         return new CredentialRegistry(bindings);
+    }
+
+    /// <summary>
+    /// Binds one credential section, or adds its problems to <paramref name="errors"/> and
+    /// returns <see langword="null"/>.
+    /// </summary>
+    private CredentialBinding? BindOne(IConfigurationSection section, List<string> errors)
+    {
+        var name = section.Key;
+        var typeName = section["Type"];
+        if (string.IsNullOrEmpty(typeName))
+        {
+            errors.Add($"The credential '{name}' has no Type.");
+            return null;
+        }
+
+        var registration = _registrations.FirstOrDefault(
+            r => string.Equals(r.TypeName, typeName, StringComparison.Ordinal));
+        if (registration is null)
+        {
+            errors.Add(UnknownTypeError(name, typeName));
+            return null;
+        }
+
+        if (BindOptions(section, registration.OptionsType, name, errors) is not { } options)
+        {
+            return null;
+        }
+
+        var secrets = _accessorFactory.CreateAccessor(section);
+        object provider;
+        try
+        {
+            provider = _services.GetRequiredService(registration.ProviderType);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The type is registered but its own dependencies are not — a startup
+            // misconfiguration, reported like every other binding problem.
+            errors.Add(
+                $"The credential '{name}' of Type '{typeName}' cannot be constructed: {ex.Message}");
+            return null;
+        }
+
+        PartitionSourceBinding? partitionSource = null;
+        if (options is IHasPartitionConfig { Partition: { } partitionConfig })
+        {
+            if (!PartitionBinder.TryBind(
+                    partitionConfig.From, partitionConfig.Allowed, _partitionFactories,
+                    $"credential '{name}'", out partitionSource, out var partitionError))
+            {
+                errors.Add(partitionError!);
+                return null;
+            }
+        }
+
+        return new CredentialBinding
+        {
+            Name = name,
+            TypeName = registration.TypeName,
+            Options = options,
+            PartitionSource = partitionSource,
+            ConnectionName = (options as IHasConnection)?.Connection,
+            GetCredential = (Func<CredentialRequestContext, CancellationToken, ValueTask<string>>)
+                BuildGetterMethod.MakeGenericMethod(registration.ProviderType, registration.OptionsType)
+                    .Invoke(null, [provider, options, secrets])!,
+            Attach = options is IHasAttachment attachment
+                ? (request, value) => CredentialAttacher.Apply(request, attachment.Location, attachment.Name, value, attachment.Prefix)
+                : null,
+        };
+    }
+
+    /// <summary>
+    /// Rejects unknown keys, binds and validates one credential's options, or adds the
+    /// problems to <paramref name="errors"/> and returns <see langword="null"/>.
+    /// </summary>
+    private object? BindOptions(IConfigurationSection section, Type optionsType, string name, List<string> errors)
+    {
+        // Keys the binder does not consume are silently ignored by section.Bind,
+        // so a misspelled optional field (e.g. "Scopee" for "Scope") binds to nothing and the
+        // credential runs without the setting it was meant to have — the same fail-open
+        // closed for callers. The allowed keys come from the options type by reflection, so a
+        // plugin credential declares its own keys simply by having them on its options type.
+        // This runs on the effective (post-preset) section, so host keys, preset-supplied keys
+        // and reloads are all covered; a rejected rebind keeps the previous registry.
+        var before = errors.Count;
+        ConfigKeyValidator.RejectUnknownKeys(
+            section, optionsType, $"credential '{name}'",
+            $"CredProx:Credentials:{name}", errors, addTypeAndPreset: true);
+        if (errors.Count > before)
+        {
+            return null;
+        }
+
+        var options = Activator.CreateInstance(optionsType)!;
+        section.Bind(options);
+
+        var validationErrors = ValidateOptions(name, optionsType, options);
+        if (validationErrors.Count > 0)
+        {
+            errors.AddRange(validationErrors.Select(e => $"The credential '{name}': {e}"));
+            return null;
+        }
+
+        return options;
+    }
+
+    private string UnknownTypeError(string name, string typeName)
+    {
+        var known = string.Join(", ", _registrations.Select(r => r.TypeName).Order(StringComparer.Ordinal));
+        // a type the core does not ship names its package and its
+        // one call — the only package knowledge the core keeps, as strings, so a
+        // host that skipped the add-on setup hears the fix at startup. One shape:
+        // "<thing> needs the <package> package: install it and call <call>."
+        // Hmac and LoginExchange ride the core and never reach here.
+        var packageHint = typeName switch
+        {
+            "OAuthClientCredentials" or "TokenExchange" or "JwtAssertion" =>
+                $" Credential type '{typeName}' needs the CredProx.Identity package: install it and call .AddIdentity().",
+            "TokenCredential" =>
+                " Credential type 'TokenCredential' needs the CredProx.Azure package: install it and call .AddAzure(credential).",
+            _ => string.Empty,
+        };
+        return $"The credential '{name}' uses unknown credential Type '{typeName}'. Registered types: {known}.{packageHint}";
     }
 
     // The credential's configured name is handed to validators as the options name:

@@ -169,4 +169,15 @@ public sealed class CredProxTokenClientFilterTests
         filter.Configure(static _ => { })(builder);
         Assert.NotEmpty(builder.AdditionalHandlers);
     }
+
+    [Fact]
+    public void ConnectionClient_CarriesResponseSizeBound()
+    {
+        var (provider, _) = ProviderWithContoso(out _);
+        var filter = new CredProxTokenClientFilter();
+
+        var builder = Builder("credprox-token:contoso", Services(provider.Current));
+        filter.Configure(static _ => { })(builder);
+        Assert.Single(builder.AdditionalHandlers.OfType<CredentialResponseSizeHandler>());
+    }
 }

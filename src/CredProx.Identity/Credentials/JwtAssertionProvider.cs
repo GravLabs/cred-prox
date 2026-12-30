@@ -1,9 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using System.Text.Json;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -102,207 +99,39 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
         ISecretAccessor secrets,
         CancellationToken cancellationToken)
     {
-        var tokenEndpoint = await ExpandRequiredAsync(options.TokenEndpoint, partition, secrets, cancellationToken)
+        if (string.IsNullOrEmpty(options.TokenEndpoint) ||
+            string.IsNullOrEmpty(options.Issuer) ||
+            string.IsNullOrEmpty(options.Audience))
+        {
+            throw new InvalidOperationException("The JWT assertion credential is missing a required value.");
+        }
+
+        var tokenEndpoint = await TemplateExpander.ExpandAsync(options.TokenEndpoint, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
-        var issuer = await ExpandRequiredAsync(options.Issuer, partition, secrets, cancellationToken)
+        var issuer = await TemplateExpander.ExpandAsync(options.Issuer, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
-        var audience = await ExpandRequiredAsync(options.Audience, partition, secrets, cancellationToken)
+        var audience = await TemplateExpander.ExpandAsync(options.Audience, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
-        var subject = options.Subject is null
-            ? null
-            : await TemplateExpander.ExpandAsync(options.Subject, partition, secrets, cancellationToken)
-                .ConfigureAwait(false);
-        var clientId = options.ClientId is null
-            ? null
-            : await TemplateExpander.ExpandAsync(options.ClientId, partition, secrets, cancellationToken)
-                .ConfigureAwait(false);
+        var subject = await TemplateExpander.ExpandOptionalAsync(options.Subject, partition, secrets, cancellationToken)
+            .ConfigureAwait(false);
+        var clientId = await TemplateExpander.ExpandOptionalAsync(options.ClientId, partition, secrets, cancellationToken)
+            .ConfigureAwait(false);
 
         var assertion = await MintAssertionAsync(options, secrets, issuer, subject, audience, cancellationToken)
             .ConfigureAwait(false);
 
-        var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint);
-
-        switch (options.Exchange)
-        {
-            case JwtAssertionExchange.ClientAssertion:
-            {
-                var form = new List<KeyValuePair<string, string>>
-                {
-                    new("grant_type", "client_credentials"),
-                    new("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
-                    new("client_assertion", assertion),
-                };
-                if (clientId is not null)
-                {
-                    form.Add(new KeyValuePair<string, string>("client_id", clientId));
-                }
-
-                if (!options.ScopeInAssertion && !string.IsNullOrEmpty(options.Scope))
-                {
-                    form.Add(new KeyValuePair<string, string>("scope", options.Scope));
-                }
-
-                request.Content = new FormUrlEncodedContent(form);
-                break;
-            }
-
-            case JwtAssertionExchange.JwtBearerGrant:
-            {
-                var form = new List<KeyValuePair<string, string>>
-                {
-                    new("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
-                    new("assertion", assertion),
-                };
-                if (!options.ScopeInAssertion && !string.IsNullOrEmpty(options.Scope))
-                {
-                    form.Add(new KeyValuePair<string, string>("scope", options.Scope));
-                }
-
-                request.Content = new FormUrlEncodedContent(form);
-                break;
-            }
-
-            case JwtAssertionExchange.BearerExchange:
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
-                break;
-            }
-        }
-
+        var request = BuildExchangeRequest(options, tokenEndpoint, assertion, clientId);
         var client = _httpClientFactory.CreateClient(CredProxHttpClientNames.ForConnection(options.Connection));
         using var response = await CredentialEndpoint.SendAsync(
                 client, request, $"The JWT assertion exchange endpoint for credential '{credentialName}'", cancellationToken)
             .ConfigureAwait(false);
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        string accessToken;
-        DateTimeOffset expiresAt = default;
         try
         {
             using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            accessToken = ReadRequiredString(root, options.TokenField);
-
-            // ExpiresAtField is consulted when ExpiresInField is absent OR unusable
-            // (zero, empty, negative, non-finite, grouped or non-numeric) - the documented
-            // precedence, specific to this provider. An unusable expires_in is not an instant
-            // throw: it gives way to a valid expires_at, and only once nothing usable remains
-            // does the shared rule apply - the same rejections and the same zero and empty
-            // fallbacks as every other token provider.
-            var resolvedExpiry = false;
-            var expiresInKind = LifetimeKind.Absent;
-            var pastExpiresAt = false;
-            var expiresInField = options.ExpiresInField;
-            if (expiresInField is not null &&
-                root.TryGetProperty(expiresInField, out var expiresIn))
-            {
-                var (kind, seconds) = VendorLifetime.Classify(expiresIn);
-                expiresInKind = kind;
-                if (kind == LifetimeKind.Positive)
-                {
-                    expiresAt = _time.GetUtcNow() + CapLifetime(seconds, credentialName);
-                    resolvedExpiry = true;
-                }
-            }
-
-            // The precedence: expires_at is consulted whenever expires_in did not resolve -
-            // absent OR unusable - so this arm must stay flat against the outer if: nesting it
-            // would let a present-but-unusable expires_in steal the precedence from a valid
-            // expires_at (the three KeepsPrecedence/UsesAbsoluteExpiry pins here are the guard).
-            if (!resolvedExpiry &&
-                options.ExpiresAtField is { } expiresAtField &&
-                root.TryGetProperty(expiresAtField, out var expiresAtElement))
-            {
-                // D: the absolute expiry is read culture-invariantly with AssumeUniversal -
-                // an offset-less value is UTC, never host-local (the base read it in CurrentCulture
-                // so a de-DE host parsed "15.11.2026" and an EST host read "07:00:00" as noon).
-                // A JSON number is epoch seconds (some GitHub-App-style stubs emit it). Present
-                // but unparseable falls back WITH one notice per credential; JSON null and other
-                // kinds stay silent-absent, exactly like expires_in.
-                var kind = expiresAtElement.ValueKind;
-                DateTimeOffset? parsed = null;
-                if (kind == JsonValueKind.String && DateTimeOffset.TryParse(
-                        expiresAtElement.GetString(),
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.AssumeUniversal | DateTimeStyles.RoundtripKind,
-                        out var textAbsolute))
-                {
-                    parsed = textAbsolute;
-                }
-                else if (kind == JsonValueKind.Number && double.IsFinite(expiresAtElement.GetDouble()))
-                {
-                    // Bound the epoch to the DateTimeOffset range: a value outside it (or a
-                    // fractional/overflow double) is treated as unparseable and falls back with
-                    // the notice below, never as an OverflowException into the malformed re-wrap.
-                    var epoch = expiresAtElement.GetDouble();
-                    if (epoch is >= -62135596800 and <= 253402300799)
-                    {
-                        parsed = DateTimeOffset.FromUnixTimeSeconds((long)epoch);
-                    }
-                }
-
-                if (parsed is { } absolute)
-                {
-                    var now = _time.GetUtcNow();
-                    if (absolute <= now)
-                    {
-                        // An absolute expiry already at or before now is UNUSABLE
-                        // the same class as a negative expires_in: never act on a
-                        // token whose stated expiry is already dead. Defer like the unusable
-                        // expires_in values: a usable one upstream already won the precedence
-                        // and if nothing else resolves below this faults the response.
-                        pastExpiresAt = true;
-                    }
-                    else
-                    {
-                        // C: the cap rides after the precedence, so a far-future absolute
-                        // expiry is clamped to now + 24 h too (one notice, same as the seconds cap).
-                        expiresAt = VendorLifetime.CapAbsolute(absolute, now, out var capped);
-                        if (capped)
-                        {
-                            LogLifetimeCapped(credentialName);
-                        }
-
-                        resolvedExpiry = true;
-                    }
-                }
-                else if (kind is JsonValueKind.String or JsonValueKind.Number)
-                {
-                    LogUnparseableExpiresAt(credentialName);
-                }
-            }
-            if (!resolvedExpiry &&
-                expiresInField is not null &&
-                VendorLifetime.Rejection(
-                    expiresInKind,
-                    $"The JWT assertion exchange endpoint for credential '{credentialName}'",
-                    expiresInField) is { } rejection)
-            {
-                // Nothing usable resolved the expiry, so the unusable expires_in is the
-                // protocol violation it is. Nothing cached.
-                throw rejection;
-            }
-            if (!resolvedExpiry && pastExpiresAt)
-            {
-                // the response's only remaining stated expiry was already dead —
-                // reject exactly like the unusable expires_in cases. Nothing cached; the
-                // message names the field and the credential id, never the value.
-                throw new InvalidExpiresInRejectedException(
-                    $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a '{options.ExpiresAtField}' value that is already past; the token response was rejected.");
-            }
-            if (!resolvedExpiry)
-            {
-                if (expiresInField is not null && expiresInKind == LifetimeKind.Empty)
-                {
-                    LogEmptyExpiresIn(expiresInField, credentialName);
-                }
-                else if (expiresInField is not null && expiresInKind == LifetimeKind.Zero)
-                {
-                    LogZeroExpiresIn(expiresInField, credentialName);
-                }
-
-                expiresAt = _time.GetUtcNow() + options.DefaultLifetime;
-            }
+            var accessToken = ReadRequiredString(document.RootElement, options.TokenField);
+            return (accessToken, ResolveExpiresAt(document.RootElement, options, credentialName));
         }
         catch (Exception ex) when (ex is (JsonException or InvalidOperationException or FormatException or OverflowException)
             and not NegativeExpiresInRejectedException
@@ -313,8 +142,190 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             throw new TokenValidationException(
                 $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a malformed response.", ex);
         }
+    }
 
-        return (accessToken, expiresAt);
+    private static HttpRequestMessage BuildExchangeRequest(
+        JwtAssertionOptions options,
+        string tokenEndpoint,
+        string assertion,
+        string? clientId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint);
+        List<KeyValuePair<string, string>> form;
+        switch (options.Exchange)
+        {
+            case JwtAssertionExchange.ClientAssertion:
+                form =
+                [
+                    new("grant_type", "client_credentials"),
+                    new("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
+                    new("client_assertion", assertion),
+                ];
+                if (clientId is not null)
+                {
+                    form.Add(new KeyValuePair<string, string>("client_id", clientId));
+                }
+
+                break;
+
+            case JwtAssertionExchange.JwtBearerGrant:
+                form =
+                [
+                    new("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
+                    new("assertion", assertion),
+                ];
+                break;
+
+            case JwtAssertionExchange.BearerExchange:
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
+                return request;
+
+            default:
+                return request;
+        }
+
+        // With ScopeInAssertion on, the scope travels inside the assertion instead.
+        if (!options.ScopeInAssertion && !string.IsNullOrEmpty(options.Scope))
+        {
+            form.Add(new KeyValuePair<string, string>("scope", options.Scope));
+        }
+
+        request.Content = new FormUrlEncodedContent(form);
+        return request;
+    }
+
+    private DateTimeOffset ResolveExpiresAt(JsonElement root, JwtAssertionOptions options, string credentialName)
+    {
+        DateTimeOffset expiresAt = default;
+        // ExpiresAtField is consulted when ExpiresInField is absent OR unusable
+        // (zero, empty, negative, non-finite, grouped or non-numeric) - the documented
+        // precedence, specific to this provider. An unusable expires_in is not an instant
+        // throw: it gives way to a valid expires_at, and only once nothing usable remains
+        // does the shared rule apply - the same rejections and the same zero and empty
+        // fallbacks as every other token provider.
+        var resolvedExpiry = false;
+        var expiresInKind = LifetimeKind.Absent;
+        var pastExpiresAt = false;
+        var expiresInField = options.ExpiresInField;
+        if (expiresInField is not null &&
+            root.TryGetProperty(expiresInField, out var expiresIn))
+        {
+            var (kind, seconds) = VendorLifetime.Classify(expiresIn);
+            expiresInKind = kind;
+            if (kind == LifetimeKind.Positive)
+            {
+                expiresAt = _time.GetUtcNow() + CapLifetime(seconds, credentialName);
+                resolvedExpiry = true;
+            }
+        }
+
+        // The precedence: expires_at is consulted whenever expires_in did not resolve -
+        // absent OR unusable - so this arm stays flat against the one above: nested inside
+        // it, a present-but-unusable expires_in would take the precedence from a valid
+        // expires_at.
+        if (!resolvedExpiry &&
+            options.ExpiresAtField is { } expiresAtField &&
+            root.TryGetProperty(expiresAtField, out var expiresAtElement))
+        {
+            var kind = expiresAtElement.ValueKind;
+            var parsed = ParseExpiresAt(expiresAtElement);
+            if (parsed is { } absolute)
+            {
+                var now = _time.GetUtcNow();
+                if (absolute <= now)
+                {
+                    // An absolute expiry already at or before now is UNUSABLE
+                    // the same class as a negative expires_in: never act on a
+                    // token whose stated expiry is already dead. Defer like the unusable
+                    // expires_in values: a usable one upstream already won the precedence
+                    // and if nothing else resolves below this faults the response.
+                    pastExpiresAt = true;
+                }
+                else
+                {
+                    // The cap rides after the precedence, so a far-future absolute
+                    // expiry is clamped to now + 24 h too (one notice, same as the seconds cap).
+                    expiresAt = VendorLifetime.CapAbsolute(absolute, now, out var capped);
+                    if (capped)
+                    {
+                        LogLifetimeCapped(credentialName);
+                    }
+
+                    resolvedExpiry = true;
+                }
+            }
+            else if (kind is JsonValueKind.String or JsonValueKind.Number)
+            {
+                LogUnparseableExpiresAt(credentialName);
+            }
+        }
+        if (!resolvedExpiry &&
+            expiresInField is not null &&
+            VendorLifetime.Rejection(
+                expiresInKind,
+                $"The JWT assertion exchange endpoint for credential '{credentialName}'",
+                expiresInField) is { } rejection)
+        {
+            // Nothing usable resolved the expiry, so the unusable expires_in is the
+            // protocol violation it is. Nothing cached.
+            throw rejection;
+        }
+        if (!resolvedExpiry && pastExpiresAt)
+        {
+            // the response's only remaining stated expiry was already dead —
+            // reject exactly like the unusable expires_in cases. Nothing cached; the
+            // message names the field and the credential id, never the value.
+            throw new InvalidExpiresInRejectedException(
+                $"The JWT assertion exchange endpoint for credential '{credentialName}' returned a '{options.ExpiresAtField}' value that is already past; the token response was rejected.");
+        }
+        if (!resolvedExpiry)
+        {
+            if (expiresInField is not null && expiresInKind == LifetimeKind.Empty)
+            {
+                LogEmptyExpiresIn(expiresInField, credentialName);
+            }
+            else if (expiresInField is not null && expiresInKind == LifetimeKind.Zero)
+            {
+                LogZeroExpiresIn(expiresInField, credentialName);
+            }
+
+            expiresAt = _time.GetUtcNow() + options.DefaultLifetime;
+        }
+
+        return expiresAt;
+    }
+
+    // The absolute expiry is read culture-invariantly with AssumeUniversal: an
+    // offset-less value is UTC, never host-local, so a de-DE host does not misread
+    // "15.11.2026" and an EST host does not read "07:00:00" as noon.
+    // A JSON number is epoch seconds (some GitHub-App-style stubs emit it). Present
+    // but unparseable falls back WITH one notice per credential; JSON null and other
+    // kinds stay silent-absent, exactly like expires_in.
+    private static DateTimeOffset? ParseExpiresAt(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return DateTimeOffset.TryParse(
+                element.GetString(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.RoundtripKind,
+                out var absolute)
+                ? absolute
+                : null;
+        }
+
+        // Bound the epoch to the DateTimeOffset range: a value outside it (or a
+        // fractional/overflow double) is treated as unparseable and falls back with
+        // the caller's notice, never as an OverflowException into the malformed re-wrap.
+        if (element.ValueKind == JsonValueKind.Number &&
+            element.GetDouble() is var epoch &&
+            double.IsFinite(epoch) &&
+            epoch is >= -62135596800 and <= 253402300799)
+        {
+            return DateTimeOffset.FromUnixTimeSeconds((long)epoch);
+        }
+
+        return null;
     }
 
     private async Task<string> MintAssertionAsync(
@@ -367,35 +378,28 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
             payload["scope"] = options.Scope;
         }
 
+        var certificatePassword = options.SigningKey is null && options.SigningCertificatePassword is not null
+            ? await SecretValues.ResolveIfReferenceAsync(options.SigningCertificatePassword, secrets, cancellationToken)
+                .ConfigureAwait(false)
+            : null;
+
         return JwtSigner.Sign(
             options.Algorithm,
             keyMaterial,
             useCertificate: options.SigningKey is null,
+            certificatePassword,
+            options.KeyId,
             payload);
-    }
-
-    private static async Task<string> ExpandRequiredAsync(
-        string? value,
-        string? partition,
-        ISecretAccessor secrets,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            throw new InvalidOperationException("The JWT assertion credential is missing a required value.");
-        }
-
-        return await TemplateExpander.ExpandAsync(value, partition, secrets, cancellationToken)
-            .ConfigureAwait(false);
     }
 
     // Every option that decides which token the vendor issues, or to whom. The signing
     // key and certificate enter only through SecretField: a reference by name, a literal
     // as a marker, since the fingerprint is stored and a literal could be recovered from
-    // it. Left out: Lifetime and ClockSkew (the assertion's
-    // own validity window), ExpiresInField, ExpiresAtField and DefaultLifetime (cache
-    // lifetime), Partition (the partition value is already part of the cache key) and
-    // TokenTypeName (attachment only).
+    // it. Left out: SigningCertificatePassword (it unlocks the same certificate), KeyId
+    // (it names the same key to the vendor, so the token is the same client's),
+    // Lifetime and ClockSkew (the assertion's own validity window), ExpiresInField,
+    // ExpiresAtField and DefaultLifetime (cache lifetime), Partition (the partition value
+    // is already part of the cache key) and TokenTypeName (attachment only).
     internal static string Fingerprint(JwtAssertionOptions options) =>
         OptionsFingerprint.Compute(
             options.Algorithm.ToString(),
@@ -483,7 +487,7 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
 
     private void LogUnparseableExpiresAt(string credentialName)
     {
-        // D: a present-but-unreadable absolute expiry falls back to the configured
+        // A present-but-unreadable absolute expiry falls back to the configured
         // default with one notice per credential - the message never quotes the vendor's
         // value (it may echo request fragments, same hygiene as every other notice here).
         if (_logger is not null && _unparseableExpiresAtLogged.First(credentialName))
@@ -493,103 +497,4 @@ public sealed class JwtAssertionProvider : ICredentialProvider<JwtAssertionOptio
                 credentialName);
         }
     }
-}
-
-/// <summary>
-/// A minimal JWT writer for assertion minting: base64url header and payload, signed with
-/// RSA (PKCS#1 or PSS) or ECDSA P-256. Deliberately not a general JWT library — the
-/// assertion shape is fixed by <see cref="JwtAssertionOptions"/> and the dependency stays
-/// inside <c>System.Security.Cryptography</c>.
-/// </summary>
-internal static class JwtSigner
-{
-    public static string Sign(
-        JwtAssertionAlgorithm algorithm,
-        string keyMaterial,
-        bool useCertificate,
-        IReadOnlyDictionary<string, object> payload)
-    {
-        // Entra certificate assertions want a key id in the header; the SHA-256
-        // thumbprint of the key material serves both slots deterministically.
-        var thumbprint = ConvertToBase64Url(SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial)));
-        var header = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string>
-        {
-            ["alg"] = algorithm.ToString(),
-            ["typ"] = "JWT",
-            ["x5t#S256"] = thumbprint,
-            ["kid"] = thumbprint,
-        });
-
-        var claims = JsonSerializer.SerializeToUtf8Bytes(payload);
-        var signingInput = ConvertToBase64Url(header) + "." + ConvertToBase64Url(claims);
-        var inputBytes = Encoding.ASCII.GetBytes(signingInput);
-
-        byte[] signature = algorithm switch
-        {
-            JwtAssertionAlgorithm.RS256 => SignRsa(keyMaterial, useCertificate, inputBytes, RSASignaturePadding.Pkcs1),
-            JwtAssertionAlgorithm.PS256 => SignRsa(keyMaterial, useCertificate, inputBytes, RSASignaturePadding.Pss),
-            JwtAssertionAlgorithm.ES256 => SignEcdsa(keyMaterial, useCertificate, inputBytes),
-            _ => throw new InvalidOperationException($"Unsupported JWT assertion algorithm '{algorithm}'."),
-        };
-
-        return signingInput + "." + ConvertToBase64Url(signature);
-    }
-
-    private static byte[] SignRsa(
-        string keyMaterial,
-        bool useCertificate,
-        byte[] input,
-        RSASignaturePadding padding)
-    {
-        // The certificate is disposed here; on Linux the extracted key is an
-        // independent handle and stays usable after disposal, which the mint test pins.
-        using var cert = useCertificate ? LoadCertificate(keyMaterial) : null;
-        using var rsa = useCertificate
-            ? cert!.GetRSAPrivateKey() ?? throw new InvalidOperationException(
-                "The signing certificate has no RSA private key.")
-            : ImportRsa(keyMaterial);
-        return rsa.SignData(input, HashAlgorithmName.SHA256, padding);
-    }
-
-    private static byte[] SignEcdsa(string keyMaterial, bool useCertificate, byte[] input)
-    {
-        using var cert = useCertificate ? LoadCertificate(keyMaterial) : null;
-        using var ecdsa = useCertificate
-            ? cert!.GetECDsaPrivateKey() ?? throw new InvalidOperationException(
-                "The signing certificate has no ECDSA private key.")
-            : ImportEcdsa(keyMaterial);
-        return ecdsa.SignData(input, HashAlgorithmName.SHA256);
-    }
-
-    private static RSA ImportRsa(string pem)
-    {
-        var rsa = RSA.Create();
-        rsa.ImportFromPem(pem);
-        return rsa;
-    }
-
-    private static ECDsa ImportEcdsa(string pem)
-    {
-        var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(pem);
-        return ecdsa;
-    }
-
-    private static X509Certificate2 LoadCertificate(string base64Pkcs12)
-    {
-        try
-        {
-            return X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(base64Pkcs12), password: null);
-        }
-        catch (Exception ex) when (ex is CryptographicException or FormatException)
-        {
-            // FormatException (material is not Base-64 at all) must not reach the
-            // operator raw while a loadable-shape failure is wrapped:
-            // both mean 'the configured certificate material cannot be used'.
-            throw new InvalidOperationException("The signing certificate could not be loaded.", ex);
-        }
-    }
-
-    private static string ConvertToBase64Url(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

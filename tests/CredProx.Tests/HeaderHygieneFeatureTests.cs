@@ -149,4 +149,29 @@ public sealed class HeaderHygieneFeatureTests
         Assert.False(proxyRequest.Headers.Contains("X-Tenant-Key"));
         Assert.True(proxyRequest.Headers.Contains("X-CredProx-Key"));
     }
+
+    [Theory]
+    [InlineData("X-HTTP-Method-Override", "DELETE")]
+    [InlineData("X-HTTP-Method", "DELETE")]
+    [InlineData("X-Method-Override", "PUT")]
+    [InlineData("X-Original-URL", "/v1/admin/users")]
+    [InlineData("X-Rewrite-URL", "/v1/admin/users")]
+    public async Task OverrideHeaders_StrippedOnEveryRoute_EvenWithCallerStripOff(string header, string value)
+    {
+        // The operation allow-list judged the request line; an upstream honouring an
+        // override would run another operation with the attached credential.
+        var plain = M4Contexts.Create(out var plainRequest);
+        plainRequest.Headers.TryAddWithoutValidation(header, value);
+        var optedOut = M4Contexts.Create(
+            out var optedOutRequest, new() { [CredProxMetadata.CallerHeaderStrip] = "off" });
+        optedOutRequest.Headers.TryAddWithoutValidation(header, value);
+        optedOutRequest.Headers.Add("X-Trace", "keep-me");
+
+        await Feature().ApplyAsync(plain, default);
+        await Feature().ApplyAsync(optedOut, default);
+
+        Assert.False(plainRequest.Headers.Contains(header));
+        Assert.False(optedOutRequest.Headers.Contains(header));
+        Assert.True(optedOutRequest.Headers.Contains("X-Trace"));
+    }
 }

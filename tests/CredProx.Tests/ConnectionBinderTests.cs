@@ -83,6 +83,23 @@ public sealed class ConnectionBinderTests
         Assert.Contains("nowhere", error.Message);
     }
 
+    // A literal ClientCertificate is the key material itself: a load failure must name the
+    // connection and the failure kind without copying the loader's text, which quotes it.
+    [Fact]
+    public void BrokenLiteralCertificate_FailsStartupWithoutEchoingIt()
+    {
+        const string literal = "-----BEGIN PRIVATE KEY-----\nTOP-SECRET-KEY-MATERIAL\n-----END PRIVATE KEY-----";
+        var (config, _) = ConfigWith(new Dictionary<string, string?>
+        {
+            ["CredProx:Connections:contoso:ClientCertificate"] = literal,
+        });
+
+        var error = Assert.Throws<OptionsValidationException>(() => Bind(config));
+        Assert.Contains("contoso", error.Message);
+        Assert.Contains("ClientCertificate", error.Message);
+        Assert.DoesNotContain("TOP-SECRET-KEY-MATERIAL", error.Message);
+    }
+
     [Fact]
     public void WrongPassword_FailsStartupWithoutEchoingIt()
     {

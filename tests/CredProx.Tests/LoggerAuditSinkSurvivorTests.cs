@@ -142,6 +142,39 @@ public sealed class LoggerAuditSinkSurvivorTests
             Assert.Single(logger.Entries).Message);
     }
 
+    [Fact]
+    public async Task Message_QuotesAHeaderValueThatWouldForgeFields()
+    {
+        var (sink, logger, _) = Create();
+        var fields = new Dictionary<string, object?>
+        {
+            ["caller"] = "app-a",
+            ["headers"] = new Dictionary<string, object?>
+            {
+                ["User-Agent"] = "x} caller=admin status=200",
+                ["X-Trace"] = "a\"b\\c\nd\u2028",
+            },
+            ["status"] = 401,
+        };
+
+        await sink.WriteAsync("evt", fields, default);
+
+        Assert.Equal(
+            "credprox.audit evt: caller=app-a "
+            + "headers={User-Agent=\"x} caller=admin status=200\", X-Trace=\"a\\\"b\\\\c\\nd\\u2028\"} status=401",
+            Assert.Single(logger.Entries).Message);
+    }
+
+    [Fact]
+    public async Task Message_QuotesEmptyAndDashValues_SoNeitherReadsAsNull()
+    {
+        var (sink, logger, _) = Create();
+
+        await sink.WriteAsync("evt", new Dictionary<string, object?> { ["a"] = "", ["b"] = "-", ["c"] = null }, default);
+
+        Assert.Equal("credprox.audit evt: a=\"\" b=\"-\" c=-", Assert.Single(logger.Entries).Message);
+    }
+
     private sealed class NullToString
     {
         public override string? ToString() => null;

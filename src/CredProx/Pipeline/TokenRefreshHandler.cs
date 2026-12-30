@@ -8,7 +8,9 @@ namespace CredProx;
 /// <summary>
 /// Refresh-on-401 as an outbound <see cref="DelegatingHandler"/>: on a 401 the cached token is invalidated, a fresh one
 /// is obtained, and the request is sent once more. A second 401 is returned to the caller —
-/// never a loop. Idempotent methods retry by default; non-idempotent ones only when
+/// never a loop. The invalidation refuses a refresh while the cached token is the one this
+/// request carried and was force-refreshed within the cool-down; that 401 goes back as is.
+/// Idempotent methods retry by default; non-idempotent ones only when
 /// <see cref="RefreshOn401Options.RetryNonIdempotent"/> is enabled and the body fits the
 /// buffer limit — a body of unknown length (streamed, unbuffered) is never retried and
 /// never buffered.
@@ -49,7 +51,12 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
         Action<HttpRequestMessage, string> attach,
         RefreshOn401Options options)
     {
-        var targets = new TokenRefreshTargets(acquire, invalidate, attach);
+        ArgumentNullException.ThrowIfNull(invalidate);
+        var targets = new TokenRefreshTargets(acquire, () =>
+        {
+            invalidate();
+            return true;
+        }, attach);
         _resolveTargets = _ => targets;
         _acquireOnSend = true;
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -126,7 +133,13 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
             }
         }
 
-        targets.Invalidate();
+        // The invalidation compares against the value this request carried and refuses a
+        // refresh inside the per-key cool-down: then the caller gets the upstream's 401.
+        if (!targets.Invalidate())
+        {
+            return response;
+        }
+
         string fresh;
         try
         {

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Add-on for CredProx: every identity credential family in one package (ADR-0007). OAuthClientCredentials, TokenExchange and JwtAssertion with their options, validators and the OpenID Connect key-retrieval dependency; caller (agent) tokens, where the stock JWT bearer handler validates short-lived OIDC access tokens under the caller-token scheme, app roles narrow the caller to its named operation rules, and MaxTokenAge caps token age from iat (ADR-0004). The host installs this package for the Microsoft identity libraries it brings and adds one chained setup call.</Description>
+    <Description>Identity add-on for CredProx, the YARP-based outbound credential broker: OAuth 2.0 client credentials, token exchange (RFC 8693) and JWT assertion credential types, and inbound caller authentication for AI agents with short-lived Entra or OIDC access tokens.</Description>
+    <PackageTags>credprox;yarp;reverse-proxy;credentials;oauth;oidc;jwt;token-exchange;entra;ai-agents</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CredProx\CredProx.csproj" />

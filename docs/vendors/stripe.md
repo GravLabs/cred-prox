@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Auth model** | The API key **is** the credential. Stripe's API authenticates with HTTP Basic, API key as username and no password; bearer auth is also accepted (`Authorization: Bearer <key>`, the form Stripe shows for cross-origin requests). Keys are mode-prefixed: `sk_test_` (sandbox), `sk_live_` (all live resources), `rk_live_` (restricted). Vendor docs: [API authentication](https://docs.stripe.com/api/authentication), [keys](https://docs.stripe.com/keys) (fetched 2026-11-24) |
+| **Auth model** | The API key **is** the credential. Stripe's API authenticates with HTTP Basic, API key as username and no password; bearer auth is also accepted (`Authorization: Bearer <key>`, the form Stripe shows for cross-origin requests). Keys are mode-prefixed: `sk_test_` (sandbox), `sk_live_` (all live resources), `rk_live_` (restricted). Vendor docs: [API authentication](https://docs.stripe.com/api/authentication), [keys](https://docs.stripe.com/keys) |
 | **CredProx credential** | `StaticKey` — `Location: Header`, `Name: Authorization`, `Prefix: "Bearer "`; the Basic form works too with pre-encoded material (see below) |
 | **Sample** | [`samples/AiGateway`](../../samples/AiGateway/README.md) for the `StaticKey` mechanics; Stripe itself has no sample here |
-| **Verification** | The config block is CredProx-valid (CI binds it through the real startup path); the header shapes, key taxonomy, reveal/rotation behavior and version-defaults are cited from the Stripe pages listed per gotcha (fetched 2026-11-24) |
+| **Verification** | The config block is CredProx-valid (CI binds it through the real startup path); the header shapes, key taxonomy, reveal/rotation behavior and version-defaults are cited from the Stripe pages listed per gotcha |
 
 CredProx holds the key and strips the caller's own bearer first, so applications behind
 the proxy can be given a caller identity without ever holding a Stripe key.
@@ -14,8 +14,7 @@ the proxy can be given a caller identity without ever holding a Stripe key.
 
 The block pins the API version per request — Stripe otherwise answers every call with
 the account's **default** version, which is upgradable in the Dashboard without any
-change on your side (cited: [versioning](https://docs.stripe.com/api/versioning),
-fetched 2026-11-24). Put the version your integration was built against (or today's
+change on your side (cited: [versioning](https://docs.stripe.com/api/versioning)). Put the version your integration was built against (or today's
 account default) in place of the placeholder.
 
 ```json credprox-snippet
@@ -85,16 +84,16 @@ printf '%s:' "$STRIPE_SECRET_KEY" | base64 -w0
 - No OAuth: the blast radius of a standard secret key is **every API resource**.
   Stripe recommends restricted keys instead — "To protect your business, use restricted
   API keys" — each carrying an explicit permission subset (cited:
-  [authentication](https://docs.stripe.com/api/authentication), fetched 2026-11-24).
+  [authentication](https://docs.stripe.com/api/authentication)).
 - Keys can additionally carry **access policies** that limit which servers may use
   them; an out-of-policy request is blocked and the account is notified (cited:
-  [keys](https://docs.stripe.com/keys), fetched 2026-11-24).
+  [keys](https://docs.stripe.com/keys)).
 
 ## Gotchas
 
 - **A live secret key is shown once and cannot be recovered.** "Copy the key before you
   save it because you can't reveal it later… If you lose a key, rotate or delete it and
-  create another" (cited: [keys](https://docs.stripe.com/keys), fetched 2026-11-24) —
+  create another" (cited: [keys](https://docs.stripe.com/keys)) —
   capture it into the secret source at creation time.
 - **Rotation keeps both keys alive for up to 7 days.** A Dashboard roll leaves old and
   new working "for up to 7 days"; Stripe advises watching the old key's request volume
@@ -103,7 +102,7 @@ printf '%s:' "$STRIPE_SECRET_KEY" | base64 -w0
   forces an immediate cutover.
 - **The API version is a Dashboard-side default.** Every request uses the account's
   default version "unless you override it by setting the `Stripe-Version` header"
-  (cited: [versioning](https://docs.stripe.com/api/versioning), fetched 2026-11-24).
+  (cited: [versioning](https://docs.stripe.com/api/versioning)).
   Set it on the route (shown above; the same `RequestHeader`/`Set` transform the
   `samples/AgentTokens` model route uses) so an account upgrade cannot silently change
   the contract every caller behind the proxy sees.

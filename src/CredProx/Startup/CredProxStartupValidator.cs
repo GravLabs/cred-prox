@@ -120,13 +120,13 @@ public sealed class CredProxStartupValidator : IHostedService
 
         RejectUnregisteredOperationsSections(errors);
 
-        // The core options' own bounds: a negative aggregate body cap would silently
-        // mean "disabled", so it is refused like the other option checks.
-        var coreOptions = new CredProxCoreOptions();
-        credProxSection.Bind(coreOptions);
-        if (coreOptions.MaxAggregateBodyBytes < 0)
+        // The core options' own bounds, checked on the instance the proxy uses. A host whose
+        // services carry no such instance still has its CredProx section checked, so a bad
+        // bound never passes startup unseen.
+        var coreOptions = _services.GetService<CredProxCoreOptions>() ?? BindCoreOptions(credProxSection);
+        if (new CredProxCoreOptionsValidator().Validate(Options.DefaultName, coreOptions) is { Failed: true } coreResult)
         {
-            errors.Add("CredProx:MaxAggregateBodyBytes must be >= 0 (0 disables the aggregate body bound).");
+            errors.AddRange(coreResult.Failures);
         }
 
         if (errors.Count > 0)
@@ -332,6 +332,13 @@ public sealed class CredProxStartupValidator : IHostedService
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static CredProxCoreOptions BindCoreOptions(IConfigurationSection credProxSection)
+    {
+        var options = new CredProxCoreOptions();
+        credProxSection.Bind(options);
+        return options;
+    }
 
     /// <summary>
     /// Rejects nested-brace secret declarations (<c>{secret:a{secret:b}c}</c> — a shape

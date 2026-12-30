@@ -87,10 +87,12 @@ before expiry, and never served after the vendor would consider them dead.
 
 ## Live reload and the completeness hold
 
-Configuration is watched. When a section changes, the registries that read it — callers,
-credentials, destinations, connections, presets, the kill switch — rebind from the new
-values without a restart. A rebind that fails is logged safely and the previous registry
-keeps serving: a bad edit never takes the proxy down.
+Configuration is watched. When it changes, five registries rebuild from the new values
+without a restart: callers, credentials (with the presets they use), destinations,
+connections and the kill switch. A rebuild that fails validation is logged without
+secret values, and the previous registry keeps serving, so a bad edit never takes the
+proxy down. Other sections are read once at startup; the
+[Production checklist](production.md#9-live-reload-and-the-completeness-hold) lists them.
 
 A reload can also arrive while the configuration is incomplete. When a watched
 configuration file fails to load (a half-written or malformed file), .NET clears that

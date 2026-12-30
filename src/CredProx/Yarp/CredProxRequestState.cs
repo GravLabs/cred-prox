@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Yarp.ReverseProxy.Model;
 
 namespace CredProx;
 
@@ -175,6 +176,29 @@ public sealed class CredProxRequestState
     /// for why <see cref="ProxyRequest"/> cannot answer this during the pipeline.
     /// </summary>
     public string? OutboundQuery { get; internal set; }
+
+    /// <summary>
+    /// Rebuilds the outbound URI exactly as YARP assembles it after the last transform:
+    /// destination prefix (the admitted destination's, else the selected cluster
+    /// destination's) + final path + final query. <see langword="null"/> when no prefix is
+    /// known. A RequestUri assigned during the transforms survives YARP's final assembly
+    /// unchanged, so a feature that needs the final URI early builds it from these parts.
+    /// </summary>
+    internal Uri? BuildOutboundUri()
+    {
+        var prefix = DestinationPrefix
+            ?? HttpContext.Features.Get<IReverseProxyFeature>()?.ProxiedDestination?.Model?.Config?.Address;
+        if (string.IsNullOrEmpty(prefix))
+        {
+            return null;
+        }
+
+        var path = OutboundPath ?? "/";
+        var query = OutboundQuery ?? string.Empty;
+        return new Uri(
+            prefix.TrimEnd('/') + (path.StartsWith("/", StringComparison.Ordinal) ? path : "/" + path) + query,
+            UriKind.Absolute);
+    }
 
     /// <summary>
     /// The request's partition value once admitted by an allow-list; <see langword="null"/>

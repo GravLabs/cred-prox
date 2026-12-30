@@ -25,9 +25,11 @@ public sealed class CallerPartitionSourceTests
     }
 
     [Fact]
-    public async Task PrincipalClaimIdentity_BecomesThePartition()
+    public async Task PrincipalClaimWithoutTheFeature_HasNoPartition()
     {
-        // Hosts that authenticate through middleware set User without the feature.
+        // On a route CredProx did not authenticate (Caller=anonymous) the feature is
+        // absent, and a credprox.caller claim from host authentication must not select
+        // a configured caller's vendor account.
         var context = new DefaultHttpContext
         {
             User = new System.Security.Claims.ClaimsPrincipal(
@@ -38,7 +40,7 @@ public sealed class CallerPartitionSourceTests
 
         var partition = await new CallerPartitionSource().GetPartitionAsync(context, default);
 
-        Assert.Equal("app-b", partition);
+        Assert.Null(partition);
     }
 
     [Fact]

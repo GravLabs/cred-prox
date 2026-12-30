@@ -137,7 +137,7 @@ public sealed class ScrubDecisionMatrixTests
     {
         var (first, _, log) = await RunAsync(true, null, null, BodyShape.WithBody);
         Assert.StartsWith("status=502 refused=True headers=[Content-Length=", first);
-        Assert.EndsWith("\"response_class\":\"no-media-type\"}}", first);
+        Assert.EndsWith("\"response_class\":\"no-media-type\"}", first);
         Assert.Equal([RefusedLine("no media type"), RefusedLine("no media type")], log);
     }
 
@@ -169,7 +169,7 @@ public sealed class ScrubDecisionMatrixTests
     public async Task NonTextMedia_FailClosed_Refuses_EveryTime()
     {
         var (first, _, log) = await RunAsync(true, "application/octet-stream", null, BodyShape.WithBody);
-        Assert.EndsWith("\"response_class\":\"non-text-media-type\"}}", first);
+        Assert.EndsWith("\"response_class\":\"non-text-media-type\"}", first);
         Assert.StartsWith("status=502 refused=True headers=[Content-Length=", first);
         Assert.Equal([RefusedLine("non-text media type"), RefusedLine("non-text media type")], log);
     }
@@ -222,7 +222,7 @@ public sealed class ScrubDecisionMatrixTests
     {
         var (first, _, log) = await RunAsync(true, Utf16, null, BodyShape.WithBody);
         Assert.StartsWith("status=502 refused=True headers=[Content-Length=", first);
-        Assert.EndsWith("\"response_class\":\"non-utf8-charset\"}}", first);
+        Assert.EndsWith("\"response_class\":\"non-utf8-charset\"}", first);
         Assert.Equal([RefusedLine("non-UTF-8 charset"), RefusedLine("non-UTF-8 charset")], log);
     }
 
@@ -260,7 +260,7 @@ public sealed class ScrubDecisionMatrixTests
     {
         var (first, _, log) = await RunAsync(true, "text/plain", "zstd", BodyShape.WithBody);
         Assert.StartsWith("status=502 refused=True headers=[Content-Length=", first);
-        Assert.EndsWith("\"response_class\":\"unknown-content-encoding\"}}", first);
+        Assert.EndsWith("\"response_class\":\"unknown-content-encoding\"}", first);
         Assert.Equal([RefusedLine("unknown content encoding"), RefusedLine("unknown content encoding")], log);
     }
 
@@ -296,7 +296,7 @@ public sealed class ScrubDecisionMatrixTests
     {
         var (first, _, log) = await RunAsync(true, "text/plain", "gzip, br", BodyShape.WithBody);
         Assert.StartsWith("status=502 refused=True headers=[Content-Length=", first);
-        Assert.EndsWith("\"response_class\":\"chained-content-encoding\"}}", first);
+        Assert.EndsWith("\"response_class\":\"chained-content-encoding\"}", first);
         Assert.Equal([RefusedLine("chained content encodings"), RefusedLine("chained content encodings")], log);
     }
 
@@ -326,7 +326,7 @@ public sealed class ScrubDecisionMatrixTests
     public async Task UnreadableCharsetAndUnsupportedEncoding_FailClosed_RefusesAsCharset()
     {
         var (first, _, log) = await RunAsync(true, Utf16, "zstd", BodyShape.WithBody);
-        Assert.EndsWith("\"response_class\":\"non-utf8-charset\"}}", first);
+        Assert.EndsWith("\"response_class\":\"non-utf8-charset\"}", first);
         Assert.Equal([RefusedLine("non-UTF-8 charset"), RefusedLine("non-UTF-8 charset")], log);
     }
 

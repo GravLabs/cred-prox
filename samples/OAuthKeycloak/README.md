@@ -99,7 +99,7 @@ curl -s http://localhost:5082/seen-count                                 # 2 —
 
 ## Verify it
 
-One cell per behavior, driving the real proxy and API processes over real sockets from
+One test per behavior, driving the real proxy and API processes over real sockets from
 `tests/CredProx.SampleSmokes`. Keycloak runs from `docker-compose.yml`; the processes run
 with `ASPNETCORE_ENVIRONMENT=Development`, whose `appsettings.Development.json` replaces
 the compose-network hostnames with the exposed ports — no code change:
@@ -110,7 +110,7 @@ dotnet test tests/CredProx.SampleSmokes --filter Sample=OAuthKeycloak
 cd samples/OAuthKeycloak && ./smoke.sh
 ```
 
-The cells check the protected path, refresh-on-401 (a NEW token reaches the API after
+The tests check the protected path, refresh-on-401 (a NEW token reaches the API after
 `/revoke`), and that a 10-request concurrent burst all carry one token — proven against
 the API's own record of distinct accepted tokens (cache + single-flight), since the
 caller's echo shows the token redacted.

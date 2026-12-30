@@ -1,4 +1,4 @@
-# Azure OpenAI gateway (keyless)
+# AzureOpenAI: a keyless Azure OpenAI gateway
 
 ## What it shows
 
@@ -24,10 +24,10 @@ its operation rules name the deployments it may use.
   `Authorization: Bearer <entra-token>`; the `api-key` header exists nowhere. The offline
   stand-in refuses a request without a bearer **and** refuses one that carries `api-key`,
   mirroring the keyless intent of an Entra-only setup (the live refusal behaviour of a
-  key-disabled resource is UNVERIFIED here — offline milestone, no live run).
+  key-disabled resource is not checked by the offline run).
 - **Token metering**: the route opts into the `openai` usage format; Azure's documented
   response carries the same `usage` object (`prompt_tokens` / `completion_tokens` /
-  `total_tokens`, cited: the chat REST reference, fetched 2026-11-24), so the M54 metering
+  `total_tokens`, cited: the chat REST reference, fetched 2026-11-24), so usage metering
   attributes tokens per caller.
 
 ## When to use it
@@ -42,7 +42,7 @@ The offline shape needs no Azure account and makes no billable call:
 
 ```bash
 cd samples/AzureOpenAI
-./smoke.sh        # runs the offline cells: stand-in Azure OpenAI + real fail-closed startup
+./smoke.sh        # runs the offline tests: stand-in Azure OpenAI + real fail-closed startup
 ```
 
 The stand-in (`StubApi/`) answers
@@ -120,26 +120,26 @@ curl -sS http://localhost:5108/aoai/openai/deployments/gpt-4o/chat/completions?a
 `chat-app`'s key answers for the demo. The caller's `X-CredProx-Key` never reaches Azure —
 the pipeline replaces upstream auth with the Entra token, and the scrubber keeps what it
 injected out of any echo. How a live Azure OpenAI resource answers in detail (rate limits,
-exact error bodies) is **UNVERIFIED** here; the wire shape above is cited from Microsoft's
-reference pages.
+exact error bodies) is not checked by the offline run; the wire shape above is cited from
+Microsoft's reference pages.
 
-### Live run (lead-only)
+### Live run
 
 `bash scripts/live-run.sh azureopenai` is the real thing. Without
-`CREDPROX_M52_BILLABLE=1` in `live.env` it creates nothing and skips the chat; with the
-go-ahead it creates and destroys its OWN resource (`scripts/live-m52-aoai.sh`): a
+`CREDPROX_M52_BILLABLE=1` in `live.env` it creates nothing and skips the chat; with it set,
+it creates and destroys its OWN resource (`scripts/live-m52-aoai.sh`): a
 dedicated resource group, a kind-`OpenAI` account with local (key) auth disabled, one chat
 deployment at the SKU tier `live.env` names, capacity 1, and "Cognitive Services OpenAI
 User" for the signed-in `az` principal at the account scope — torn down again on every
 exit path, with read-backs. Only names come from `live.env` (`AZURE_OPENAI_LOCATION`,
 `AZURE_OPENAI_MODEL`, `AZURE_OPENAI_MODEL_VERSION`, `AZURE_OPENAI_SKU`,
-`AZURE_OPENAI_DEPLOYMENT_SKU`): the endpoint and deployment the live cell dials are the
-ones the run created, exported by the runner. The story and gates are in
-`docs/live-testing.md`; the live chat has not been executed yet.
+`AZURE_OPENAI_DEPLOYMENT_SKU`): the endpoint and deployment the live test dials are the
+ones the run created, exported by the runner. How live runs work is in
+[docs/live-testing.md](../../docs/live-testing.md).
 
 ## Verify it
 
-`./smoke.sh` runs the `Sample=AzureOpenAI` cells plus the stamp cell. The cells prove:
+`./smoke.sh` runs the `Sample=AzureOpenAI` tests plus the stamp test. The tests prove:
 startup binds this config through the real fail-closed path; a caller outside its
 deployment allow-list is refused `403` before the stand-in sees anything; `chat-app` gets
 its completion and `usage` is counted; the stand-in's two refusals (no bearer, api-key

@@ -123,7 +123,7 @@ internal sealed class CallerBudgetFeature(
 
         return state.AbortAsync(
             StatusCodes.Status429TooManyRequests,
-            "credprox.caller_throttled",
+            ProblemCodes.CallerThrottled,
             "The caller exceeded its request budget for this destination. Try again later.",
             retryAfter);
     }

@@ -1,4 +1,4 @@
-# Writing a credential-type plugin
+# CustomPlugin: writing your own credential type
 
 ## What it shows
 
@@ -6,7 +6,7 @@ The template for community plugins: a credential type CredProx does not ship —
 `VendorSession`, the legacy-vendor shape of *POST appId+secret as JSON, get a session id
 back, send it as a custom header* — in about fifty lines, registered explicitly, and
 tested with the same `CredProx.Testing` conformance suites the built-ins run. No vendor
-account, no Docker: `StubApi/` is the legacy vendor the cells drive.
+account, no Docker: `StubApi/` is the legacy vendor the tests drive.
 
 The three pieces:
 
@@ -97,11 +97,11 @@ cd samples/CustomPlugin && ./smoke.sh
 dotnet test tests/CredProx.SampleSmokes --filter Sample=CustomPlugin
 ```
 
-Five cells: the plugin-minted session id arrives at the vendor byte-exactly (the
+Five tests: the plugin-minted session id arrives at the vendor byte-exactly (the
 stand-in's `/exact` witness), a reflecting JSON echo comes back redacted, two proxied
 calls collapse to **one** vendor login (the core's caching serves the plugin), a wrong
 secret gets the static credential problem with no value in any output line — and the
-conformance suite the plugin ships runs here as a cell: the same facts `dotnet test` runs
+conformance suite the plugin ships runs here as a test: the same facts `dotnet test` runs
 in your own plugin project, driven through the real binder, secret scoping and cache
 wiring.
 

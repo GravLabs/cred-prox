@@ -604,12 +604,14 @@ public sealed class EventScrubbingStreamFramingTests
     }
 
     [Fact]
-    public async Task Overflow_HoldbackIsExactlyMaxPatternMinusOne()
+    public async Task Overflow_HoldbackIsFloorPlusPartialEscape()
     {
         // The overflow flush releases everything but the longest possible partial
-        // match: exactly maxPattern-1 bytes held back. The 4096-byte-buffer progress
-        // witness masks the two-byte differences; an 80 KiB destination sees the exact
-        // first batch.
+        // match: the raw floor (maxPattern-1) plus the five-byte trailing partial
+        // escape, because a match may start at the last floor bytes and its escaped
+        // tail completes past the boundary. The 4096-byte-buffer progress witness
+        // masks the byte differences; an 80 KiB destination sees the exact first
+        // batch.
         var filler = NonLineBytes(70 * 1024);
         var inner = new BlockingAfterCapPassed(filler);
         await using var stream = new EventScrubbingStream(inner, [Secret]);
@@ -617,7 +619,7 @@ public sealed class EventScrubbingStreamFramingTests
         var first = await stream.ReadAsync(new byte[80 * 1024]);
 
         inner.Release();
-        Assert.Equal(70 * 1024 - (Secret.Length - 1), first);
+        Assert.Equal(70 * 1024 - (Secret.Length - 1 + 5), first);
     }
 
     [Fact]

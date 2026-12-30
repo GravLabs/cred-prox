@@ -160,15 +160,27 @@ public sealed class CallerTokenMapperTests
     }
 
     [Fact]
-    public void RolesBeatScp_AllValuesOfFirstPresentClaim()
+    public void Roles_AllValuesOfTheClaim_WhenNoScp()
     {
         var mapper = Mapper(Registry(("agent-1", ["c1"])));
         var mapping = mapper.MapToken(Principal(
             ("azp", "c1"),
             ("roles", "read"),
-            ("roles", "write"),
-            ("scp", "ignored")));
+            ("roles", "write")));
         Assert.True(mapping!.Scopes.SetEquals(["read", "write"]));
+    }
+
+    // Entra delegated tokens carry the user's app roles next to the client's scp: the
+    // client's consent bounds what the token may do, so the roles grant nothing.
+    [Fact]
+    public void DelegatedToken_ScpBeatsRoles_EvenWhenRolesAreListedFirst()
+    {
+        var mapper = Mapper(Registry(("agent-1", ["c1"])));
+        var mapping = mapper.MapToken(Principal(
+            ("azp", "c1"),
+            ("roles", "admin"),
+            ("scp", "reports.read")));
+        Assert.True(mapping!.Scopes.SetEquals(["reports.read"]));
     }
 
     [Fact]

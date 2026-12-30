@@ -52,7 +52,7 @@ public sealed class ThrottleHandlerTests
     private static async Task<string> ReadProblemCodeAsync(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("extensions").GetProperty("code").GetString()!;
+        return document.RootElement.GetProperty("code").GetString()!;
     }
 
     /// <summary>DelegatingHandler tail over a raw transport (the chain's end).</summary>

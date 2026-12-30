@@ -1,4 +1,4 @@
-# Session-cookie login: the generic vendor shape
+# SessionCookie: a session-cookie login, as configuration
 
 Not every vendor speaks bearer tokens. A whole generation of enterprise APIs
 authenticate with a form POST that answers `Set-Cookie`, then guard every call with
@@ -19,7 +19,7 @@ partitions, per-partition secrets and a strict allow-list.
   `Allowed: [sandbox, production]`): one credential serves every environment. The
   `{partition}` template reaches the login endpoint, the service account
   (`svc-{partition}`) and the secret (`secret:crm-{partition}-pass`), so each
-  environment logs in as itself and caches its own session (the cells count one
+  environment logs in as itself and caches its own session (the tests count one
   issuance per environment across repeated calls).
 - **Why the allow-list is exact**: an environment header that is merely *substituted*
   into a login URL is an attack surface — a crafted value can point the proxy at a
@@ -40,13 +40,19 @@ partitions, per-partition secrets and a strict allow-list.
 - **Vendor errors speak one dialect** (error normalisation): the stock API's own
   `404 {"error":"SKU_NOT_FOUND",...}` reaches the caller as the uniform
   `application/problem+json` document — status kept, the vendor's payload preserved
-  as the `vendor_detail` member (`extensions.code: credprox.vendor_error`) — so the
+  as the `vendor_detail` member (`code: credprox.vendor_error`) — so the
   caller's error handling sees one shape for proxy and vendor failures alike. The
   `/crm-raw/...` route carries `CredProx.ErrorNormalisation: "off"` and forwards the
-  vendor's bytes exactly as written; the cells check both sides.
+  vendor's bytes exactly as written; the tests check both sides.
 - **Nothing secret in sight**: the session value, the login passwords and the caller's
   own key are absent from every response body and every audit line; the audit records
   `caller=erp-integration route=crm status=200` — never a credential.
+
+## When to use it
+
+Your vendor signs you in with a form POST that answers `Set-Cookie` and then expects that
+session cookie on every call, and you want the login credentials held by CredProx instead of
+every caller.
 
 ## Run it
 
@@ -71,26 +77,7 @@ curl -s http://localhost:5095/crm/api/contacts \
 Nobody sent a session cookie: the gateway logged in with the sandbox account, replayed
 the `Set-Cookie` session, and the echo of that session arrives redacted.
 
-## Verify it
-
-```bash
-cd samples/SessionCookie && ./smoke.sh
-# or directly:
-dotnet test tests/CredProx.SampleSmokes --filter Sample=SessionCookie
-```
-
-Eight cells against the stand-in: keyless and forged keys → 401 with no login; the
-sandbox call → 200 with `CRMSESSION=[redacted]` in the echo and repeated calls riding
-one cached login; production gets its own account, secret and login without touching
-the sandbox session; caller cookies replaced wholesale (neither `theme=dark` nor a
-forged `CRMSESSION` reaches the vendor); `X-API-Env: sandbox-evil` →
-`400 credprox.partition_not_allowed`; a server-side expiry refreshes through the 401
-transparently (exactly one extra issuance); the vendor's `SKU_NOT_FOUND` 404 arrives as
-a normalised problem document on `/crm/...` and byte-as-written on the opted-out
-`/crm-raw/...` route; and the audit on the host's own console shows `proxied_call`
-with no session value, password or caller key in any line.
-
-## Point it at a real session-cookie vendor
+## Configuration: pointing it at a real vendor
 
 1. Put the per-environment accounts in your secret source (`crm-{partition}-pass` here;
    any `ISecretSource` works, as in the other samples).
@@ -125,3 +112,22 @@ caller's entire `Cookie` header with `CRMSESSION=<session>` → the vendor answe
 session its echo field reflects back arrives to the caller as `[redacted]`, and a
 vendor-side 401 anywhere would re-login and retry before the caller noticed → the audit
 sink records `caller=erp-integration route=crm status=200` with no credential in sight.
+
+## Verify it
+
+```bash
+cd samples/SessionCookie && ./smoke.sh
+# or directly:
+dotnet test tests/CredProx.SampleSmokes --filter Sample=SessionCookie
+```
+
+Eight tests against the stand-in: keyless and forged keys → 401 with no login; the
+sandbox call → 200 with `CRMSESSION=[redacted]` in the echo and repeated calls riding
+one cached login; production gets its own account, secret and login without touching
+the sandbox session; caller cookies replaced wholesale (neither `theme=dark` nor a
+forged `CRMSESSION` reaches the vendor); `X-API-Env: sandbox-evil` →
+`400 credprox.partition_not_allowed`; a server-side expiry refreshes through the 401
+transparently (exactly one extra issuance); the vendor's `SKU_NOT_FOUND` 404 arrives as
+a normalised problem document on `/crm/...` and byte-as-written on the opted-out
+`/crm-raw/...` route; and the audit on the host's own console shows `proxied_call`
+with no session value, password or caller key in any line.

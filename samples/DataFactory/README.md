@@ -1,4 +1,4 @@
-# Data Factory: the factory holds no vendor secret
+# DataFactory: the factory holds no vendor secret
 
 ## What it shows
 
@@ -19,7 +19,7 @@ pipeline, no Function-app glue, no shared service account.
   one named connection, whose client certificate is presented on the **token call and the
   API calls** (the same arrangement as the ADP page).
 - **The caller sees no vendor secret.** Session id, client password and bearer are
-  attached upstream and scrubbed downstream; the cells witness what the vendor really
+  attached upstream and scrubbed downstream; the tests witness what the vendor really
   received and what the caller really did not.
 - **Offline, the certificate requirement is real.** nginx with `ssl_verify_client on`
   fronts the mTLS vendor on both the token path and the API path, so a certificate-less
@@ -67,7 +67,7 @@ curl -si http://localhost:5109/records | head -1
 
 An authorised call needs a caller token the issuer stand-in vouches for; the smoke
 fixture mints one per run (it posts its public key to the issuer's `/jwks`). To watch the
-authorised paths end to end, including what the vendors witness, run the cells:
+authorised paths end to end, including what the vendors witness, run the tests:
 
 ```bash
 ./smoke.sh
@@ -119,7 +119,7 @@ Data Factory's AutoResolve integration runtime reaches it from outside the envir
 the gateway cannot hide behind an internal listener. The vendor stand-ins have no public
 ingress; the gateway addresses them inside the environment by app name and exposed port,
 and the factory holds nothing beyond Storage Blob Data Contributor. That public door's
-first defence has an offline witness already: the cell
+first defence has an offline witness already: the test
 `EveryRoute_WithoutAnyToken_IsRefusedWith401` proves no route answers an anonymous
 request. `infra/datafactory-app.sh` mints the Entra side (app registration, the two app
 roles, the factory's role assignment).
@@ -152,15 +152,15 @@ was run with the factory's own managed identity. Results:
   behind `transport: 'tcp'`; the gateway's own calls carried the certificate on both
   hops, or no order would have arrived.
 
-Not verified live: a token from an identity that lacks the app role (the offline cells
+Not verified live: a token from an identity that lacks the app role (the offline tests
 cover it), and importing the `adf/` files through the portal (the deploy used
 `main.bicep`).
 
 ## Verify it
 
-Fourteen cells, green with no cloud and no keys: thirteen `Sample=DataFactory` cells plus
-one guard — the command below adds the host-port uniqueness cell, while `./smoke.sh` (the
-per-page entry point) runs the same thirteen plus the loaded-library stamp cell instead:
+Fourteen tests, green with no cloud and no keys: thirteen `Sample=DataFactory` tests plus
+one guard — the command below adds the host-port uniqueness test, while `./smoke.sh` (the
+per-page entry point) runs the same thirteen plus the loaded-library stamp test instead:
 `dotnet test tests/CredProx.SampleSmokes --filter "Sample=DataFactory|Sample=PortUniqueness"`.
 
 Refusals first:

@@ -40,7 +40,7 @@ docker compose up -d
 ASPNETCORE_ENVIRONMENT=Development dotnet run
 ```
 
-The offline check itself is one cell per behavior, driving the real host over real sockets
+The offline check itself is one test per behavior, driving the real host over real sockets
 from `tests/CredProx.SampleSmokes`:
 
 ```bash

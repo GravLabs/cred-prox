@@ -1,6 +1,6 @@
 // The offline stand-in for BOTH upstreams of the FoundryLocalCloud sample, one process
 // on two ports because the arms are distinguished by path, not by port.
-// The local arm replays the measured Foundry Local shape (docs/foundry-local-notes.md):
+// The local arm replays the measured Foundry Local shape (docs/project/foundry-local-notes.md):
 // NO authentication anywhere — /v1/chat/completions answers with an inline usage block.
 // The cloud arm replays the Anthropic Messages shape: anthropic-version is required
 // FIRST (400 without it, exactly as Anthropic answers — the transform the cloud route

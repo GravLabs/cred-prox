@@ -65,4 +65,10 @@ internal sealed class DestinationRegistryProvider
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>
     public DestinationRegistry Current => _registry.Current;
+
+    /// <summary>
+    /// Whether <see cref="Current"/> was bound from the configuration as it stands now,
+    /// catching up on a reload this registry has not yet tried.
+    /// </summary>
+    internal bool BindsCurrentConfiguration() => _registry.BindsCurrentConfiguration();
 }

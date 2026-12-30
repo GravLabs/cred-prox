@@ -1,12 +1,12 @@
-# Azure Container Apps: the deployment host
+# AzureContainerApps: the deployment host
 
 ## What it shows
 
 This is the app you actually deploy to Azure Container Apps: callers knock with an API
 key, the vendor credential arrives from Key Vault, and reaching the vault itself needs no
 secret — the Container App's **managed identity** does that. No modes and no harness in
-here; every fact is config or environment. The live-gate harness (one image, four roles,
-its own in-image smoke) lives in `tools/aca-live-harness`; it is not this host's concern.
+here; every fact is config or environment. The live-test harness (one image, four roles,
+its own in-image smoke test) lives in `tools/aca-live-harness`; it is not this host's concern.
 
 - **Managed identity → Key Vault → `secret:` refs** (`appsettings.json` + 8 lines of
   Program.cs): with `KeyVault__Uri` set, the stock Azure Key Vault configuration provider
@@ -27,7 +27,7 @@ its own in-image smoke) lives in `tools/aca-live-harness`; it is not this host's
 - **`secret:` refs with no vault** (`KeyVault__Uri` unset): the same references resolve
   from plain config (env/user-secrets) exactly like every other sample — that is the path
   the offline run and the offline check use. The Key Vault + managed identity path is the
-  same stock provider the shipped MicrosoftGraph sample runs, and the live-gate harness
+  same stock provider the shipped MicrosoftGraph sample runs, and the live-test harness
   (`tools/aca-live-harness`) proves it against a real vault, reload included.
 
 ## When to use it
@@ -109,7 +109,7 @@ cd samples/AzureContainerApps && ./smoke.sh
 dotnet test tests/CredProx.SampleSmokes --filter Sample=AzureContainerApps
 ```
 
-The cell runs the host on its bare shipped config: the value the vendor receives is the
+The test runs the host on its bare shipped config: the value the vendor receives is the
 configured key as a bearer header, the caller's copy arrives `[redacted]`, and neither the
 vendor key nor the caller key appears anywhere in the response body or the host console.
 The Key Vault + managed identity path is proven live by `tools/aca-live-harness`, whose
@@ -123,4 +123,4 @@ credential hands over the cached vendor key (on a cache miss: read from the vaul
 the managed identity) → placement injects `Authorization: Bearer <key>` and registers the
 value with the response scrubber → the vendor answers; its echo of the key arrives to the
 caller as `Bearer [redacted]` → the host console shows the call with no credential value
-in sight (the offline cell proves exactly that).
+in sight (the offline test proves exactly that).

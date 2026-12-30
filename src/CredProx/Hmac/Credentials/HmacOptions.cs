@@ -35,7 +35,7 @@ public sealed class HmacOptions : IHasPartitionConfig
 
     /// <summary>
     /// The string joined between components. Default <c>"\n"</c>.
-    /// A header, path or query value that carries the separator (or, for a multi-value
+    /// A method, header, path or query value that carries the separator (or, for a multi-value
     /// header, carries the <c>,</c> that joins its values) makes the canonical string
     /// ambiguous — two distinct requests would sign identically — so such requests are
     /// refused with a <c>credprox.canonical_ambiguous</c> problem response instead of
@@ -91,43 +91,4 @@ public sealed class HmacOptions : IHasPartitionConfig
     /// partition value for this credential; <see langword="null"/> when unpartitioned.
     /// </summary>
     public PartitionConfigOptions? Partition { get; set; }
-}
-
-/// <summary>HMAC algorithms; the algorithm is configurable per credential.</summary>
-[Experimental("CREDPROX001")]
-public enum HmacAlgorithm
-{
-    /// <summary>HMAC-SHA256.</summary>
-    SHA256,
-
-    /// <summary>HMAC-SHA384.</summary>
-    SHA384,
-
-    /// <summary>HMAC-SHA512.</summary>
-    SHA512,
-}
-
-/// <summary>Signature encodings.</summary>
-[Experimental("CREDPROX001")]
-public enum HmacSignatureEncoding
-{
-    /// <summary>Lowercase hex.</summary>
-    HexLower,
-
-    /// <summary>Uppercase hex.</summary>
-    HexUpper,
-
-    /// <summary>Standard base64.</summary>
-    Base64,
-}
-
-/// <summary>Timestamp formats for the <c>timestamp</c> component and timestamp header.</summary>
-[Experimental("CREDPROX001")]
-public enum HmacTimestampFormat
-{
-    /// <summary>Unix seconds.</summary>
-    UnixSeconds,
-
-    /// <summary>ISO 8601 round-trip UTC.</summary>
-    Iso8601Utc,
 }

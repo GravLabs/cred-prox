@@ -13,7 +13,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class LiveCredentialsStoredGuardTests
 {
-    [Fact]
+    [UnixOnlyFact]
     public void Status_NamesAControlCharLacedStoredValue_AndNeverItsValue()
     {
         var root = RepoRoot();

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Auth model** | OAuth 2.0 through a Connected App / External Client App. The org's authorization-server metadata is published at `/.well-known/oauth-authorization-server`; on the generic login host it serves `token_endpoint = https://login.salesforce.com/services/oauth2/token` with `issuer = https://login.salesforce.com` (that JSON, fetched 2026-11-05) |
+| **Auth model** | OAuth 2.0 through a Connected App / External Client App. The org's authorization-server metadata is published at `/.well-known/oauth-authorization-server`; on the generic login host it serves `token_endpoint = https://login.salesforce.com/services/oauth2/token` with `issuer = https://login.salesforce.com` (that JSON) |
 | **CredProx credential** | `OAuthClientCredentials` with **`ClientAuthentication: FormPost`** (verified in sample [`AgentEgress`](../../samples/AgentEgress/README.md)) |
 | **Sample** | [`samples/AgentEgress`](../../samples/AgentEgress/README.md) — the Salesforce shape as pure config against an in-process stub |
 | **Verification** | The well-known metadata (token endpoint, issuer) is cited from Salesforce itself. That discovery document lists only `authorization_code` and `refresh_token` grants — enabling the client-credentials (or JWT bearer) flow on your Connected App is **[UNVERIFIED: confirm against vendor docs]**, as is the per-org My Domain host you must actually call. |
@@ -74,9 +74,8 @@ sandbox, or My Domain) — check the live JSON rather than assuming.
   with the credentials in the POST body — that is the shape the sample verifies
   against the stub. **UNVERIFIED:** confirm against vendor docs before switching it.
 - **The login host is per-org.** My Domain orgs are expected to serve their own
-  `/.well-known/oauth-authorization-server` (**UNVERIFIED:** the fetched metadata
-  cited above is the generic host's; Salesforce's own docs for My Domain orgs were
-  not reachable from here) — read the `token_endpoint` from your org
+  `/.well-known/oauth-authorization-server` (**UNVERIFIED:** the metadata
+  cited above is the generic host's) — read the `token_endpoint` from your org
   instead of copying `login.salesforce.com`, and keep `Destinations`/cluster hosts on
   the matching org host so the token and the API agree.
 - **Token lifetime and the returned `instance_url`:** **UNVERIFIED**, confirm against

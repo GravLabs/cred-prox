@@ -5,7 +5,7 @@ Status: Accepted (2026-11-24, with the M54 merge)
 ## Context
 
 M54 adds examples against Foundry Local, Microsoft's local model server, which speaks the
-OpenAI chat-completions format (`docs/foundry-local-notes.md` holds the measured facts). The plan
+OpenAI chat-completions format (`docs/project/foundry-local-notes.md` holds the measured facts). The plan
 row asks for an OpenAI-format usage reader behind `IUsageReader` (ADR-0008) and three samples:
 a local gateway, the M53 agent pattern on a local model, and local plus cloud.
 

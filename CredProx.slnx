@@ -34,6 +34,7 @@
     <Project Path="samples/OAuthKeycloak/OAuthKeycloak.csproj" />
     <Project Path="samples/Operations/Operations.csproj" />
     <Project Path="samples/OpenAI/OpenAI.csproj" />
+    <Project Path="samples/Pagination/Pagination.csproj" />
     <Project Path="samples/PerCallerCredentials/PerCallerCredentials.csproj" />
     <Project Path="samples/QuickStart/QuickStart.csproj" />
     <Project Path="samples/SaaSConnector/SaaSConnector.csproj" />

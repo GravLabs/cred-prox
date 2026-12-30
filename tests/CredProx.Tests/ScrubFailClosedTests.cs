@@ -75,9 +75,9 @@ public sealed class ScrubFailClosedTests
             StringComparison.Ordinal);
         using var document = JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
         var root = document.RootElement;
-        // The shipped CredProx problem shape nests extension members under "extensions"
-        // (CredProxProblemResponses.ProblemDetails serializes the dictionary as one member).
-        var extensions = root.GetProperty("extensions");
+        // The shipped CredProx problem shape carries extension members at the top level
+        // (RFC 9457 §3.2), so the document root is the extension container.
+        var extensions = root;
         Assert.Equal("urn:credprox:errors:proxy", root.GetProperty("type").GetString());
         Assert.Equal(expectedStatus, root.GetProperty("status").GetInt32());
         Assert.Equal("credprox.response_uninspectable", extensions.GetProperty("code").GetString());
@@ -157,7 +157,7 @@ public sealed class ScrubFailClosedTests
         using var document = JsonDocument.Parse(body);
         Assert.Equal("urn:credprox:errors:proxy", document.RootElement.GetProperty("type").GetString());
         Assert.Equal("credprox.response_uninspectable",
-            document.RootElement.GetProperty("extensions").GetProperty("code").GetString());
+            document.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

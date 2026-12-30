@@ -33,72 +33,85 @@ internal static class CredentialAttacher
 
         var content = string.IsNullOrEmpty(prefix) ? value : prefix + value;
 
-        if (location == CredentialLocation.Header)
+        switch (location)
         {
-            // Remove-then-add: a caller-supplied header is replaced, not merged
-            // (header hygiene: Authorization is replaced, not merged).
-            try
-            {
-                request.Headers.Remove(name);
-                request.Headers.Add(name, content);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // The BCL store answers well-formed but restricted names ('Content-Length'
-                // response-only names,...) with InvalidOperationException ('Misused header
-                // name'). Every other placement rejection here is an ArgumentException, so
-                // translate — the pipeline surfaces one documented reject type, not a raw
-                // BCL type, for an operator-set header name.
-                throw new ArgumentException(
-                    $"'{name}' cannot be used as a credential header name: {ex.Message}",
-                    nameof(name));
-            }
-            catch (FormatException ex)
-            {
-                // A parsed known name also refuses values outside its grammar with a raw
-                // FormatException ('te' + "a b"); same translation, same single reject type.
-                throw new ArgumentException(
-                    $"'{name}' cannot be used as a credential header name: {ex.Message}",
-                    nameof(name));
-            }
+            case CredentialLocation.Header:
+                PlaceHeader(request, name, content);
+                break;
+            case CredentialLocation.Cookie:
+                PlaceCookie(request, name, content);
+                break;
+            default:
+                PlaceQuery(request, name, content);
+                break;
+        }
+    }
 
-            // Read-back probe: some well-formed, unrestricted names are BCL-parsed headers
-            // ('te', 'date', 'range',...) whose stored value is re-serialized on read and
-            // on the wire — the credential would silently become its parsed form (fuzz
-            // P-5). A credential must reach the vendor byte-identical, so placement that
-            // cannot preserve the value refuses, same reject type as above.
-            if (!request.Headers.TryGetValues(name, out var stored)
-                || stored.Count() != 1
-                || stored.First() != content)
-            {
-                request.Headers.Remove(name);
-                throw new ArgumentException(
-                    $"'{name}' is parsed by the HTTP header store and would not carry the credential verbatim.",
-                    nameof(name));
-            }
-
-            return;
+    private static void PlaceHeader(HttpRequestMessage request, string name, string content)
+    {
+        // Remove-then-add: a caller-supplied header is replaced, not merged
+        // (header hygiene: Authorization is replaced, not merged).
+        try
+        {
+            request.Headers.Remove(name);
+            request.Headers.Add(name, content);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The BCL store answers well-formed but restricted names ('Content-Length'
+            // response-only names,...) with InvalidOperationException ('Misused header
+            // name'). Every other placement rejection here is an ArgumentException, so
+            // translate — the pipeline surfaces one documented reject type, not a raw
+            // BCL type, for an operator-set header name.
+            throw new ArgumentException(
+                $"'{name}' cannot be used as a credential header name: {ex.Message}",
+                nameof(name));
+        }
+        catch (FormatException ex)
+        {
+            // A parsed known name also refuses values outside its grammar with a raw
+            // FormatException ('te' + "a b"); same translation, same single reject type.
+            throw new ArgumentException(
+                $"'{name}' cannot be used as a credential header name: {ex.Message}",
+                nameof(name));
         }
 
-        if (location == CredentialLocation.Cookie)
+        // Read-back probe: some well-formed, unrestricted names are BCL-parsed headers
+        // ('te', 'date', 'range',...) whose stored value is re-serialized on read and
+        // on the wire — the credential would silently become its parsed form. A
+        // credential must reach the vendor byte-identical, so placement that
+        // cannot preserve the value refuses, same reject type as above.
+        if (!request.Headers.TryGetValues(name, out var stored)
+            || stored.Count() != 1
+            || stored.First() != content)
         {
-            // The whole Cookie header is replaced, never merged: a caller-supplied Cookie
-            // carries the caller's own cookies, and merging would smuggle them to the
-            // vendor next to the credential (header hygiene, cookie-sized version).
-            if (!IsValidCookieName(name))
-            {
-                throw new ArgumentException(
-                    $"Cookie name '{name}' is not a valid RFC 6265 cookie name.",
-                    nameof(name));
-            }
+            request.Headers.Remove(name);
+            throw new ArgumentException(
+                $"'{name}' is parsed by the HTTP header store and would not carry the credential verbatim.",
+                nameof(name));
+        }
+    }
 
-            EnsureCookieValueSafe(content);
-
-            request.Headers.Remove("Cookie");
-            request.Headers.Add("Cookie", $"{name}={content}");
-            return;
+    private static void PlaceCookie(HttpRequestMessage request, string name, string content)
+    {
+        // The whole Cookie header is replaced, never merged: a caller-supplied Cookie
+        // carries the caller's own cookies, and merging would smuggle them to the
+        // vendor next to the credential (header hygiene, cookie-sized version).
+        if (!IsValidCookieName(name))
+        {
+            throw new ArgumentException(
+                $"Cookie name '{name}' is not a valid RFC 6265 cookie name.",
+                nameof(name));
         }
 
+        EnsureCookieValueSafe(content);
+
+        request.Headers.Remove("Cookie");
+        request.Headers.Add("Cookie", $"{name}={content}");
+    }
+
+    private static void PlaceQuery(HttpRequestMessage request, string name, string content)
+    {
         var uri = request.RequestUri
             ?? throw new InvalidOperationException("The request has no URI to attach a query credential to.");
 

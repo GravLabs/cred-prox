@@ -61,23 +61,7 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             return; // route opted out
         }
 
-        // Registration order decides which authenticator sees the request first; the first
-        // authenticated-or-refused outcome wins. Exceptions from an
-        // authenticator propagate untouched — a broken authenticator is a host bug, not
-        // an unauthenticated request.
-        CallerAuthenticationResult? won = null;
-        foreach (var authenticator in context.RequestServices.GetServices<ICallerAuthenticator>())
-        {
-            var outcome = await authenticator
-                .AuthenticateAsync(context, cancellationToken)
-                .ConfigureAwait(false);
-            if (outcome.Outcome != CallerAuthenticationOutcome.NoCredential)
-            {
-                won = outcome;
-                break;
-            }
-        }
-
+        var won = await FirstDecisiveOutcomeAsync(context, cancellationToken).ConfigureAwait(false);
         if (won is { Outcome: CallerAuthenticationOutcome.Authenticated, Identity: { } identity })
         {
             // Fail closed on the identity itself: an authenticated caller the configured
@@ -87,67 +71,94 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
                 && !registryProvider.Current.TryGet(identity.CallerId, out _))
             {
                 await state
-                    .AbortAsync(StatusCodes.Status401Unauthorized, "credprox.caller_unauthenticated",
+                    .AbortAsync(StatusCodes.Status401Unauthorized, ProblemCodes.CallerUnauthenticated,
                         RequirementText(context))
                     .ConfigureAwait(false);
                 return;
             }
 
-            // Publish the caller identity in one shape whichever authenticator won, so the
-            // allow-list, the caller: partition and the policy all read the same record: a
-            // fresh principal carrying exactly the caller claims (the winning credential
-            // itself stays out of it — see PresentedCredentialHeader), the identity feature
-            // the scope set when the credential type carries one, and the presented-header
-            // marker when the credential arrived in a request header.
-            if (won.Principal is { } carried)
-            {
-                // The credential's own principal stays visible so host middleware keeps
-                // seeing its raw claims; the caller identity is added as one more
-                // identity, in the same shape the synthesized principal uses. The
-                // credprox.* claims belong to this stage alone: a carried principal
-                // that already names a caller would outrank the registry-verified
-                // identity through FindFirst insertion order, so every carried CredProx
-                // caller claim is dropped first — publication is once, in one shape.
-                foreach (var carriedIdentity in carried.Identities)
-                {
-                    foreach (var staleClaim in carriedIdentity.Claims
-                                 .Where(claim => claim.Type is CallerIdentity.CallerClaimType
-                                     or CallerIdentity.KeyIdClaimType
-                                     or CallerIdentity.ClientIdClaimType)
-                                 .ToList())
-                    {
-                        carriedIdentity.RemoveClaim(staleClaim);
-                    }
-                }
-                carried.AddIdentity(BuildCallerIdentity(identity));
-                context.User = carried;
-            }
-            else
-            {
-                context.User = new ClaimsPrincipal(BuildCallerIdentity(identity));
-            }
-            context.Features.Set(identity);
-            if (won.Scopes is { } scopes)
-            {
-                // Set even when empty: a credential carrying no scopes locks out the
-                // caller's named rules.
-                context.Features.Set(new CallerRequestScopes(scopes));
-            }
-
-            if (won.PresentedCredentialHeader is { } header)
-            {
-                context.Features.Set(new PresentedCredential(header));
-            }
-
+            PublishCaller(context, won, identity);
             return;
         }
 
         // Refused, or every authenticator saw no credential: the generic 401 (a refusal's
         // reason is logged server-side by its authenticator, never in the response body).
         await state
-            .AbortAsync(StatusCodes.Status401Unauthorized, "credprox.caller_unauthenticated",
+            .AbortAsync(StatusCodes.Status401Unauthorized, ProblemCodes.CallerUnauthenticated,
                 RequirementText(context))
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Registration order decides which authenticator sees the request first; the first
+    /// authenticated-or-refused outcome wins. Exceptions from an authenticator propagate
+    /// untouched — a broken authenticator is a host bug, not an unauthenticated request.
+    /// </summary>
+    private static async ValueTask<CallerAuthenticationResult?> FirstDecisiveOutcomeAsync(
+        HttpContext context, CancellationToken cancellationToken)
+    {
+        foreach (var authenticator in context.RequestServices.GetServices<ICallerAuthenticator>())
+        {
+            var outcome = await authenticator
+                .AuthenticateAsync(context, cancellationToken)
+                .ConfigureAwait(false);
+            if (outcome.Outcome != CallerAuthenticationOutcome.NoCredential)
+            {
+                return outcome;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Publishes the caller identity in one shape whichever authenticator won, so the
+    /// allow-list, the caller: partition and the policy all read the same record: a fresh
+    /// principal carrying exactly the caller claims (the winning credential itself stays out
+    /// of it — see PresentedCredentialHeader), the identity feature, the scope set when the
+    /// credential type carries one, and the presented-header marker when the credential
+    /// arrived in a request header.
+    /// </summary>
+    private static void PublishCaller(HttpContext context, CallerAuthenticationResult won, CallerIdentity identity)
+    {
+        if (won.Principal is { } carried)
+        {
+            // The credential's own principal stays visible so host middleware keeps
+            // seeing its raw claims; the caller identity is added as one more
+            // identity, in the same shape the synthesized principal uses. The
+            // credprox.* claims belong to this stage alone: a carried principal
+            // that already names a caller would outrank the registry-verified
+            // identity through FindFirst insertion order, so every carried CredProx
+            // caller claim is dropped first — publication is once, in one shape.
+            // FindFirst matches claim types ignoring case, so the strip does too.
+            foreach (var carriedIdentity in carried.Identities)
+            {
+                foreach (var staleClaim in carriedIdentity.Claims
+                             .Where(claim => IsCallerClaimType(claim.Type))
+                             .ToList())
+                {
+                    carriedIdentity.RemoveClaim(staleClaim);
+                }
+            }
+            carried.AddIdentity(BuildCallerIdentity(identity));
+            context.User = carried;
+        }
+        else
+        {
+            context.User = new ClaimsPrincipal(BuildCallerIdentity(identity));
+        }
+        context.Features.Set(identity);
+        if (won.Scopes is { } scopes)
+        {
+            // Set even when empty: a credential carrying no scopes locks out the
+            // caller's named rules.
+            context.Features.Set(new CallerRequestScopes(scopes));
+        }
+
+        if (won.PresentedCredentialHeader is { } header)
+        {
+            context.Features.Set(new PresentedCredential(header));
+        }
     }
 
     // The caller-claims identity, published in one shape whichever authenticator won, so
@@ -171,6 +182,11 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
     }
 
     private const string CredProxCallerAuthenticationType = "CredProxCaller";
+
+    private static bool IsCallerClaimType(string type) =>
+        string.Equals(type, CallerIdentity.CallerClaimType, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(type, CallerIdentity.KeyIdClaimType, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(type, CallerIdentity.ClientIdClaimType, StringComparison.OrdinalIgnoreCase);
 
     // "A valid caller API key or caller token is required." — composed over every
     // registered authenticator's hint, in registration order, so the stage names what the

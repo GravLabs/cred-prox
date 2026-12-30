@@ -206,7 +206,7 @@ public sealed class ThrottlePauseDeadlineTests
     private static async Task<string> ReadProblemCodeAsync(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("extensions").GetProperty("code").GetString()!;
+        return document.RootElement.GetProperty("code").GetString()!;
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)

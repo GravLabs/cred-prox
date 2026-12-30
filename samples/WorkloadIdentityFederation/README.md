@@ -1,4 +1,4 @@
-# Workload identity federation: outside Azure, still holding no secret
+# WorkloadIdentityFederation: outside Azure, still holding no secret
 
 ## What it shows
 
@@ -75,7 +75,7 @@ Offline check:
 ./smoke.sh
 ```
 
-The cells ([tests/CredProx.SampleSmokes](../../tests/CredProx.SampleSmokes)) drive
+The tests ([tests/CredProx.SampleSmokes](../../tests/CredProx.SampleSmokes)) drive
 a stand-in world: a local OIDC stand-in issues the platform token (signed with a
 key generated fresh per run — the private half is never committed), and a stand-in
 Entra endpoint verifies the presentation the way the real verifier does — RS256
@@ -87,7 +87,7 @@ tenant is composed on top of it); real runs leave it unset.
 
 ## Expected output
 
-The cells prove: the platform token is presented as the client assertion (the
+The tests prove: the platform token is presented as the client assertion (the
 stand-in's own witness of the last assertion), the exchanged access token reaches the
 vendor byte-exact, the caller sees neither token (the echoed header is redacted by the
 response scrubber), an expired or wrong-audience platform token fails the call closed
