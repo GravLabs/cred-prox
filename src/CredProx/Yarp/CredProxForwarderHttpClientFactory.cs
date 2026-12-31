@@ -60,6 +60,14 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
     private readonly ConcurrentDictionary<string, (ClientCertificateConnection? Connection, long Version)> _certificateStamps =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // One lease per certificate instance, shared by every cluster presenting it; the
+    // certificate is disposed when the last presenting cluster's chain retires.
+    private readonly ConcurrentDictionary<X509Certificate2, CertificateLease> _leases = new();
+
+    // The lease each cluster's current client holds.
+    private readonly ConcurrentDictionary<string, CertificateLease> _clusterLeases =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Creates the factory.</summary>
     /// <param name="services">Resolves the registries, features and options lazily.</param>
     public CredProxForwarderHttpClientFactory(IServiceProvider services) =>
@@ -101,6 +109,9 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
         {
             connection.Refresh();
             handler.SslOptions.ClientCertificates = new X509Certificate2Collection(connection.Certificate);
+            var lease = _leases.GetOrAdd(connection.Certificate, _ => new CertificateLease(connection.Certificate));
+            lease.Retain();
+            _clusterLeases[context.ClusterId] = lease;
             _certificateStamps[context.ClusterId] = (connection, connection.Version);
         }
         else
@@ -139,7 +150,14 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(handler);
 
-        return ComposePipeline(context, handler);
+        // The innermost handler holds this cluster's lease on the connection's shared
+        // certificate and releases it when YARP retires this client; the certificate is
+        // disposed when the last presenting cluster's lease goes, so a replaced
+        // certificate's Windows key does not wait for garbage collection, and a
+        // certificate shared by several clusters survives until all of them retire.
+        return _clusterLeases.TryGetValue(context.ClusterId, out var lease)
+            ? ComposePipeline(context, new CertificateOwningHandler(handler, lease))
+            : ComposePipeline(context, handler);
     }
 
     /// <summary>

@@ -183,6 +183,9 @@ For package id moves and per-version migration steps, see
   unpartitioned traffic as before.
 
 ### Fixed
+- **A client certificate replaced by a configuration reload is disposed once its
+  connections retire, so on Windows its key no longer stays in the user's key store
+  until garbage collection.**
 - **A PEM `ClientCertificate` now works for mTLS on Windows; before, the TLS handshake
   refused its in-memory key.** SChannel cannot authenticate with the ephemeral key
   `CreateFromPem` hands back, so on Windows the loader round-trips the PEM-built

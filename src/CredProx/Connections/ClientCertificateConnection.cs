@@ -16,8 +16,9 @@ namespace CredProx;
 /// A reload that fails to load (a rotated value that is not valid certificate material, or
 /// a secret that momentarily does not resolve) keeps serving the previous certificate and
 /// logs the failure — an outage of the secret store must not take down live mTLS
-/// connections. The replaced certificate is not disposed: an in-flight client may still
-/// reference it; it is released when that client is.
+/// connections. The replaced certificate is disposed with the client that presented it:
+/// YARP retires a cluster's client when the next request rebuilds it, and by then no
+/// request on it is in flight, so the disposal never races a handshake.
 /// </remarks>
 [Experimental("CREDPROX001")]
 public sealed class ClientCertificateConnection

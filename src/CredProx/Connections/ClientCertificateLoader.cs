@@ -121,10 +121,10 @@ internal static class ClientCertificateLoader
         // authentication, so round-trip through PKCS#12: the re-imported certificate
         // holds its key in the user's key store (UserKeySet, never the machine store
         // and never EphemeralKeySet). The key lives there for as long as the
-        // certificate object lives: a certificate replaced by a reload is released
-        // when it is collected, not at the reload — disposing a replaced certificate
-        // safely, without breaking an in-flight handshake, is planned for 0.22.1. The
-        // PFX path behaves the same way. The intermediate is disposed here.
+        // certificate object lives: a certificate replaced by a reload is disposed with
+        // the client that presented it when YARP retires that client, so its key leaves
+        // the store at the retire point, not at garbage collection. The PFX path behaves
+        // the same way. The intermediate is disposed here.
         var pfx = certificate.Export(X509ContentType.Pfx);
         certificate.Dispose();
         return X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.UserKeySet);

@@ -23,17 +23,34 @@ public sealed class ClientCertificateLoaderWindowsTests
 
         Assert.True(certificate.HasPrivateKey);
 
-        // The key must survive a second PFX export and re-import through the user key
-        // store, the way SChannel's credential acquisition takes it.
-        var pfx = certificate.Export(X509ContentType.Pfx);
-        using var reimported = X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.UserKeySet);
-        Assert.True(reimported.HasPrivateKey);
-
-        // And it must sign: a usable key, not a placeholder.
+        // The key must sign and verify: a usable key, not a placeholder. (It is not
+        // exported: the round-tripped key is correctly not exportable, and exporting
+        // it here would test the wrong thing.)
         using var rsa = certificate.GetRSAPrivateKey();
-        Assert.NotNull(rsa);
+        using var ecdsa = certificate.GetECDsaPrivateKey();
+        Assert.True(rsa is not null || ecdsa is not null);
         var data = "credprox"u8.ToArray();
-        var signature = rsa!.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        Assert.True(rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        if (rsa is not null)
+        {
+            var signature = rsa.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            Assert.True(rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        }
+        else
+        {
+            var signature = ecdsa!.SignData(data, HashAlgorithmName.SHA256);
+            Assert.True(ecdsa.VerifyData(data, signature, HashAlgorithmName.SHA256));
+        }
+
+        // And it must not be ephemeral: SChannel cannot authenticate with an ephemeral
+        // CNG key, which is the whole point of the user-store round-trip.
+        if (rsa is System.Security.Cryptography.RSACng rsaCng)
+        {
+            Assert.False(rsaCng.Key.IsEphemeral);
+        }
+
+        if (ecdsa is System.Security.Cryptography.ECDsaCng ecdsaCng)
+        {
+            Assert.False(ecdsaCng.Key.IsEphemeral);
+        }
     }
 }

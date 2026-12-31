@@ -15,7 +15,20 @@ internal static class WatchedFile
     {
         var temp = path + ".pending";
         File.WriteAllText(temp, content);
-        Retry(() => File.Move(temp, path, overwrite: true));
+        // File.Replace is the atomic replace on both platforms: one directory-entry
+        // operation, so the file watcher raises one Changed event for the write on
+        // Windows too, where Move-with-overwrite raises a delete and a create.
+        Retry(() =>
+        {
+            if (File.Exists(path))
+            {
+                File.Replace(temp, path, null);
+            }
+            else
+            {
+                File.Move(temp, path);
+            }
+        });
     }
 
     public static void Delete(string path) => Retry(() => File.Delete(path));
