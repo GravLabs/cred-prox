@@ -11,7 +11,7 @@ namespace CredProx.SampleSmokes;
 [Collection("WorkloadIdentityFederation")]
 public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixture fixture)
 {
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task PlatformToken_PresentedAsClientAssertion()
     {
@@ -24,7 +24,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         var response = await client.GetAsync("/vendor/data");
 
         Assert.True(response.IsSuccessStatusCode,
-            $"call failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}\n{host.Stderr}");
+            $"call failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}\n{host.Stderr}\n{fixture.CapturedDiagnostics()}");
         // The host fetched the platform token exactly once for this exchange…
         Assert.Equal(1, await fixture.OidcCallsAsync() - oidcBefore);
         Assert.Equal(1, await fixture.EntraCallsAsync() - entraBefore);
@@ -38,7 +38,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         Assert.Contains("\"presentedAudience\":\"api://AzureADTokenExchange\"", witness);
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task ExchangedAccessToken_ReachesTheVendorRaw()
     {
@@ -50,10 +50,10 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
 
         // "ok" means the stand-in verified the platform token AND saw the exchanged
         // access token bearer-prefixed, byte-exact, on the vendor call.
-        Assert.Equal("ok", body);
+        Assert.True(body == "ok", $"vendor did not see the exchanged token: {body}\n{fixture.CapturedDiagnostics()}");
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task Tokens_NeverReachTheCaller()
     {
@@ -68,7 +68,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         // scrubbed shape only, and neither token value crosses — the exchanged
         // access token is checked by value, the platform JWT by its absence of any
         // JWT-shaped material.
-        Assert.True(response.IsSuccessStatusCode, $"echo failed: {(int)response.StatusCode} {body}\n{host.Stderr}");
+        Assert.True(response.IsSuccessStatusCode, $"echo failed: {(int)response.StatusCode} {body}\n{host.Stderr}\n{fixture.CapturedDiagnostics()}");
         Assert.Contains("Bearer [redacted]", body, StringComparison.Ordinal);
         Assert.DoesNotContain(WorkloadIdentityFederationFixture.AccessToken, body, StringComparison.Ordinal);
         Assert.DoesNotContain("eyJ", body, StringComparison.Ordinal); // base64url JWT header prefix
@@ -76,7 +76,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         Assert.DoesNotContain(WorkloadIdentityFederationFixture.AccessToken, output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task ExpiredPlatformToken_FailsClosed_NoVendorCall()
     {
@@ -101,7 +101,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         Assert.Contains("\"lifetime\":false", witness);
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task WrongAudiencePlatformToken_FailsClosed_NoVendorCall()
     {
@@ -122,7 +122,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         Assert.Contains("\"audience\":false", witness);
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task ExchangedToken_CachedAcrossCalls()
     {
@@ -135,7 +135,8 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         using var second = await client.GetAsync("/vendor/data");
         var after = await fixture.EntraCallsAsync();
 
-        Assert.True(first.IsSuccessStatusCode && second.IsSuccessStatusCode);
+        Assert.True(first.IsSuccessStatusCode && second.IsSuccessStatusCode,
+            $"cached exchange failed: first {(int)first.StatusCode}, second {(int)second.StatusCode}\n{fixture.CapturedDiagnostics()}");
         // Across two vendor calls the stand-in tenant sees exactly one exchange:
         // the reuse that answers the second call is Azure.Identity's own credential
         // cache holding the access token — the layer that actually sits in front of
@@ -143,7 +144,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         Assert.Equal(1, after - before);
     }
 
-    [Fact]
+    [WindowsTrustOptInFact]
     [Trait("Sample", "WorkloadIdentityFederation")]
     public async Task AksProjectedTokenArm_ExchangesAndReachesVendor()
     {
@@ -164,7 +165,7 @@ public class WorkloadIdentityFederationSmokeTests(WorkloadIdentityFederationFixt
         using var client = new HttpClient { BaseAddress = new Uri(WorkloadIdentityFederationFixture.HostUrl) };
         var response = await client.GetAsync("/vendor/data");
         Assert.True(response.IsSuccessStatusCode,
-            $"aks arm failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}\n{host.Stderr}");
+            $"aks arm failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}\n{host.Stderr}\n{fixture.CapturedDiagnostics()}");
         var witness = await fixture.WitnessAsync();
         Assert.Contains("\"signature\":true", witness); // the stand-in verified the file's token as issuer-signed
         Assert.Contains("\"lifetime\":true", witness);

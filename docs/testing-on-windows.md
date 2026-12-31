@@ -63,6 +63,15 @@ foreach ($s in 'AgentEgress', 'AiGateway', 'AzureContainerApps', 'AzureOpenAI', 
 Expected: a `Passed!` summary with `Failed: 0` for each sample. If a script will not start
 because of the execution policy, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 once, or call a script as `pwsh -File samples\Google\smoke.ps1`.
+The WorkloadIdentityFederation smoke needs the stand-in IdP's self-signed certificate
+trusted by the sample host, and Windows trusts only its certificate store
+(`SSL_CERT_FILE` is an OpenSSL-only variable). On CI the test installs the minted
+certificate into LocalMachine Root — the hosted runner is elevated and that store does
+not prompt. On your machine the test never touches the store silently: set
+`$env:CREDPROX_TEST_TRUST_STANDIN = '1'` and it adds the self-signed test certificate to
+your user's root store for the run and removes it afterwards. Without the opt-in the seven
+trust cells are reported skipped with that reason, and the fail-closed witness cell still
+runs.
 
 The other samples start containers: AgentTokens, CallerApiKey, LoginExchange,
 MicrosoftGraph, OAuthKeycloak, Operations, PerCallerCredentials, PowerBI, QuickStart and

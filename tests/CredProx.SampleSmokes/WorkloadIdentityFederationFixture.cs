@@ -33,7 +33,9 @@ public sealed class WorkloadIdentityFederationFixture : IAsyncLifetime
     private string _sampleBin = "";
     private string _stubBin = "";
     private readonly List<Process> _liveHosts = [];
+    private RunningHost? _currentHost;
     private Process? _stub;
+    private RunningHost? _stubHost;
     private string _stubCertPemPath = "";
     private string _stubCertDir = "";
     private X509Certificate2? _standInCert;
@@ -92,6 +94,7 @@ public sealed class WorkloadIdentityFederationFixture : IAsyncLifetime
             ["ASPNETCORE_Kestrel__Certificates__Default__Path"] = pfxPath,
             ["ASPNETCORE_Kestrel__Certificates__Default__Password"] = pfxPassword,
         });
+        _stubHost = new RunningHost(_stub);
         await WaitUntilAsync(async () =>
         {
             try
@@ -201,8 +204,11 @@ public sealed class WorkloadIdentityFederationFixture : IAsyncLifetime
         }
 
         _liveHosts.Clear();
+        _currentHost = null;
         _stub = null;
+        _stubHost = null;
         Stub?.Dispose();
+        TrustOnWindows(false);
         _standInCert?.Dispose();
         _standInCert = null;
 
@@ -345,9 +351,110 @@ public sealed class WorkloadIdentityFederationFixture : IAsyncLifetime
             env.Remove("SSL_CERT_FILE");
         }
 
+        TrustOnWindows(withTrustEnv);
         var process = StartProcess(_sampleBin, "WorkloadIdentityFederation.dll", env);
         _liveHosts.Add(process);
-        return new RunningHost(process);
+        _currentHost = new RunningHost(process);
+        return _currentHost;
+    }
+    /// <summary>
+    /// Windows reads its trust from the certificate store, not from SSL_CERT_FILE
+    /// (an OpenSSL-only variable), so the host would never trust the stand-in's
+    /// ephemeral cert there. The fixture installs it only where that is safe: on
+    /// a CI runner (elevated, no prompt) into LocalMachine Root; on a developer
+    /// machine only with the CREDPROX_TEST_TRUST_STANDIN=1 opt-in, into
+    /// CurrentUser Root, because adding a root cert can show a modal security
+    /// confirmation and a test must never change the developer's trust store
+    /// silently. Without the opt-in the trust cells skip. The no-trust arm and
+    /// Dispose always remove whatever a previous cell installed, so a failed
+    /// cell never leaves the cert behind.
+    /// </summary>
+    private void TrustOnWindows(bool trust)
+    {
+        if (!OperatingSystem.IsWindows() || _standInCert is null)
+        {
+            return;
+        }
+
+        var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+        if (trust)
+        {
+            if (ci)
+            {
+                try
+                {
+                    using var machine = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+                    machine.Open(OpenFlags.ReadWrite);
+                    AddIfAbsent(machine, _standInCert);
+                    return;
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException
+                    or System.Security.Cryptography.CryptographicException
+                    or PlatformNotSupportedException)
+                {
+                    // The runner is not elevated: fall through to the opt-in path.
+                }
+            }
+
+            if (Environment.GetEnvironmentVariable("CREDPROX_TEST_TRUST_STANDIN") != "1")
+            {
+                return; // the trust cells skip on this machine; nothing to install
+            }
+
+            using var user = new X509Store(StoreName.Root, StoreLocation.CurrentUser);
+            user.Open(OpenFlags.ReadWrite);
+            AddIfAbsent(user, _standInCert);
+            return;
+        }
+
+        // No trust: remove whatever a previous cell installed, from both stores.
+        RemoveWherever(_standInCert, StoreLocation.CurrentUser);
+        if (ci)
+        {
+            RemoveWherever(_standInCert, StoreLocation.LocalMachine);
+        }
+    }
+
+    private static void AddIfAbsent(X509Store store, X509Certificate2 cert)
+    {
+        if (store.Certificates.Find(X509FindType.FindByThumbprint, cert.Thumbprint, false).Count == 0)
+        {
+            store.Add(cert);
+        }
+    }
+
+    private static void RemoveWherever(X509Certificate2 cert, StoreLocation location)
+    {
+        try
+        {
+            using var store = new X509Store(StoreName.Root, location);
+            store.Open(OpenFlags.ReadWrite);
+            foreach (var found in store.Certificates
+                         .Find(X509FindType.FindByThumbprint, cert.Thumbprint, false))
+            {
+                store.Remove(found);
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException
+            or System.Security.Cryptography.CryptographicException
+            or PlatformNotSupportedException)
+        {
+            // Not installed here, or not writable: nothing to remove.
+        }
+    }
+    /// <summary>
+    /// What the last host and the stand-in printed, for failure messages: the
+    /// host's stderr alone stayed empty in the Windows run, so the whole captured
+    /// output of both processes travels with the assertion.
+    /// </summary>
+    public string CapturedDiagnostics()
+    {
+        var host = _currentHost;
+        var stub = _stubHost;
+        return "host stdout:\n" + (host?.Stdout ?? "")
+            + "\nhost stderr:\n" + (host?.Stderr ?? "")
+            + "\nstub stdout:\n" + (stub?.Stdout ?? "")
+            + "\nstub stderr:\n" + (stub?.Stderr ?? "");
     }
 
     /// <summary>

@@ -75,6 +75,17 @@ Offline check:
 ./smoke.sh
 ```
 
+On Windows the host trusts the stand-in through the certificate store, not
+`SSL_CERT_FILE` (an OpenSSL-only variable). For the tests, set the opt-in
+`$env:CREDPROX_TEST_TRUST_STANDIN = '1'` — the test then adds the minted
+stand-in certificate to your user's root store for the run and removes it
+afterwards. For a manual run, import the stand-in PEM and remove it afterwards:
+
+```powershell
+Import-Certificate -FilePath stub-cert.pem -CertStoreLocation Cert:\CurrentUser\Root
+Get-Item Cert:\CurrentUser\Root\<thumbprint> | Remove-Item
+```
+
 The tests ([tests/CredProx.SampleSmokes](../../tests/CredProx.SampleSmokes)) drive
 a stand-in world: a local OIDC stand-in issues the platform token (signed with a
 key generated fresh per run — the private half is never committed), and a stand-in
