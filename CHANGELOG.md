@@ -183,6 +183,10 @@ For package id moves and per-version migration steps, see
   unpartitioned traffic as before.
 
 ### Fixed
+- **A PEM `ClientCertificate` now works for mTLS on Windows; before, the TLS handshake
+  refused its in-memory key.** SChannel cannot authenticate with the ephemeral key
+  `CreateFromPem` hands back, so on Windows the loader round-trips the PEM-built
+  certificate through PKCS#12 and re-imports it with the key in the user's key store.
 - **A scrubbed response body disposed mid-read can no longer look complete.** When the
   response scrubbing stream was disposed on another thread while a read was copying
   scrubbed bytes, that read could return 0 (taken as a clean end of stream, so a truncated

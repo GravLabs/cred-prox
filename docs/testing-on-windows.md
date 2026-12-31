@@ -289,10 +289,12 @@ Call `/badssl/` again. Expected: `200`. Then
 `Remove-Item Env:\CredProx__Secrets__badssl-cert` and restart, to go back to the file.
 
 Windows-specific to watch: the TLS stack (SChannel) needs a private key it can reach
-through the Windows key store. Both shapes must give `200`. If the PEM shape fails while
-the PFX shape works, record the host log line and report it. Unlike the JWT signing key, a
-PFX client certificate's key is imported through the user's key store, so a key file can
-exist under `%APPDATA%\Microsoft\Crypto` while the host runs.
+through the Windows key store. Both shapes give `200`: the loader round-trips the
+PEM-built certificate through PKCS#12 and re-imports it with the key in the user's key
+store, so the PEM shape works exactly like the PFX shape. Unlike the JWT signing key,
+which stays ephemeral, a client certificate's key — PEM or PFX — is held in the user's
+key store while the connection's certificate is loaded, so a key file can exist under
+`%APPDATA%\Microsoft\Crypto` while the host runs.
 
 ## 6. Config live reload and the completeness hold
 

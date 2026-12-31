@@ -1373,7 +1373,9 @@ The machine, network, identity and container around the host are covered in
   `ClientCertificate` and `ClientCertificatePassword`. Either may be a `secret:`
   reference. A value that starts with `-----BEGIN` is read as PEM; anything else as a
   base64 PFX. A passwordless base64 PFX is the format of a Key Vault certificate's
-  backing secret.
+  backing secret. On Windows, a PEM client certificate's key is held in the user's key
+  store while the connection's certificate is loaded, because SChannel needs a key it
+  can reach through the store for the handshake.
 - Caller keys live in `CredProx:Callers:<id>:Keys`. Each entry has a `KeyId`, a
   `KeyHash` (`sha256:<64 hex>` or a `secret:` reference) and an optional `ExpiresAt`.
   The plaintext key never enters configuration, and hashes are compared in constant
