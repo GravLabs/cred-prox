@@ -1,0 +1,4 @@
+flowchart LR
+    A["Your app or AI agent<br/>(no vendor secrets)"] -->|plain request| P["CredProx<br/>caller policy · credential attach · scrubbing"]
+    P -->|request + credential| V["Vendor API<br/>(Graph, OpenAI, Salesforce, …)"]
+    S[("Secrets<br/>config · Key Vault")] -.-> P

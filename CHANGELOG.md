@@ -183,6 +183,11 @@ For package id moves and per-version migration steps, see
   unpartitioned traffic as before.
 
 ### Fixed
+- **A configuration reload that changes nothing (for example a second file event for the
+  same save, which Windows raises) no longer re-applies the proxy configuration.** The
+  check is the whole configuration's data, not only its route table: a secret or certificate
+  rotation changes the data while leaving the route table identical, and still re-applies so
+  the new credential reaches new connections.
 - **A client certificate replaced by a configuration reload is disposed once its
   connections retire, so on Windows its key no longer stays in the user's key store
   until garbage collection.**

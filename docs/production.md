@@ -305,7 +305,11 @@ YARP logs the refusal; fix the area's configuration and the next reload applies 
 
 `secret:` values come from a snapshot that is refreshed when a configuration load
 completes. A failed load fires no change, so the previous configuration and its secrets
-stay in place.
+stay in place. A reload that changes nothing — a second file event for the same save,
+which Windows raises — does not re-apply the proxy configuration; the registries still
+rebind from the reload. A reload that changes the configuration data without changing
+the route table — a secret or certificate rotation — does re-apply, so the new
+credential reaches new connections.
 
 Everything else is read once at startup: `CredProx:Scrubbing`, `CredProx:Errors`,
 `CredProx:Audit`, `CredProx:Health`, `CredProx:Throttling`, `CredProx:Resilience`,

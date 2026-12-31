@@ -50,7 +50,13 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
 {
     private readonly IProxyConfigProvider _inner;
     private readonly ConfigurationCompleteness? _completeness;
+    private readonly IConfiguration _configuration;
     private readonly ILogger _logger;
+    // Fingerprint of the configuration data at the last application. Suppression compares it:
+    // only a true duplicate - a change event after which the whole configuration is the same
+    // as at the last application - is suppressed. A secret or certificate rotation changes the
+    // data without changing the route table, so it re-applies.
+    private string? _appliedFingerprint;
     private readonly object _gate = new();
 
     // The last configuration observed while the configuration was complete - what YARP keeps
@@ -83,8 +89,9 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
         // including the one guaranteed after recovery, which is the sole release evidence. The
         // root token is deliberately NOT watched: it carries no information about which inner
         // configuration exists at dispatch time, and firing release from it is the measured
-        // defect (class summary). The parameter stays for the registration shape.
-        _ = configuration;
+        // defect (class summary). The configuration itself stays for the suppression
+        // fingerprint: a duplicate event leaves its data untouched, a rotation changes it.
+        _configuration = configuration;
         _ = ChangeToken.OnChange(() => _inner.GetConfig().ChangeToken, OnInnerChange);
     }
 
@@ -98,6 +105,7 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
             if (!holding && !_seenWhileHeld.TryGetValue(config, out _))
             {
                 _lastComplete = config;
+                _appliedFingerprint = FingerprintLocked();
                 return new HeldConfig(config, CurrentTokenLocked());
             }
 
@@ -160,11 +168,111 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
                 return;
             }
 
+            // One save can raise two change events (Windows raises a content event and a
+            // metadata event for the same write). The second rebuilds to an identical route
+            // table AND an identical configuration data fingerprint; signalling it would
+            // re-apply the same proxy configuration. Suppress only that true duplicate: the
+            // current configuration keeps serving and the token stays armed for the next
+            // rebuild. Anything else that changed the data - a secret value, a connection's
+            // certificate, any CredProx section - has a different fingerprint and re-applies
+            // even when the route table is identical, because the re-apply is what carries a
+            // rotated credential to the new connections.
+            var fingerprint = FingerprintLocked();
+            if (_lastComplete is not null && SameSnapshot(config, _lastComplete)
+                && fingerprint == _appliedFingerprint)
+            {
+                _logger.LogDebug(
+                    "CredProx suppressed an identical proxy configuration snapshot: the routes and clusters are unchanged; the current configuration keeps serving.");
+                // An identical snapshot after a hold still ends the episode: the release is
+                // bookkeeping, not a re-apply, so it runs here too — otherwise the episode's
+                // release line is never logged and _announced stays set, silencing every
+                // later episode's inception.
+                ReleaseBookkeepingLocked();
+                return;
+            }
+
+            _appliedFingerprint = fingerprint;
             FireCurrentLocked();
         }
     }
 
+    /// <summary>
+    /// A hash of the configuration's full data, walked in key order. Each key and each value
+    /// is written as a null tag or a length prefix followed by its UTF-8 bytes, so no value
+    /// can masquerade as another entry's boundary. Suppression compares the hash against the
+    /// fingerprint at the last application: equal means the change event is a true duplicate
+    /// of the same save, unequal means something changed - a secret value, a certificate, any
+    /// section - and must re-apply. Values are hashed in memory and never logged; secret
+    /// values may be in there.
+    /// </summary>
+    private string FingerprintLocked()
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        foreach (var pair in _configuration.AsEnumerable().OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            AppendFieldLocked(hash, pair.Key);
+            AppendFieldLocked(hash, pair.Value);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    /// <summary>Appends one field: a null tag, or a length prefix and the field's UTF-8 bytes.</summary>
+    private static void AppendFieldLocked(
+        System.Security.Cryptography.IncrementalHash hash, string? value)
+    {
+        if (value is null)
+        {
+            hash.AppendData(new byte[] { 0 });
+            return;
+        }
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        Span<byte> length = stackalloc byte[8];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(length, (ulong)bytes.Length);
+        hash.AppendData(new byte[] { 1 });
+        hash.AppendData(length);
+        hash.AppendData(bytes);
+    }
+
+    /// <summary>
+    /// Whether two snapshots carry the same routes and clusters. YARP's RouteConfig and
+    /// ClusterConfig implement value equality over everything that matters — metadata,
+    /// transforms, destinations, the http client and request config, health checks, session
+    /// affinity — so the comparison is their own, in list order, the order YARP serves them.
+    /// </summary>
+    private static bool SameSnapshot(IProxyConfig a, IProxyConfig b) =>
+        SameList(a.Routes, b.Routes) && SameList(a.Clusters, b.Clusters);
+
+    private static bool SameList<T>(IReadOnlyList<T> a, IReadOnlyList<T> b)
+    {
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!Equals(a[i], b[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private void FireCurrentLocked()
+    {
+        ReleaseBookkeepingLocked();
+
+        var current = _current;
+        _current = null; // the next request gets a fresh generation before this one fires
+        current?.Cancel();
+    }
+
+    private void ReleaseBookkeepingLocked()
     {
         if (_announced)
         {
@@ -175,10 +283,6 @@ internal sealed class CompletenessHeldProxyConfigProvider : IProxyConfigProvider
             _logger.LogInformation(
                 "CredProx released the YARP route table: the configuration loaded cleanly again; the current configuration now serves and route edits land normally.");
         }
-
-        var current = _current;
-        _current = null; // the next request gets a fresh generation before this one fires
-        current?.Cancel();
     }
 
     /// <summary>The wrapped view: the held (or current) content, the derived token.</summary>

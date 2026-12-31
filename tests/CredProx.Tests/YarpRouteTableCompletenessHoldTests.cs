@@ -301,7 +301,7 @@ public sealed class YarpRouteTableCompletenessHoldTests : IAsyncLifetime, IDispo
         WatchedFile.Replace(path, ConfigJson("acme", "beta", "extra")); // the operator's fix
         await WaitUntil(async () => await GetAsync(p.Host, "/extra") == 200,
             "the fixed file to serve its new route");
-        await Task.Delay(TimeSpan.FromSeconds(1)); // settle: no second application behind it
+        await Task.Delay(TimeSpan.FromSeconds(1)); // settle: no reload storm behind it
 
         Assert.Equal(2, p.Listener.Applied); // exactly one reload, on recovery
         Assert.Equal(200, await GetAsync(p.Host, "/acme"));

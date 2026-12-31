@@ -124,12 +124,7 @@ In production the secret comes from Key Vault or another secret store, not `apps
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["Your app or AI agent<br/>(no vendor secrets)"] -->|plain request| P["CredProx<br/>caller policy · credential attach · scrubbing"]
-    P -->|request + credential| V["Vendor API<br/>(Graph, OpenAI, Salesforce, …)"]
-    S[("Secrets<br/>config · Key Vault")] -.-> P
-```
+![How CredProx works: your app or AI agent sends a plain request; CredProx checks the caller, attaches the credential from your secrets and forwards it to the vendor API](docs/images/how-it-works.svg)
 
 1. A request enters the YARP pipeline and is checked against the caller policy: API key or
    token, operation allow-lists, budgets and the kill switch.
@@ -370,22 +365,7 @@ order whatever order the features were registered in. A stage that refuses ends 
 request with a problem document (see the [error catalogue](reference/errors.md)); every
 other stage passes the request on.
 
-```mermaid
-flowchart TD
-    A[Request arrives] --> C[Caller authentication]
-    C --> K[Kill switch]
-    K --> O[Operation allow-list]
-    O --> D[Destination resolution]
-    D --> B[Caller budgets]
-    B --> H[Header hygiene]
-    H --> CA[Credential attach]
-    CA --> SG[HMAC signing]
-    SG --> T[Throttling and resilience]
-    T --> U[Send to the upstream vendor]
-    U --> S[Response scrub]
-    S --> E[Error normalisation]
-    E --> R[Response to caller]
-```
+![The CredProx request path, in order: a request arrives, passes caller authentication, the kill switch, the operation allow-list, destination resolution, caller budgets, header hygiene, credential attach, HMAC signing and throttling and resilience, is sent to the upstream vendor, and the response is scrubbed, normalised and returned to the caller](images/request-path.svg)
 
 1. **Caller authentication.** The caller's API key is checked against the caller
    registry (or, when caller tokens are configured, its bearer token is validated). A
@@ -1614,7 +1594,11 @@ YARP logs the refusal; fix the area's configuration and the next reload applies 
 
 `secret:` values come from a snapshot that is refreshed when a configuration load
 completes. A failed load fires no change, so the previous configuration and its secrets
-stay in place.
+stay in place. A reload that changes nothing — a second file event for the same save,
+which Windows raises — does not re-apply the proxy configuration; the registries still
+rebind from the reload. A reload that changes the configuration data without changing
+the route table — a secret or certificate rotation — does re-apply, so the new
+credential reaches new connections.
 
 Everything else is read once at startup: `CredProx:Scrubbing`, `CredProx:Errors`,
 `CredProx:Audit`, `CredProx:Health`, `CredProx:Throttling`, `CredProx:Resilience`,

@@ -171,6 +171,13 @@ hygiene, conformance suites). The template is
 [`samples/CustomPlugin`](samples/CustomPlugin): a complete custom credential type in
 about 50 lines, with its tests.
 
+## Diagrams
+
+The README's "How it works" picture and the architecture page's request-path picture are
+committed SVGs in `docs/images/`, with their Mermaid sources beside them as `*.mmd`. To
+regenerate an image after editing its `.mmd`, run `npx @mermaid-js/mermaid-cli -i
+docs/images/<name>.mmd -o docs/images/<name>.svg` and commit both.
+
 ## Pull requests
 
 - One change per PR; describe the behaviour it promises and the tests that pin it.

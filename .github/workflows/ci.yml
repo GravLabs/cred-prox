@@ -451,6 +451,7 @@ jobs:
           }
 
       - name: Tests on .NET 11
+        if: ${{ !cancelled() }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           foreach ($suite in 'CredProx.Tests', 'CredProx.SecurityTests', 'CredProx.ConformanceTests') {
@@ -460,6 +461,7 @@ jobs:
       # Each sample's smoke.ps1, so the PowerShell scripts themselves are proven here.
       # Every one of these samples stands its vendor in with an in-process stub.
       - name: Sample smokes without containers (PowerShell)
+        if: ${{ !cancelled() }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           foreach ($sample in 'AgentEgress', 'AiGateway', 'AzureContainerApps', 'AzureOpenAI', 'CustomPlugin', 'FoundryLocalAgent', 'FoundryLocalCloud', 'FoundryLocalGateway', 'GitHubApp', 'Google', 'HmacSigning', 'OpenAI', 'Pagination', 'SaaSConnector', 'SessionCookie', 'WorkloadIdentityFederation') {
@@ -469,4 +471,5 @@ jobs:
 
       # The cross-sample port guard reads configs and fixtures only; no sample runs.
       - name: Guard sample host ports
+        if: ${{ !cancelled() }}
         run: dotnet test tests/CredProx.SampleSmokes --filter "Sample=PortUniqueness"

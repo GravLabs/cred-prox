@@ -13,22 +13,7 @@ order whatever order the features were registered in. A stage that refuses ends 
 request with a problem document (see the [error catalogue](reference/errors.md)); every
 other stage passes the request on.
 
-```mermaid
-flowchart TD
-    A[Request arrives] --> C[Caller authentication]
-    C --> K[Kill switch]
-    K --> O[Operation allow-list]
-    O --> D[Destination resolution]
-    D --> B[Caller budgets]
-    B --> H[Header hygiene]
-    H --> CA[Credential attach]
-    CA --> SG[HMAC signing]
-    SG --> T[Throttling and resilience]
-    T --> U[Send to the upstream vendor]
-    U --> S[Response scrub]
-    S --> E[Error normalisation]
-    E --> R[Response to caller]
-```
+![The CredProx request path, in order: a request arrives, passes caller authentication, the kill switch, the operation allow-list, destination resolution, caller budgets, header hygiene, credential attach, HMAC signing and throttling and resilience, is sent to the upstream vendor, and the response is scrubbed, normalised and returned to the caller](images/request-path.svg)
 
 1. **Caller authentication.** The caller's API key is checked against the caller
    registry (or, when caller tokens are configured, its bearer token is validated). A

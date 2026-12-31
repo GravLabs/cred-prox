@@ -118,12 +118,7 @@ In production the secret comes from Key Vault or another secret store, not `apps
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["Your app or AI agent<br/>(no vendor secrets)"] -->|plain request| P["CredProx<br/>caller policy · credential attach · scrubbing"]
-    P -->|request + credential| V["Vendor API<br/>(Graph, OpenAI, Salesforce, …)"]
-    S[("Secrets<br/>config · Key Vault")] -.-> P
-```
+![How CredProx works: your app or AI agent sends a plain request; CredProx checks the caller, attaches the credential from your secrets and forwards it to the vendor API](docs/images/how-it-works.svg)
 
 1. A request enters the YARP pipeline and is checked against the caller policy: API key or
    token, operation allow-lists, budgets and the kill switch.
