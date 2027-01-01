@@ -17,7 +17,7 @@ Scope of each row: `consumer` = the package is in the transitive closure of this
 
 SBOM: `docs/release/sbom/<Project>.cdx.json` (CycloneDX JSON, tool `cyclonedx` 6.3.2 pinned in `dotnet-tools.json`, run via `dotnet tool run dotnet-CycloneDX <csproj> -o docs/release/sbom -fn <name> -F Json -sn <Project> -sv <version> -st Library -dpr`). `--sbom-compare docs/release/sbom --packs <dir>` diffs each BOM's component set against that project's assets graph in both directions, asserts each BOM's own root `metadata.component` name and version equal the project and `build/Version.props`, and prints the consumer/build-only split — the mechanical match gate for item 2. The BOMs carry a spec serial number and a generation timestamp and are regenerated each release; the gate is component identity — the third-party set and the BOM's own root component — not byte equality. Placement decided by the owner on 2026-11-28: the BOMs ship **beside** the packages as release assets rather than inside the nupkg — inside, they would alter package hashes after the pack/APICompat leg and NuGet consumers do not read embedded BOMs.
 
-Scope: 6 packable projects — CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing — with 65 distinct third-party packages, of which 63 reach at least one consumer; 14 flagged (non-permissive, non-expression licence, or missing metadata).
+Scope: 6 packable projects — CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing — with 65 distinct third-party packages, of which 63 reach at least one consumer; 2 flagged (non-permissive, non-expression licence, or missing metadata).
 
 ## Flags
 
@@ -25,8 +25,6 @@ Carriers are the CredProx packages that pull the row in; D = that package refere
 
 | Package | Version | Licence as found | Flag | Enters via |
 |---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) | MISSING-NUSPEC | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) | MISSING-NUSPEC | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
 | System.Security.Cryptography.ProtectedData | 4.5.0 | legacy licenseUrl: https://github.com/dotnet/corefx/blob/master/LICENSE.TXT | LEGACY-LICENSEURL | CredProx.Azure (T) |
 | xunit.abstractions | 2.0.3 | legacy licenseUrl: https://raw.githubusercontent.com/xunit/xunit/master/license.txt | LEGACY-LICENSEURL | CredProx.Testing (T) |
 
@@ -40,7 +38,7 @@ xunit.abstractions 2.0.3 — the one flag, and it is a metadata FORM flag (legac
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
@@ -59,7 +57,7 @@ xunit.abstractions 2.0.3 — the one flag, and it is a metadata FORM flag (legac
 | Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
 | Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
 | Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | Yarp.ReverseProxy | 2.3.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/yarp.reverseproxy/2.3.0/yarp.reverseproxy.nuspec <license type="expression">` |
 
@@ -69,8 +67,8 @@ DIRECT: 6 of 22 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 
 DIRECT: 2 of 2 listed packages are direct PackageReferences of this project — self-checked one-to-one against the csproj text at every generation.
 
@@ -79,7 +77,7 @@ DIRECT: 2 of 2 listed packages are direct PackageReferences of this project — 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
 | Azure.Core | 1.65.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/azure.core/1.65.1/azure.core.nuspec <license type="expression">` |
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
 | Microsoft.Bcl.AsyncInterfaces | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.bcl.asyncinterfaces/10.0.16/microsoft.bcl.asyncinterfaces.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
@@ -102,7 +100,7 @@ DIRECT: 2 of 2 listed packages are direct PackageReferences of this project — 
 | Microsoft.Identity.Client | 4.92.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identity.client/4.92.0/microsoft.identity.client.nuspec <license type="expression">` |
 | Microsoft.Identity.Client.Extensions.Msal | 4.92.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identity.client.extensions.msal/4.92.0/microsoft.identity.client.extensions.msal.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.Abstractions | 8.14.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.abstractions/8.14.0/microsoft.identitymodel.abstractions.nuspec <license type="expression">` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 | System.ClientModel | 1.17.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.clientmodel/1.17.1/system.clientmodel.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | System.Memory.Data | 10.0.10 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.memory.data/10.0.10/system.memory.data.nuspec <license type="expression">` |
@@ -115,7 +113,7 @@ DIRECT: 3 of 30 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 11.0.1 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.aspnetcore.authentication.jwtbearer/11.0.1/microsoft.aspnetcore.authentication.jwtbearer.nuspec <license type="expression">` |
 | Microsoft.Bcl.Cryptography | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.bcl.cryptography/10.0.16/microsoft.bcl.cryptography.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
@@ -142,7 +140,7 @@ DIRECT: 3 of 30 listed packages are direct PackageReferences of this project —
 | Microsoft.IdentityModel.Protocols | 8.26.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.protocols/8.26.0/microsoft.identitymodel.protocols.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.26.0 | MIT | DIRECT | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.protocols.openidconnect/8.26.0/microsoft.identitymodel.protocols.openidconnect.nuspec <license type="expression">` |
 | Microsoft.IdentityModel.Tokens | 8.26.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.identitymodel.tokens/8.26.0/microsoft.identitymodel.tokens.nuspec <license type="expression">` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 | System.IdentityModel.Tokens.Jwt | 8.26.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.identitymodel.tokens.jwt/8.26.0/system.identitymodel.tokens.jwt.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | Yarp.ReverseProxy | 2.3.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/yarp.reverseproxy/2.3.0/yarp.reverseproxy.nuspec <license type="expression">` |
@@ -153,7 +151,7 @@ DIRECT: 4 of 31 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
 | Microsoft.Extensions.AmbientMetadata.Application | 11.1.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.ambientmetadata.application/11.1.0/microsoft.extensions.ambientmetadata.application.nuspec <license type="expression">` |
 | Microsoft.Extensions.Compliance.Abstractions | 11.1.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.compliance.abstractions/11.1.0/microsoft.extensions.compliance.abstractions.nuspec <license type="expression">` |
 | Microsoft.Extensions.Compliance.Redaction | 11.1.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.compliance.redaction/11.1.0/microsoft.extensions.compliance.redaction.nuspec <license type="expression">` |
@@ -189,7 +187,7 @@ DIRECT: 4 of 31 listed packages are direct PackageReferences of this project —
 | Polly.Core | 8.7.0 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.core/8.7.0/polly.core.nuspec <license type="expression">` |
 | Polly.Extensions | 8.7.0 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.extensions/8.7.0/polly.extensions.nuspec <license type="expression">` |
 | Polly.RateLimiting | 8.7.0 | BSD-3-Clause | transitive | consumer | `$NUGET_PACKAGES/polly.ratelimiting/8.7.0/polly.ratelimiting.nuspec <license type="expression">` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | System.Threading.RateLimiting | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.threading.ratelimiting/8.0.0/system.threading.ratelimiting.nuspec <license type="expression">` |
 | Yarp.ReverseProxy | 2.3.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/yarp.reverseproxy/2.3.0/yarp.reverseproxy.nuspec <license type="expression">` |
@@ -200,7 +198,7 @@ DIRECT: 5 of 40 listed packages are direct PackageReferences of this project —
 
 | Package | Version | Licence | Kind | Scope | Source |
 |---|---|---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec` |
+| Meziantou.Analyzer | 3.0.367 | MIT | DIRECT | build-only | `$NUGET_PACKAGES/meziantou.analyzer/3.0.367/meziantou.analyzer.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration/11.0.1/microsoft.extensions.configuration.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration.Abstractions | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.abstractions/10.0.16/microsoft.extensions.configuration.abstractions.nuspec <license type="expression">` |
 | Microsoft.Extensions.Configuration.Binder | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.configuration.binder/11.0.1/microsoft.extensions.configuration.binder.nuspec <license type="expression">` |
@@ -219,7 +217,7 @@ DIRECT: 5 of 40 listed packages are direct PackageReferences of this project —
 | Microsoft.Extensions.Options | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options/10.0.16/microsoft.extensions.options.nuspec <license type="expression">` |
 | Microsoft.Extensions.Options.ConfigurationExtensions | 11.0.1 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.options.configurationextensions/11.0.1/microsoft.extensions.options.configurationextensions.nuspec <license type="expression">` |
 | Microsoft.Extensions.Primitives | 10.0.16 | MIT | transitive | consumer | `$NUGET_PACKAGES/microsoft.extensions.primitives/10.0.16/microsoft.extensions.primitives.nuspec <license type="expression">` |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec` |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | DIRECT | build-only | `$NUGET_PACKAGES/roslynator.analyzers/5.1.1/roslynator.analyzers.nuspec <license type="expression">` |
 | System.IO.Hashing | 8.0.0 | MIT | transitive | consumer | `$NUGET_PACKAGES/system.io.hashing/8.0.0/system.io.hashing.nuspec <license type="expression">` |
 | xunit | 2.9.3 | Apache-2.0 | DIRECT | consumer | `$NUGET_PACKAGES/xunit/2.9.3/xunit.nuspec <license type="expression">` |
 | xunit.abstractions | 2.0.3 | legacy licenseUrl: https://raw.githubusercontent.com/xunit/xunit/master/license.txt **[LEGACY-LICENSEURL]** | transitive | consumer | `$NUGET_PACKAGES/xunit.abstractions/2.0.3/xunit.abstractions.nuspec <licenseUrl>` |
@@ -238,8 +236,8 @@ These packages appear in a restore graph but are reachable from none of the six 
 
 | Package | Version | Licence | Build-only in |
 |---|---|---|---|
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing |
+| Meziantou.Analyzer | 3.0.367 | MIT | CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | CredProx, CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing |
 
 Closure notes — dependency edges the walk could not follow. These are not consumer gaps: a lower-TFM group declares dependencies that a net10.0 restore does not receive as packages because the shared framework provides them (System.*, Microsoft.NETCore.*) or the resolver prunes them. No shipped package is missing from any consumer closure that the restore graph has.
 
@@ -254,7 +252,7 @@ D = direct PackageReference of that package, T = transitive. Scope lists the pac
 | Package | Version | Licence | Scope | Used by |
 |---|---|---|---|---|
 | Azure.Core | 1.65.1 | MIT | consumer via CredProx.Azure | CredProx.Azure (D) |
-| Meziantou.Analyzer | 3.0.367 | (no cached nuspec) **[MISSING-NUSPEC]** | build-only | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
+| Meziantou.Analyzer | 3.0.367 | MIT | build-only | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 11.0.1 | MIT | consumer via CredProx.Identity | CredProx.Identity (D) |
 | Microsoft.Bcl.AsyncInterfaces | 10.0.16 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
 | Microsoft.Bcl.Cryptography | 10.0.16 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
@@ -303,7 +301,7 @@ D = direct PackageReference of that package, T = transitive. Scope lists the pac
 | Polly.Core | 8.7.0 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
 | Polly.Extensions | 8.7.0 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
 | Polly.RateLimiting | 8.7.0 | BSD-3-Clause | consumer via CredProx.Operations | CredProx.Operations (t) |
-| Roslynator.Analyzers | 5.1.1 | (no cached nuspec) **[MISSING-NUSPEC]** | build-only | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
+| Roslynator.Analyzers | 5.1.1 | Apache-2.0 | build-only | CredProx (D), CredProx.Abstractions (D), CredProx.Azure (D), CredProx.Identity (D), CredProx.Operations (D), CredProx.Testing (D) |
 | System.ClientModel | 1.17.1 | MIT | consumer via CredProx.Azure | CredProx.Azure (t) |
 | System.IdentityModel.Tokens.Jwt | 8.26.0 | MIT | consumer via CredProx.Identity | CredProx.Identity (t) |
 | System.IO.Hashing | 8.0.0 | MIT | consumer via CredProx, CredProx.Azure, CredProx.Identity, CredProx.Operations, CredProx.Testing | CredProx (t), CredProx.Azure (t), CredProx.Identity (t), CredProx.Operations (t), CredProx.Testing (t) |
