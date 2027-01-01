@@ -514,7 +514,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Scan the lock files
-        uses: google/osv-scanner-action@fdde4934242abe4019a075c117e8a772aa41ba63 # v2.8.1
+        # At v2.8.1 the usable action lives in the osv-scanner-action subfolder; the
+        # repository root's action.yml is a stub without a runs: section.
+        uses: google/osv-scanner-action/osv-scanner-action@fdde4934242abe4019a075c117e8a772aa41ba63 # v2.8.1
         with:
           scan-args: |-
             --lockfile=.
@@ -548,6 +550,7 @@ jobs:
             10.0.x
             11.0.x
       - name: Pack packages to the local feed
+        shell: pwsh
         run: |
           foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing') {
             dotnet pack "src/$project" -c Release -o artifacts/packages
@@ -563,14 +566,27 @@ jobs:
           host_pid=$!
           trap 'kill $host_pid 2>/dev/null || true' EXIT
           up=0
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -sf http://localhost:5080/echo/headers > /dev/null; then up=1; break; fi
             sleep 1
           done
           if [ "$up" -ne 1 ]; then echo "the QuickStart host never came up" >&2; exit 1; fi
-          docker run --network host -t ghcr.io/zaproxy/zaproxy@sha256:391f66efa53b30de40d4a1c6e28146477263552fc828bc7613c9cd11a2949908 # 2.16.0 \
+          # ZAP 2.16.0, pinned by digest below. The zap user is uid 1000 and the runner
+          # workspace is not world-writable, so make it writable first; the reports are
+          # written to the /zap/wrk mount.
+          chmod a+w "$PWD"
+          zap_rc=0
+          docker run --network host -t ghcr.io/zaproxy/zaproxy@sha256:391f66efa53b30de40d4a1c6e28146477263552fc828bc7613c9cd11a2949908 \
+            -v "$PWD":/zap/wrk:rw \
             zap-baseline.py -t http://localhost:5080/echo/headers -I \
-            -r zap-baseline-report.html -J zap-baseline-report.json
+            -r zap-baseline-report.html -J zap-baseline-report.json || zap_rc=$?
+          # zap-baseline.py exits 1 on FAIL-level alerts and 2 on warnings even with -I
+          # on some versions; the job fails only on the former.
+          if [ "$zap_rc" -eq 2 ]; then
+            echo "ZAP baseline reported warnings only (exit 2); not failing the job"
+            zap_rc=0
+          fi
+          exit "$zap_rc"
       - name: Upload the ZAP report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
