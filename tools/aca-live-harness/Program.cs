@@ -902,6 +902,7 @@ internal static class SmokeRunner
             File.WriteAllText(SmokeCaPath, caPem);
             using var process = Process.Start(new ProcessStartInfo("update-ca-certificates")
             {
+                UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             });
@@ -928,6 +929,7 @@ internal static class SmokeRunner
                 File.Delete(SmokeCaPath);
                 using var process = Process.Start(new ProcessStartInfo("update-ca-certificates")
                 {
+                    UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                 });

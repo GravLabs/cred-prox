@@ -11,6 +11,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props ./
 COPY build/Version.props build/
+COPY tools/.editorconfig tools/.editorconfig
 COPY tools/aca-live-harness tools/aca-live-harness
 COPY artifacts/packages artifacts/packages
 RUN dotnet publish tools/aca-live-harness -c Release -o /app
