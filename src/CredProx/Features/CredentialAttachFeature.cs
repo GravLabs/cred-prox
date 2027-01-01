@@ -68,7 +68,7 @@ public sealed class CredentialAttachFeature : IRequestFeature
             return; // route attaches no credential
         }
 
-        var binding = _registryProvider.Current.Get(name);
+        var binding = (state.CredentialSnapshot ??= _registryProvider.Current).Get(name);
 
         if (!await TryAdmitPartitionAsync(context, state, binding, cancellationToken).ConfigureAwait(false))
         {

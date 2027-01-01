@@ -19,5 +19,5 @@ internal sealed class MeteringRequestState
     public IUsageReader? Usage { get; set; }
 
     /// <summary>The usage peek installed for this response; null when the route is not opted in. Carried so the completion path can see a swallowed reader failure.</summary>
-    public UsagePeekStream? UsagePeek { get; set; }
+    public Stream? UsagePeek { get; set; }
 }

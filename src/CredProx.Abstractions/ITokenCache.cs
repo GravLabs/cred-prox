@@ -93,7 +93,11 @@ public interface ITokenCache
     /// </returns>
     bool TryInvalidate(string credential, string? partition, string value, TimeSpan minimumInterval)
     {
-        Invalidate(credential, partition);
-        return true;
+        // Conservative default: an implementation that cannot say whether the entry
+        // still holds the rejected value must not force-drop it — a forced drop on
+        // every 401 would refetch on every retry and discard tokens that were never
+        // rejected. Returning false keeps the cached token serving until its own
+        // expiry or an explicit invalidate.
+        return false;
     }
 }

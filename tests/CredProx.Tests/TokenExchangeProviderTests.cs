@@ -291,8 +291,8 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok-1", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), victim, default));
         Assert.Equal("down-tok-0", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), attacker, default));
 
-        Assert.Equal("p:2:p1|u:10:x|u:victim", attacker.CachePartition);
-        Assert.Equal("p:2:p1|u:6:victim", victim.CachePartition);
+        Assert.Equal("p:2:p1|u:10:x|u:victim|c:0:|s:0:", attacker.CachePartition);
+        Assert.Equal("p:2:p1|u:6:victim|c:0:|s:0:", victim.CachePartition);
         Assert.Equal(2, ExchangeCalls(handler));
     }
 
@@ -359,7 +359,7 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), context, default));
 
         Assert.Equal(1, ExchangeCalls(handler));
-        Assert.Equal("p:2:p1|u:6:user-A", context.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-A|c:0:|s:0:", context.CachePartition);
     }
 
     [Fact]
@@ -383,8 +383,8 @@ public sealed class TokenExchangeProviderTests
         Assert.Equal("down-tok-1", await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), contextB, default));
 
         Assert.Equal(2, ExchangeCalls(handler));
-        Assert.Equal("p:2:p1|u:6:user-A", contextA.CachePartition);
-        Assert.Equal("p:2:p1|u:6:user-B", contextB.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-A|c:0:|s:0:", contextA.CachePartition);
+        Assert.Equal("p:2:p1|u:6:user-B|c:0:|s:0:", contextB.CachePartition);
     }
 
     [Fact]
@@ -395,7 +395,7 @@ public sealed class TokenExchangeProviderTests
 
         await provider.GetCredentialAsync(ExchangeOptions(), TestSecrets.AccessorFor([]), context, default);
 
-        Assert.Equal("u:user-A", context.CachePartition);
+        Assert.Equal("u:6:user-A|c:0:|s:0:", context.CachePartition);
     }
 
     [Fact]

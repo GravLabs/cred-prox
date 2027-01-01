@@ -43,11 +43,14 @@ public sealed class ConnectionRegistryProvider
     /// <exception cref="Microsoft.Extensions.Options.OptionsValidationException">
     /// The initial bind fails — startup fails.
     /// </exception>
+    /// <param name="gate">The shared hold every registry commits against; a failed
+    /// rebind holds all of them until each rebinds the current configuration again.</param>
     internal ConnectionRegistryProvider(
         ConnectionBinder binder,
         ISecretSource secretSource,
         ILogger<ConnectionRegistryProvider> logger,
-        IConfiguration? configuration = null)
+        IConfiguration? configuration = null,
+        ReloadHoldGate? gate = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(secretSource);
@@ -63,11 +66,13 @@ public sealed class ConnectionRegistryProvider
             // type alone, and the exception object never rides along (its rendering is its message).
             ex => logger.LogError(
                 "CredProx connections failed to rebind after a configuration change ({Reason}); keeping the previous registry.",
-                RebindFailure.Describe(ex)));
+                RebindFailure.Describe(ex)),
+            gate);
     }
 
     /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>
-    public ConnectionRegistry Current => _registry.Current;
+    public ConnectionRegistry Current => _registry.Current;    /// <summary>The configuration root this registry's generations pair with.</summary>
+    internal IConfiguration? GenerationSource => _registry.GenerationSource;
 
     /// <summary>
     /// Whether <see cref="Current"/> was bound from the configuration as it stands now,

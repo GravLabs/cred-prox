@@ -13,7 +13,35 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-30): `0.21.0` is **published on nuget.org, on GitHub and on the
+Current state (2026-12-31): `0.22.0` is **published on nuget.org, on GitHub and on the
+registry**. A minor: problem documents carry their extension members at the top level
+(RFC 9457); header hygiene and scrubbing close the method/URL-override, echo-escaping,
+media-type and response-steering holes; credential acquisition gains the refresh-on-401
+cool-down, the 64 KiB response bound, the JWKS refetch cool-down and scp-over-roles
+scope selection; an invalid caller token answers 401; a scalar allow-list and a bare
+number TimeSpan are refused at startup; a vendor 429 pauses only its partition;
+`deflate` reads as zlib; replaced client certificates are disposed reference-counted;
+identical proxy-config snapshots are suppressed; and the Windows trust step is CI-local
+or opt-in. APICompat against the published `0.21.0` shows only the additive surface
+(`SigningCertificatePassword`, `KeyId`, the `ITokenCache.TryInvalidate` overload).
+Tag `0.22.0` sits on the public commit `afacbba` (tree identical to Gitea main `4792aed`,
+the merge of the reviewed candidate `b525380`). `main` here is open at `0.22.1-dev`.
+Gates at the candidate: build 0W/0E on both frameworks; the trio 3266/36/40 green on
+net10.0 and net11.0; coverage gate ok (CredProx line 98.4%); smokes 167/167; pack 6/6
+with 0 CP0 against `0.21.0`; doc checks 4/4. The bench gate against `baselines/0.21.0`
+read FAIL=1 WARN=5; the 10,000-op probe decided the FAIL readings were noise, with
+MeteredUsage at +12 B; the 0.21.0 MeteredUsage latency baseline is anomalous and the
+ratio warns are latency-only. Security: a full hosted deep security audit of all six
+packages with every finding fixed; an adversarial review of each fix stream; and a
+diff-mode security review of the final change set, whose one finding — the scrubber
+hold-back — was fixed. The documentation review ran
+over the release's docs, including the committed SVG diagrams. Windows CI took four
+rounds and found three bugs (the PEM mTLS in-memory key refusal, the test reload count,
+the WIF trust) plus the product fix for duplicate file events. Process notes: the
+SampleSmokes stamp gate catches stale artifacts and packages, so repack and evict the
+machine cache before smokes; and the samples' package pins must move with the release
+version or the smokes restore the stale dev pack.
+Previously: `0.21.0` is **published on nuget.org, on GitHub and on the
 registry**. A minor: the M64–M66 quality and security work — one token-lifetime rule for
 every token provider, complete startup reporting for `CallerAuth` and `CallerToken`, the
 configuration completeness hold closing its timing gap and surviving overlapping rebinds,
@@ -223,6 +251,16 @@ build/baselines/CredProx.Testing.0.19.0.nupkg       9d8d9a2d26f3ff127dca39fa53ab
 ```
 
 ```
+pushed 0.22.0 bytes (GitHub Release assets; nuget.org publish):
+a8869fe5fce02a8252bea28e04c253025664d7288f2b8f26d59e2ed345ca763e  CredProx.0.22.0.nupkg
+a6f4f4f5b1d97a9d50c7eae620b1b46352922b1cb41028bfd4369c9c8914ed8b  CredProx.Abstractions.0.22.0.nupkg
+6cac518b00a62cac16668eb369242d150e654181af48f189d1e27d36877d26d5  CredProx.Azure.0.22.0.nupkg
+57b6e08c873ed4551b292a9f7095d8a6b0dd26103163f6d24d98bffad2d5877b  CredProx.Identity.0.22.0.nupkg
+e6a0b77f696b218acd58a40b1eba7523c8f8e76804b81c640777f9ead5287ca3  CredProx.Operations.0.22.0.nupkg
+e269a9ce716ba1ac1c41509797974e53e99b194086277ac4b7081e41144692c3  CredProx.Testing.0.22.0.nupkg
+```
+
+```
 pushed 0.21.0 bytes (GitHub Release assets; nuget.org publish run 52735854344):
 945200ee838f61f5b336cdcddb2a47ec387ae010076dfd5d102d7aa8b5468d4f  CredProx.0.21.0.nupkg
 04107f42722360b9877fcbbc8497d38a4e1bf9c63b66211ef5dbcae15440bd08  CredProx.Abstractions.0.21.0.nupkg
@@ -241,6 +279,12 @@ pushed 0.20.0 bytes (publish run 52650841713):
 bd9d9708e24031c4420093060e759b6ef340a459866b6cfb01c7a9b32cc55934  CredProx.Testing.0.20.0.nupkg
 ```
 
+Rotation note: executed 2026-12-31 in the `0.22.0` prep; `build/baselines/` now holds the
+six published `0.21.0` nupkgs listed above, sha256-verified 6/6, and
+`PackageValidationBaselineVersion` in `Directory.Build.props` names `0.21.0`; the `0.19.0`
+files are removed, as earlier rotations removed the oldest set. The expected additive
+surface over the baseline: the `SigningCertificatePassword` and `KeyId` options and the
+`ITokenCache.TryInvalidate` overload.
 Rotation note: executed 2026-12-30 in the `0.21.0` prep; `build/baselines/` now holds the
 six published `0.20.0` nupkgs listed above, sha256-verified 6/6, and
 `PackageValidationBaselineVersion` in `Directory.Build.props` names `0.20.0`; the `0.18.1`

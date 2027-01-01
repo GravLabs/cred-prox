@@ -41,6 +41,7 @@
     <Project Path="samples/SaaSConnector/VendorStub/VendorStub.csproj" />
     <Project Path="samples/SessionCookie/SessionCookie.csproj" />
     <Project Path="samples/TokenExchange/TokenExchange.csproj" />
+    <Project Path="samples/WebSocketEcho/WebSocketEcho.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CredProx.Benchmarks/CredProx.Benchmarks.csproj" />

@@ -96,7 +96,7 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
             }
 
             if (!registry.GetTokenClientIds(callerId)
-                    .Any(id => string.Equals(id, clientId, StringComparison.OrdinalIgnoreCase)))
+                    .Any(id => string.Equals(id, clientId, StringComparison.Ordinal)))
             {
                 continue;
             }

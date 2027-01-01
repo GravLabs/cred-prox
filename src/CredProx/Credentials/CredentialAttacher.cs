@@ -64,16 +64,18 @@ internal static class CredentialAttacher
             // translate — the pipeline surfaces one documented reject type, not a raw
             // BCL type, for an operator-set header name.
             throw new ArgumentException(
-                $"'{name}' cannot be used as a credential header name: {ex.Message}",
-                nameof(name));
+                $"'{name}' cannot be used as a credential header name.",
+                nameof(name),
+                ex);
         }
         catch (FormatException ex)
         {
             // A parsed known name also refuses values outside its grammar with a raw
             // FormatException ('te' + "a b"); same translation, same single reject type.
             throw new ArgumentException(
-                $"'{name}' cannot be used as a credential header name: {ex.Message}",
-                nameof(name));
+                $"'{name}' cannot be used as a credential header name.",
+                nameof(name),
+                ex);
         }
 
         // Read-back probe: some well-formed, unrestricted names are BCL-parsed headers

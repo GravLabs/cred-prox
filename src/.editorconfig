@@ -3,3 +3,55 @@ root = false
 [*.cs]
 # Library code never resumes on the caller's context.
 dotnet_diagnostic.CA2007.severity = warning
+
+# the domain exceptions carry their payload in properties, so the
+# standard constructor set does not apply (see the root .editorconfig).
+# The lookup stops at this file, so the suppressions live here too.
+dotnet_diagnostic.RCS1194.severity = none
+dotnet_diagnostic.CA1032.severity = none
+
+# the long methods are linear validation and registration bodies that
+# read top to bottom; splitting them across private helpers would trade one
+# read for three without removing a decision (see the root .editorconfig).
+dotnet_diagnostic.MA0051.severity = none
+
+# == on strings is ordinal equality and the codebase uses it consistently
+# for header names, paths and secrets; string.Equals would add noise without
+# changing semantics. Off everywhere, with this reason.
+dotnet_diagnostic.MA0006.severity = none
+
+# every string operation here is ordinal by design; passing
+# StringComparer.Ordinal explicitly would be noise at every call site. Off.
+dotnet_diagnostic.MA0002.severity = none
+
+# options, definition and limits types expose the concrete List<T> and
+# Dictionary<T> for configuration-binder compatibility and the public API
+# baseline; the abstraction would break both. Off.
+dotnet_diagnostic.MA0016.severity = none
+
+# the codebase locks with object monitors and SemaphoreSlim for the async
+# waits; System.Threading.Lock is synchronous-only and does not fit those
+# paths. Off.
+dotnet_diagnostic.MA0158.severity = none
+
+# rate-limit leases transfer ownership to the caller, which disposes
+# them; the analyzer cannot see the transfer. Off for the throttling types.
+[CredProx/Throttling/**.cs]
+dotnet_diagnostic.CA2000.severity = none
+
+# the identity providers build their token requests and hand them to
+# HttpClient.SendAsync, which disposes them; the analyzer cannot see the
+# transfer. Off for the identity project.
+[CredProx.Identity/**.cs]
+dotnet_diagnostic.CA2000.severity = none
+
+# the chained limiter is owned by the ClusterThrottleState record and
+# lives as long as the record. Off for the operations throttling types.
+[CredProx.Operations/Throttling/**.cs]
+dotnet_diagnostic.CA2000.severity = none
+
+# the metering stream swallows disposal failures on purpose (the record
+# is already made and the caller already has its bytes); the swallow
+# discipline is documented at each site. Off for that file.
+[CredProx.Operations/Metering/UsagePeekStream.cs]
+dotnet_diagnostic.RCS1075.severity = none

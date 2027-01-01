@@ -48,7 +48,7 @@ public sealed class DestinationResolutionFeature : IRequestFeature
             return; // route uses the cluster's static destinations
         }
 
-        var entry = _registryProvider.Current.Get(name);
+        var entry = (state.DestinationSnapshot ??= _registryProvider.Current).Get(name);
         state.Destination = entry;
 
         if (entry.Partition is null)

@@ -233,6 +233,9 @@ public sealed class HmacSignFeature : IRequestFeature
     /// </summary>
     private static void PlaceSignature(CredProxRequestState state, HmacOptions options, string signature, DateTimeOffset now)
     {
+        // The signature is injected secret material: an echo of it back in a response
+        // must be scrubbed like a credential.
+        CredProxInjectedSecrets.GetOrCreate(state.HttpContext).Register(signature);
         state.ProxyRequest.Headers.Remove(options.SignatureHeader!);
         state.ProxyRequest.Headers.Add(
             options.SignatureHeader!,

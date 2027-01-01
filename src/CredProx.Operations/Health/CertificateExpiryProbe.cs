@@ -34,7 +34,7 @@ internal sealed class CertificateExpiryProbe(
             DateTimeOffset notAfter;
             try
             {
-                notAfter = registry.Get(name).Certificate.NotAfter;
+                notAfter = new DateTimeOffset(registry.Get(name).Certificate.NotAfter);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

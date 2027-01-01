@@ -89,7 +89,7 @@ public sealed class VendorIntegrationTests : IDisposable
 
             // A session-cookie vendor: the credential is the Set-Cookie value, not the body.
             context.Response.Cookies.Append("CRMSESSION", "session-" + request.Query["partition"],
-                new CookieOptions { Path = "/" });
+                new CookieOptions { Path = "/", Secure = true, HttpOnly = true });
             await context.Response.WriteAsync("ok");
             return;
         }

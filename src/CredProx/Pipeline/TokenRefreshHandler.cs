@@ -36,6 +36,7 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
     private readonly Func<HttpRequestMessage, TokenRefreshTargets?> _resolveTargets;
     private readonly bool _acquireOnSend;
     private readonly RefreshOn401Options _options;
+    private readonly long _aggregateMax;
 
     /// <summary>
     /// Creates the handler over one credential's fixed acquire/invalidate/attach steps; the
@@ -70,13 +71,19 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
     /// </summary>
     /// <param name="targetResolver">Resolves the per-request targets, or <see langword="null"/>.</param>
     /// <param name="options">Retry policy.</param>
+    /// <param name="aggregateMax">
+    /// The instance-wide aggregate body bound; the pre-buffer is capped by it as well
+    /// as by the retry bound. <see langword="0"/> disables the aggregate cap.
+    /// </param>
     public TokenRefreshHandler(
         Func<HttpRequestMessage, TokenRefreshTargets?> targetResolver,
-        RefreshOn401Options options)
+        RefreshOn401Options options,
+        long aggregateMax = 0)
     {
         _resolveTargets = targetResolver ?? throw new ArgumentNullException(nameof(targetResolver));
         _acquireOnSend = false;
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _aggregateMax = aggregateMax;
     }
 
     /// <inheritdoc />
@@ -99,8 +106,15 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
         // Buffer before the first send when a retry is possible: on the live path the
         // content is YARP's stream, readable once, and the 401 retry below would fail
         // re-reading it. A known length over the cap is left unbuffered and never retried.
+        // The pre-buffer is capped by the aggregate bound as well as the retry bound:
+        // a buffered copy outside the aggregate bound would let one request hold more
+        // body than the whole proxy is allowed to measure.
+        var bufferCap = _aggregateMax > 0
+            ? Math.Min(_options.MaxRetriedBodyBytes, _aggregateMax)
+            : _options.MaxRetriedBodyBytes;
         if (ShouldRetry(request) && request.Content is { } preContent
-            && preContent.Headers.ContentLength is { } declared && declared <= _options.MaxRetriedBodyBytes)
+            && preContent.Headers.ContentLength is { } declared
+            && declared <= bufferCap)
         {
             var buffered = await preContent.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
             var copy = new ByteArrayContent(buffered);
@@ -125,7 +139,7 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
             // A streamed or over-cap body is never retried: a 401-triggered POST must not
             // amplify an attacker-sized stream into memory.
             body = await ProxyRequestCloner
-                .TryBufferForReplayAsync(content, _options.MaxRetriedBodyBytes, cancellationToken)
+                .TryBufferForReplayAsync(content, bufferCap, cancellationToken)
                 .ConfigureAwait(false);
             if (body is null)
             {
@@ -161,7 +175,9 @@ internal sealed class TokenRefreshHandler : DelegatingHandler
 
         response.Dispose();
 
+#pragma warning disable CA2000 // YARP disposes the forwarded request once SendAsync completes.
         var retry = ProxyRequestCloner.Clone(request, body);
+#pragma warning restore CA2000
         targets.Attach(retry, fresh);
         return await base.SendAsync(retry, cancellationToken).ConfigureAwait(false);
     }

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:54871c7b-213f-44cb-8524-c47415014422",
+  "serialNumber": "urn:uuid:50ff29f9-02bc-48d0-a7cd-df3f1d6daa61",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-30T20:23:35Z",
+    "timestamp": "2027-01-01T02:56:03Z",
     "tools": {
       "components": [
         {
@@ -27,12 +27,49 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Testing@0.22.0",
+      "bom-ref": "CredProx.Testing@0.23.0",
       "name": "CredProx.Testing",
-      "version": "0.22.0"
+      "version": "0.23.0"
     }
   },
   "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "authors": [
+        {
+          "name": "meziantou"
+        }
+      ],
+      "name": "Meziantou.Analyzer",
+      "version": "3.0.367",
+      "description": "A powerful C# Roslyn analyzer that uses static analysis to detect bugs, surface security issues, and enforce best practices\u2014helping developers and AI write more reliable code.",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0E2AE71990411FAFD6A33D1DA3F9A8851B07C4EBE99EBD21BB06AA49B7388E07ED533B2E08BDEDD2710C7BF4ECE88949CA7E6EC26F8569A876153CDC6A08D57D"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "externalReferences": [
+        {
+          "url": "https://github.com/meziantou/Meziantou.Analyzer",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/meziantou/Meziantou.Analyzer",
+          "type": "vcs"
+        }
+      ]
+    },
     {
       "type": "library",
       "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
@@ -1099,6 +1136,44 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:nuget/Roslynator.Analyzers@5.1.1",
+      "authors": [
+        {
+          "name": "Josef Pihrt"
+        }
+      ],
+      "name": "Roslynator.Analyzers",
+      "version": "5.1.1",
+      "description": "A collection of 200\u002B analyzers for C#, powered by Roslyn.",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "C44782801289196462AD546F100F77ADAFDC545674EBE8F1785765B46E0998A72858BE283DBD19AAD441167C1EC2DEB10DB21E386FFF5127246E8931D215C5F5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016-2023 Josef Pihrt",
+      "purl": "pkg:nuget/Roslynator.Analyzers@5.1.1",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/roslynator",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/roslynator.git",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:nuget/System.IO.Hashing@8.0.0",
       "authors": [
         {
@@ -1414,16 +1489,22 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Testing@0.22.0",
+      "ref": "CredProx.Testing@0.23.0",
       "dependsOn": [
+        "pkg:nuget/Meziantou.Analyzer@3.0.367",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+        "pkg:nuget/Roslynator.Analyzers@5.1.1",
         "pkg:nuget/xunit@2.9.3",
         "pkg:nuget/Yarp.ReverseProxy@2.3.0",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
         "pkg:nuget/Microsoft.Extensions.Http@11.0.1"
       ]
+    },
+    {
+      "ref": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "dependsOn": []
     },
     {
       "ref": "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
@@ -1609,6 +1690,10 @@
     },
     {
       "ref": "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Roslynator.Analyzers@5.1.1",
       "dependsOn": []
     },
     {

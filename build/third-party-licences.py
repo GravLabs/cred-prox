@@ -110,8 +110,16 @@ def declared_references(csproj):
     assets path fails loudly instead of silently marking direct references
     transitive."""
     txt = open(csproj, encoding="utf-8").read()
-    return {m.group(1).lower() for m in re.finditer(
+    ids = {m.group(1).lower() for m in re.finditer(
         r'<PackageReference\b[^>]*?(?:Include|Update)="([^"]+)"', txt)}
+    # Directory.Build.props declares the build-only analyzer references for
+    # every src project; they are declared, just not in the csproj text.
+    props = os.path.join(ROOT, "Directory.Build.props")
+    if os.path.exists(props):
+        ptxt = open(props, encoding="utf-8").read()
+        ids |= {m.group(1).lower() for m in re.finditer(
+            r'<PackageReference\b[^>]*?(?:Include|Update)="([^"]+)"', ptxt)}
+    return ids
 
 
 def licence_of(pkgid, version):

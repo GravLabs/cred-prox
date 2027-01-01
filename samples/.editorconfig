@@ -1,0 +1,35 @@
+# Sample-tree editorconfig. The suppressions below each carry their reason;
+# nothing is suppressed without one.
+
+[*.cs]
+
+# CA2007 / MA0004: the samples are console demos; their synchronous shape is
+# the point of the example, so the never-resume rule does not apply.
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0004.severity = none
+
+# MA0002 / MA0006 / MA0011: ordinal string work and culture-invariant parsing
+# in demo code; the explicit overloads would be noise at every call.
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.MA0006.severity = none
+dotnet_diagnostic.MA0011.severity = none
+
+# MA0047 / MA0048: sample types live in the global namespace and in files
+# named after the scenario; namespaces and one type per file are library
+# rules.
+dotnet_diagnostic.MA0047.severity = none
+dotnet_diagnostic.MA0048.severity = none
+
+# CA2000: the samples build their HttpClients for the life of the process;
+# nothing hands them on and nothing disposes them early.
+dotnet_diagnostic.CA2000.severity = none
+
+# MA0051: the sample handlers are linear demo bodies that read top to bottom;
+# splitting them would hide the sequence the sample teaches.
+dotnet_diagnostic.MA0051.severity = none
+
+# CA5404: only the stand-in identity providers issue tokens without an
+# audience claim, so only their validators skip the audience check; sample
+# host code that users copy keeps the rule on.
+[**/StubApi/**.cs]
+dotnet_diagnostic.CA5404.severity = none

@@ -313,7 +313,7 @@ Classes below: **(a)** reachable and untested — a real gap; **(b)** defensive 
 | 100.0 | 100.0 | src/CredProx/Callers/CallerRegistry.cs |
 | 100.0 | 100.0 | src/CredProx/Callers/CallerRegistryGeneration.cs |
 | 100.0 | 100.0 | src/CredProx/Callers/PresentedCredential.cs |
-| 100.0 | 100.0 | src/CredProx/ConfigKeyValidation.cs |
+| 100.0 | 100.0 | src/CredProx/CredProxConfigValidation.cs |
 | 100.0 | 100.0 | src/CredProx/Connections/ClientCertificateLoader.cs |
 | 100.0 | 100.0 | src/CredProx/Connections/ConnectionRegistry.cs |
 | 100.0 | 100.0 | src/CredProx/Connections/ConnectionRegistryProvider.cs |

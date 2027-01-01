@@ -1,0 +1,37 @@
+# Tools-tree editorconfig (the live harness helpers). The suppressions below
+# each carry their reason; nothing is suppressed without one.
+
+[*.cs]
+
+# CA2007 / MA0004: the harness helpers run on the caller's context on purpose
+# — they drive processes and stub servers synchronously between assertions.
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0004.severity = none
+
+# MA0006: ordinal string work in the helpers; == on strings is ordinal
+# equality and an explicit comparer would be noise.
+dotnet_diagnostic.MA0006.severity = none
+
+# CA2000: the helpers create the disposables they hand to the process under
+# test; ownership transfers inside the helper.
+dotnet_diagnostic.CA2000.severity = none
+
+# MA0047 / MA0048: helper types live in the global namespace and in files
+# named after the stub they stand in; namespaces and one type per file are
+# library rules.
+dotnet_diagnostic.MA0047.severity = none
+dotnet_diagnostic.MA0048.severity = none
+
+# MA0002 / MA0011: ordinal string work and invariant parsing in the helpers;
+# the explicit overloads would be noise at every call.
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.MA0011.severity = none
+
+# MA0051 / RCS1075: the harness bodies are linear drive-the-process sequences
+# and the empty catches swallow disposal failures with the reason at the site.
+dotnet_diagnostic.MA0051.severity = none
+dotnet_diagnostic.RCS1075.severity = none
+
+# MA0163: the harness sets UseShellExecute false itself when it redirects the
+# streams.
+dotnet_diagnostic.MA0163.severity = none

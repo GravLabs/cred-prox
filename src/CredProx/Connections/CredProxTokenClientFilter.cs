@@ -82,6 +82,9 @@ public sealed class CredProxTokenClientFilter : IHttpMessageHandlerBuilderFilter
                 // a 3xx from a token/metadata endpoint must reach the provider as a refusal
                 // not as some other host's response.
                 AllowAutoRedirect = false,
+                // Cookies never cross credentials or partitions: a cookie jar shared
+                // between them lets one caller's session answer another's token fetch.
+                UseCookies = false,
                 SslOptions = { ClientCertificates = new X509Certificate2Collection(connection.Certificate) },
             };
             builder.AdditionalHandlers.Add(new RedirectRefusingHandler(RedirectRefusingHandler.CredentialRefusal));

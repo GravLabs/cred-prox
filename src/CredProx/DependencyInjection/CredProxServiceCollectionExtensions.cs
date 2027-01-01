@@ -71,11 +71,14 @@ public static class CredProxServiceCollectionExtensions
             services.AddCredProxAudit(configuration);
         }
 
-        if (configuration.GetSection("CredProx:Callers").GetChildren()
-                .Any(caller => caller.GetSection("Keys").GetChildren().Any()))
-        {
-            services.AddCredProxCallerAuthentication(configuration);
-        }
+        // Always registered, even with no callers configured at startup: a host that
+        // starts open must still enforce the callers a live reload adds later, so the
+        // caller stage and registry exist from the first request and fail closed until
+        // a caller authenticates. The marker keeps an explicit AddCredProxCallerAuthentication
+        // from stacking a second scheme. The implicit marker tells the binder that an
+        // empty caller set at startup is the valid fail-closed state, not a refusal.
+        services.TryAddSingleton<ImplicitCallerRegistration>();
+        services.AddCredProxCallerAuthentication(configuration);
 
         return new CredProxBuilder(services, configuration);
     }
@@ -206,11 +209,15 @@ public static class CredProxServiceCollectionExtensions
         // Logging infrastructure for the registry provider's rebind logging; a no-op when
         // the host has already configured logging.
         services.AddLogging();
+        // The shared hold: a reload that fails after one registry already committed
+        // holds every registry until each rebinds the current configuration again.
+        services.TryAddSingleton<ReloadHoldGate>();
         services.TryAddSingleton(sp => new CredentialRegistryProvider(
             sp.GetRequiredService<CredentialBinder>(),
             sp.GetRequiredService<ISecretSource>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredentialRegistryProvider>>(),
-            configuration));
+            configuration,
+            sp.GetRequiredService<ReloadHoldGate>()));
         services.AddTransient(sp => sp.GetRequiredService<CredentialRegistryProvider>().Current);
         return services;
     }
@@ -351,7 +358,10 @@ public static class CredProxServiceCollectionExtensions
         services.TryAddSingleton<CallerBinder>(sp => new CallerBinder(
             configuration,
             sp.GetRequiredService<SecretAccessorFactory>(),
-            sp.GetServices<ICallerRegistryValidator>()));
+            sp.GetServices<ICallerRegistryValidator>())
+        {
+            AllowEmptyAtStartup = sp.GetService<ImplicitCallerRegistration>() is not null,
+        });
         services.TryAddSingleton(sp => new CallerRegistryProvider(
             sp.GetRequiredService<CallerBinder>(),
             sp.GetServices<ICallerRegistryContributor>(),
@@ -422,4 +432,12 @@ public static class CredProxServiceCollectionExtensions
         services.AddSingleton<ICallerRegistryContributor, TContributor>();
         return services;
     }
+
+    /// <summary>
+    /// Marker registered by the core entry's implicit caller registration: it tells the
+    /// binder that an empty caller set at startup is the valid fail-closed state (the
+    /// stage refuses until a reload adds callers), not the refusal an explicit
+    /// registration with no callers would get.
+    /// </summary>
+    private sealed class ImplicitCallerRegistration;
 }

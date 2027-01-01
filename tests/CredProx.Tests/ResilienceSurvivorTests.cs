@@ -153,7 +153,8 @@ public sealed class ResilienceSurvivorTests
                 options.FailureRatio,
                 options.MinimumThroughput,
                 options.SamplingDuration,
-                options.BreakDuration),
+                options.BreakDuration,
+                0),
             effective);
     }
 
@@ -187,7 +188,8 @@ public sealed class ResilienceSurvivorTests
                 0.25,
                 3,
                 TimeSpan.FromSeconds(21),
-                TimeSpan.FromSeconds(31)),
+                TimeSpan.FromSeconds(31),
+                0),
             effective);
         // A different cluster keeps every default — the overlay never leaks sideways.
         Assert.Equal(

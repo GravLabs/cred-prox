@@ -383,6 +383,9 @@ public sealed class InMemoryTokenCache : ITokenCache
 
         public long Generation;
 
+        /// <summary>When the entry was last force-dropped by a rejected token.</summary>
+        public DateTimeOffset LastForcedDrop = DateTimeOffset.MinValue;
+
         /// <summary>Bumped on every stored fetch, so a waiter that queued behind a
         /// fetch can tell whether the result it is waiting for has landed.</summary>
         public long Sequence;

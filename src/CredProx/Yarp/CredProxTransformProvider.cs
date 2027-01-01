@@ -148,6 +148,25 @@ public sealed class CredProxTransformProvider : ITransformProvider
             return; // response set: the forwarder skips the proxy call
         }
 
+        // An upgrade request tunnels raw frames once the 101 lands: no response
+        // feature can see them. With scrubbing on the caller expects redaction on
+        // everything the proxy touches, so the upgrade is refused rather than
+        // silently unscrubbed. Caller auth, the allow-list and credential attach
+        // have already run above: an unauthenticated caller still gets its own
+        // problem, not this one.
+        if (_scrubbing.Enabled && UpgradeRequests.IsUpgradeRequest(httpContext))
+        {
+            _logger.LogWarning(
+                "The request asked for a connection upgrade while response scrubbing is enabled; it was refused.");
+            await state
+                .AbortAsync(
+                    StatusCodes.Status403Forbidden, ProblemCodes.UpgradeRefused,
+                    "Connection upgrades are refused while response scrubbing is enabled; "
+                        + "the proxy cannot redact the frames of an open socket.")
+                .ConfigureAwait(false);
+            return;
+        }
+
         // A ShapeHeaders feature may have rewritten the outbound query (the caller's
         // query-parameter key is stripped there). A RequestUri assigned during the
         // transforms survives YARP's final assembly unchanged — the query-placement

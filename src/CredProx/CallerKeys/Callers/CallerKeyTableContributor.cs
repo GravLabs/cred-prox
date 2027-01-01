@@ -22,26 +22,53 @@ namespace CredProx;
 /// Exceptions name caller and key id — never a key value or hash.
 /// </remarks>
 [Experimental("CREDPROX001")]
-internal sealed class CallerKeyTableContributor(
-    IConfiguration configuration,
-    SecretAccessorFactory accessorFactory) : ICallerRegistryContributor
+internal sealed class CallerKeyTableContributor : ICallerRegistryContributor
 {
     private const string SecretReferencePrefix = "secret:";
+    private readonly SecretAccessorFactory _accessorFactory;
+
+    public CallerKeyTableContributor(SecretAccessorFactory accessorFactory) =>
+        _accessorFactory = accessorFactory;
+
+    // The configuration argument is what the validated snapshot replaces: the table is
+    // built from the registry's validated sections, never from live configuration, so
+    // this parameter only keeps the existing call sites and DI registration working.
+    public CallerKeyTableContributor(IConfiguration configuration, SecretAccessorFactory accessorFactory)
+        : this(accessorFactory)
+    {
+    }
 
     public object Contribute(CallerRegistry registry)
     {
         var entries = new List<CallerKeyEntry>();
-        var callersSection = configuration.GetSection("CredProx:Callers");
 
         foreach (var callerId in registry.CallerIds)
         {
-            var callerSection = callersSection.GetSection(callerId);
-            var secrets = accessorFactory.CreateAccessor(callerSection);
+            // The validated snapshot, not live configuration: a refused or never-accepted
+            // rebind must not put its keys into the table.
+            if (!registry.ValidatedSections.TryGetValue(callerId, out var callerSection))
+            {
+                continue;
+            }
+            var secrets = _accessorFactory.CreateAccessor(callerSection);
+            var seenKeyIds = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var keySection in callerSection.GetSection("Keys").GetChildren())
             {
                 var keyId = keySection["KeyId"]
                     ?? throw new CallerKeyBindException($"Caller '{callerId}' declares a key with no KeyId.");
+                if (!seenKeyIds.Add(keyId))
+                {
+                    throw new CallerKeyBindException($"Caller '{callerId}' declares the key id '{keyId}' twice.");
+                }
+                foreach (var child in keySection.GetChildren())
+                {
+                    if (child.Key is not ("KeyId" or "KeyHash" or "ExpiresAt"))
+                    {
+                        throw new CallerKeyBindException(
+                            $"Caller '{callerId}' key '{keyId}' declares the unknown key '{child.Key}'.");
+                    }
+                }
 
                 var hashDeclaration = keySection["KeyHash"]
                     ?? throw new CallerKeyBindException($"Caller '{callerId}' key '{keyId}' has no KeyHash.");

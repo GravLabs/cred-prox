@@ -111,6 +111,10 @@ public sealed class CredProxConfigValidator : IConfigValidator
         metadata is not null && metadata.TryGetValue(key, out var name) && !string.IsNullOrEmpty(name);
 
     // Every registry is asked, so each catches up on a reload it has not yet tried.
+    // Fail closed, as for the completeness hold: while ANY registry's latest attempt
+    // failed or was held, the load is refused and the previous proxy configuration
+    // keeps serving — a chronically broken section holds the whole reload until it
+    // loads cleanly.
     private string? UnboundRegistry()
     {
         var credentials = _credentials.BindsCurrentConfiguration();

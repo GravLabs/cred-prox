@@ -280,7 +280,13 @@ public sealed class ErrorNormalisationFeature : IResponseFeature
                 extensions["vendor_content_type"] = vendorContentType.ToString();
             }
 
-            extensions["vendor_detail"] = (object?)TryParseJson(vendorText) ?? vendorText;
+            // Only a JSON-shaped body is parsed: parsing a non-JSON body decodes
+            // escapes the scrubber never checked, so the detail could carry a
+            // credential the scrubber missed.
+            extensions["vendor_detail"] =
+                (object?)(vendorContentType is not null && ResponseBodies.IsJsonLike(vendorContentType)
+                    ? TryParseJson(vendorText)
+                    : null) ?? vendorText;
         }
 
         var document = CredProxProblemResponses.CreateProblemBytes(

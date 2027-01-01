@@ -107,7 +107,7 @@ public abstract class TokenCacheConformanceTests<TCache>
 
         async ValueTask<(string, DateTimeOffset)> SlowAcquire(CancellationToken cancellationToken)
         {
-            await release.Task.WaitAsync(cancellationToken);
+            await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             return Token("tok-1");
         }
 
@@ -121,5 +121,25 @@ public abstract class TokenCacheConformanceTests<TCache>
 
         release.SetResult();
         Assert.Equal("tok-1", await shared);
+    }
+    /// <summary>
+    /// TryInvalidate drops the entry only while it still holds the rejected value and
+    /// was not already force-dropped inside the minimum interval; a cache that cannot
+    /// say returns false and leaves the entry serving.
+    /// </summary>
+    [Fact]
+    public async Task TryInvalidate_DropsOnlyTheHeldValue_OncePerInterval()
+    {
+        var cache = CreateCache();
+        var value = await cache.GetTokenAsync(
+            "c", null, _ => ValueTask.FromResult(Token("tok-1")), default);
+        Assert.True(cache.TryInvalidate("c", null, value, TimeSpan.FromSeconds(30)));
+        // The drop took the entry; the next acquire refetches and stores again.
+        var restored = await cache.GetTokenAsync(
+            "c", null, _ => ValueTask.FromResult(Token("tok-1")), default);
+        Assert.Equal("tok-1", restored);
+        // A second force-drop inside the minimum interval is refused: the entry still
+        // holds the value and was just dropped.
+        Assert.False(cache.TryInvalidate("c", null, restored, TimeSpan.FromSeconds(30)));
     }
 }

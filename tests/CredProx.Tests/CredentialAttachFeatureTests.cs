@@ -21,6 +21,14 @@ public sealed class CredentialAttachFeatureTests
     {
         public List<(string Credential, string? Partition)> Invalidations { get; } = [];
 
+        // The fake records every forced drop the way the built-in cache does; the
+        // conservative interface default would record nothing.
+        public bool TryInvalidate(string credential, string? partition, string value, TimeSpan minimumInterval)
+        {
+            Invalidations.Add((credential, partition));
+            return true;
+        }
+
         public ValueTask<string> GetTokenAsync(
             string credential,
             string? partition,

@@ -35,6 +35,10 @@ internal sealed class ScrubbingStream : PooledScrubbingStream
 {
     private readonly EchoEscaping _escaping;
 
+    /// <summary>
+    /// Wraps the upstream response stream so every read and write passes through
+    /// the scrubber before the caller or the wire sees it.
+    /// </summary>
     /// <param name="inner">The upstream response stream.</param>
     /// <param name="secrets">The registered values, raw and URL-encoded forms.</param>
     /// <param name="escaping">

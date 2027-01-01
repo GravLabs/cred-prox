@@ -16,6 +16,8 @@ internal sealed class CallerTokenClientIdRules : ICallerRegistryValidator
     public IReadOnlyList<string> Validate(IReadOnlyList<CallerRegistryEntry> callers)
     {
         var errors = new List<string>();
+        // Case variants are the defect this rule names: the duplicate check stays
+        // case-insensitive even though the mapper matches client ids verbatim.
         var clientOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var caller in callers)

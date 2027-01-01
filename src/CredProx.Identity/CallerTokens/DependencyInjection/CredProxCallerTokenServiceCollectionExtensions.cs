@@ -70,6 +70,17 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
 
         var callerTokenOptions = new CallerTokenOptions();
         var callerTokenSection = configuration.GetSection("CredProx:CallerToken");
+        // The binder appends configured values to whatever the property holds, so a
+        // configured list clears the defaults first: it replaces them, never extends
+        // them. With no configured list the defaults stand.
+        if (callerTokenSection.GetSection("ClientClaimNames").GetChildren().Any())
+        {
+            callerTokenOptions.ClientClaimNames = [];
+        }
+        if (callerTokenSection.GetSection("ScopeClaimNames").GetChildren().Any())
+        {
+            callerTokenOptions.ScopeClaimNames = [];
+        }
         callerTokenSection.Bind(callerTokenOptions);
 
         // Fail closed: a typo here would silently validate against the wrong issuer or
@@ -116,7 +127,26 @@ internal static class CredProxCallerTokenServiceCollectionExtensions
         // order, and JwtBearer's own builds options.Backchannel from the handler property
         // at the moment it runs — a post-configure registered after it decides a property
         // nobody reads again.
-        services.AddSingleton<IPostConfigureOptions<JwtBearerOptions>, CallerTokenBackchannelPostConfigure>();
+        // Inserted ahead of any JwtBearer post-configure the host already registered:
+        // post-configures run in registration order and JwtBearer's own build reads the
+        // backchannel the moment it runs, so a guard registered after it decides a
+        // property nobody reads again.
+        var backchannelDescriptor = new ServiceDescriptor(
+            typeof(IPostConfigureOptions<JwtBearerOptions>),
+            typeof(CallerTokenBackchannelPostConfigure),
+            ServiceLifetime.Singleton);
+        var firstJwtBearerPostConfigure = services
+            .ToList()
+            .FindIndex(d => d.ServiceType == typeof(IPostConfigureOptions<JwtBearerOptions>)
+                && d.ImplementationType != typeof(CallerTokenBackchannelPostConfigure));
+        if (firstJwtBearerPostConfigure >= 0)
+        {
+            services.Insert(firstJwtBearerPostConfigure, backchannelDescriptor);
+        }
+        else
+        {
+            services.Add(backchannelDescriptor);
+        }
 
         var callerTokenBuilder = services.AddAuthentication();
         if (registerScheme is null)

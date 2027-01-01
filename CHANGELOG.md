@@ -9,6 +9,86 @@ For package id moves and per-version migration steps, see
 
 ## [Unreleased]
 
+## [0.23.0] - 2027-01-01
+
+### Features
+- **Connection upgrades pass through with the request governance applied.** A
+  WebSocket or other upgrade request carries caller authentication, the operation
+  allow-list and the credential attach, and the vendor sees the credential on it.
+  While response scrubbing is enabled the proxy refuses the upgrade with `403`
+  and `credprox.upgrade_refused` rather than silently leaving the frames
+  unredacted; the production guide and the WebSocketEcho sample state what each
+  feature does and does not see on an open socket.
+
+### Security
+- **A failed reload now holds every reloading registry.** When one part of a reload
+  fails after another registry already committed, the shared hold gate marks every
+  registry unbound until each rebinds the current configuration again, so a new
+  generation can no longer serve behind an old proxy configuration. Each request
+  also takes one generation snapshot of the credential and destination registries,
+  an unpartitioned vendor 429 pause is scoped by the route's credential, a
+  usage-metered route with scrubbing off meters the decompressed body of an encoded
+  response, the SSE usage reader scans each event once, and a cluster that drops its
+  connection releases its stale certificate lease.
+- **A host that started open now enforces the callers a live reload adds.** The
+  caller stage was registered only when a caller with a key existed at startup, so a
+  host started with no callers stayed open after a reload added them. The stage is
+  now registered from the first request: with no callers configured, requests pass
+  through and tag anonymously exactly as before; once a caller exists, a keyless
+  request is refused with 401 until a caller authenticates.
+- **The caller-token validation backchannel keeps its redirect guard on a host that
+  registered its own JWT bearer first.** The guard's post-configure now runs before
+  the framework's own build, so the validation client never rides a
+  redirect-following transport.
+- **Configured claim-name lists replace the defaults instead of extending them.** A
+  configured `ClientClaimNames` or `ScopeClaimNames` list is now the only list
+  consulted, so an excluded claim stays excluded.
+- **Token client ids are matched verbatim.** A case variant of a listed id no longer
+  matches; Entra emits them lowercase and a loose match would hand one caller's token
+  to another that differs only in case.
+- **Scalar caller keys written as blocks are refused.** A `Route`, name, query
+  parameter name, permits, interval or held-inbound limit written as a block bound as
+  absent, silently widening the caller's access; it is now refused at startup and on
+  every rebind.
+- **The caller-key table is built from the validated configuration snapshot.** A
+  refused or never-accepted rebind can no longer put its keys into the table.
+- **The token-exchange cache key carries the inbound client and scopes.** Two
+  inbound tokens for the same subject but different clients or scopes no longer
+  share one exchanged token, so the first exchange cannot answer the second
+  caller's request.
+- **The token clients keep no cookie jar.** A cookie shared across credentials or
+  partitions let one caller's session answer another's token fetch; both the
+  connection-scoped and the shared token clients now disable cookies.
+- **The refresh and resilience retry buffers stay inside the aggregate body
+  bound.** A buffered copy outside the bound let one request hold more body than
+  the whole proxy is allowed to measure; over the bound the body is never
+  buffered and never retried.
+- **The default token-cache invalidation is conservative.** A cache that cannot
+  say whether the rejected entry still holds its value no longer force-drops it
+  on every 401.
+- **The HMAC signature rides the scrubber.** An echo of the signature back in a
+  response is scrubbed like a credential.
+- **The credential-header rejection names the header only.** The rejected value
+  no longer travels in the exception text.
+- **A non-JSON vendor error body is never parsed.** Parsing one decoded escapes
+  the scrubber never checked, so the detail could carry a credential the
+  scrubber missed.
+- **A `_method` override on a credentialed route is refused, not stripped.** In the
+  query string or an `application/x-www-form-urlencoded` body it overrode the
+  operation after the allow-list check on upstreams that honour it; the request is
+  now answered `403 credprox.method_override` when a decoded `_method` parameter is
+  present — encoded names and a chunked body included — and the form body is
+  inspected under the aggregate body reservation. A multipart body is not parsed:
+  the residual is documented in the hosting guide.
+
+### Changed
+- **CI now runs a free analysis toolchain.** Every push and pull request runs
+  OpenSSF Scorecard, an OSV-Scanner dependency scan, a gitleaks secret scan of the
+  full history, and a ZAP baseline scan against a running QuickStart host with its
+  vendor stand-in. The library and test projects also build with the full .NET
+  security and reliability analyzers plus Meziantou.Analyzer and Roslynator, pinned
+  as build-only packages, and the build treats every finding as an error.
+
 ## [0.22.0] - 2026-12-30
 
 ### Security

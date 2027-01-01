@@ -122,7 +122,14 @@ public sealed class ClientCertificateConnection
 
         lock (_gate)
         {
-            if (_certificate is not null && raw == _rawValue && password == _rawPassword)
+            // A disposed certificate is re-resolved even when the secret value is
+            // unchanged: a cluster that switched from this connection to none released
+            // its lease and the certificate with it, so switching back must not hand
+            // out the dead instance.
+            if (_certificate is not null
+                && _certificate.Handle != IntPtr.Zero
+                && raw == _rawValue
+                && password == _rawPassword)
             {
                 return;
             }
@@ -131,7 +138,9 @@ public sealed class ClientCertificateConnection
         X509Certificate2 certificate;
         try
         {
+#pragma warning disable CA2000 // Ownership transfers to the _certificate field; the copy each client presents is disposed when YARP retires that client, because the SslOptions collection owns it.
             certificate = ClientCertificateLoader.Load(raw, password, CertificateReference);
+#pragma warning restore CA2000
         }
         catch (Exception ex)
         {

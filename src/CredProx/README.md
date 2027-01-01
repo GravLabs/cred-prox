@@ -100,7 +100,7 @@ allowed value is in the
 | `CredProx.Abstractions` | the plugin contracts: credential types, secret sources, caller authenticators, pipeline features |
 | `CredProx.Azure` | the `TokenCredential` credential type: Entra tokens from an Azure SDK credential such as a managed identity, with no stored secret |
 | `CredProx.Identity` | the `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` credential types, and inbound caller (agent) tokens validated as Entra / OIDC access tokens |
-| `CredProx.Operations` | throttling with `Retry-After`, retries and circuit breakers, credential health probes, and token-usage metering for LLM APIs, streaming (SSE) included |
+| `CredProx.Operations` | throttling with `Retry-After`, retries and circuit breakers, credential health probes, and token-usage metering for LLM APIs, streaming (SSE) included. Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
 | `CredProx.Testing` | fakes and the conformance suites the built-in plugins are tested with |
 
 Each add-on installs beside `CredProx` and registers with one chained call on

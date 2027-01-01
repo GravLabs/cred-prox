@@ -73,8 +73,7 @@ internal sealed class ThrottleHandler(
     // pair cannot collide with another pair.
     private static string? PauseScope(HttpRequestMessage request)
     {
-        if (!request.Options.TryGetValue(RequestStateKey, out var requestState)
-            || requestState.Partition is not { } partition)
+        if (!request.Options.TryGetValue(RequestStateKey, out var requestState))
         {
             return null;
         }
@@ -82,7 +81,15 @@ internal sealed class ThrottleHandler(
         string? credential = null;
         requestState.HttpContext.Features.Get<IReverseProxyFeature>()?.Route?.Config?.Metadata?
             .TryGetValue(CredProxMetadata.Credential, out credential);
-        return $"{credential}:{partition}";
+        if (requestState.Partition is { } partition)
+        {
+            return $"{credential}:{partition}";
+        }
+
+        // Unpartitioned: scope by the credential alone, so one credential's vendor 429
+        // pause does not stop the others on the cluster. The "c:" prefix keeps the
+        // pair shape unambiguous against the partitioned form.
+        return credential is null ? null : $"c:{credential}";
     }
 
     private async Task<HttpResponseMessage> WaitOutPauseAsync(

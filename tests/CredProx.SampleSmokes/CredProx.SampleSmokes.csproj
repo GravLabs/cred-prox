@@ -47,6 +47,8 @@
     <ProjectReference Include="..\..\samples\CustomPlugin\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\Pagination\Pagination.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\Pagination\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\WebSocketEcho\WebSocketEcho.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\samples\WebSocketEcho\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\OAuthKeycloak\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\PerCallerCredentials\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\TokenExchange\StubApi\StubApi.csproj" ReferenceOutputAssembly="false" />

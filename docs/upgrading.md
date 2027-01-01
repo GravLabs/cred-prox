@@ -8,6 +8,52 @@ CredProx is pre-1.0, so a minor version may contain breaking changes. Each one i
 in [CHANGELOG.md](../CHANGELOG.md) under `### Breaking`, with its replacement. The last
 section explains how to read a CHANGELOG entry as an operator.
 
+## 0.22 → 0.23: the deep audit's three streams, connection upgrades, and the analysis toolchain
+
+No public API is removed and no configuration key is renamed. The items below change
+what a working setup sees at run time, and a few refuse configuration that used to
+bind silently.
+
+- **A caller operation's `Route`, or a `Limits` value, written as a list or a block is
+  refused.** Before, it bound as absent, so the rule applied to every route and the
+  limit to none; the DataFactory sample itself did this and silently applied its rule
+  to every route. *Check:* the startup and reload logs for the refusal; *change:* write
+  `Route` as a single value, one rule per route.
+- **Configured claim-name lists replace the defaults instead of extending them.** A
+  configured `ClientClaimNames` or `ScopeClaimNames` list is now the only list
+  consulted, so an excluded claim stays excluded. *Check:* which claims a token is read
+  through; *change:* nothing, unless you relied on the defaults leaking in.
+- **Token client ids are matched case-sensitively.** A case variant of a listed id no
+  longer matches; Entra emits them lowercase and a loose match would hand one caller's
+  token to another that differs only in case. *Check:* the client ids you list;
+  *change:* list them exactly as the identity provider emits them.
+- **Caller authentication is always registered.** A host started with no callers stayed
+  open after a reload added them; the stage is now registered from the first request.
+  With no callers configured, requests pass through and tag anonymously exactly as
+  before. *Check:* nothing on a host without callers; *change:* nothing.
+- **Upgrade requests are refused while scrubbing is on.** A WebSocket or other upgrade
+  carries the request governance, but its frames are not scrubbed, so the proxy refuses
+  the upgrade with `403 credprox.upgrade_refused` rather than silently leaving the
+  frames unredacted. *Check:* WebSocket routes with scrubbing on; *change:* turn
+  scrubbing off on a route that must carry upgrades, or keep the socket uncredentialed.
+- **`_method` is refused on credentialed routes.** A method override on a route that
+  attaches a credential ran a method the allow-list had not admitted. *Check:* any
+  client that sends `_method` to a credentialed route; *change:* use the real method.
+- **A broken reload section holds the whole reload.** A configuration section that
+  fails to bind no longer lets the rest of the reload through: the previous
+  configuration keeps serving until the section is clean. *Check:* the reload logs for
+  the hold; *change:* fix the section.
+- **Token clients keep no cookie jar.** A cookie shared across credentials or
+  partitions let one caller's session answer another's token fetch; both the
+  connection-scoped and the shared token clients now disable cookies. *Check:* nothing
+  on well-behaved vendors; *change:* nothing.
+- **The default `ITokenCache.TryInvalidate` is conservative.** A cache that cannot say
+  whether the rejected entry still holds its value no longer force-drops it on every
+  401. *Check:* 401 storms on custom caches; *change:* nothing.
+- **New problem codes.** The audit streams added codes for the refusals above; the
+  error catalogue lists them. *Check:* clients that switch on `code`; *change:* handle
+  the new codes.
+
 ## 0.21 → 0.22: problem documents, stricter inputs, and safer credential handling
 
 No public API is removed and no configuration key is renamed. The items below change

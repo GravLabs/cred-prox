@@ -20,7 +20,15 @@ namespace CredProx;
 /// <param name="logger">Logs circuit transitions; names the cluster and durations
 /// never request data. Internal type, so this logger is not part of the public surface.</param>
 /// <param name="time">The clock the breaker and the retry pipeline follow.</param>
-internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogger<ClusterResilienceRegistry> logger, TimeProvider time)
+/// <param name="coreOptions">
+/// The core options whose aggregate body bound caps the retry buffer;
+/// <see langword="null"/> disables the aggregate cap.
+/// </param>
+internal sealed class ClusterResilienceRegistry(
+    ResilienceOptions options,
+    ILogger<ClusterResilienceRegistry> logger,
+    TimeProvider time,
+    CredProxCoreOptions? coreOptions = null)
 {
     private readonly ConcurrentDictionary<string, ClusterResilienceState> _states = new(StringComparer.OrdinalIgnoreCase);
 
@@ -34,7 +42,8 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
         double FailureRatio,
         int MinimumThroughput,
         TimeSpan SamplingDuration,
-        TimeSpan BreakDuration);
+        TimeSpan BreakDuration,
+        long AggregateMax);
 
     /// <summary>Gets or creates the cluster's pipelines.</summary>
     public ClusterResilienceState GetOrCreate(string clusterId) =>
@@ -53,7 +62,8 @@ internal sealed class ClusterResilienceRegistry(ResilienceOptions options, ILogg
             c?.FailureRatio ?? options.FailureRatio,
             c?.MinimumThroughput ?? options.MinimumThroughput,
             c?.SamplingDuration ?? options.SamplingDuration,
-            c?.BreakDuration ?? options.BreakDuration);
+            c?.BreakDuration ?? options.BreakDuration,
+            coreOptions?.MaxAggregateBodyBytes ?? 0);
     }
 
     private ClusterResilienceState CreateState(string clusterId)

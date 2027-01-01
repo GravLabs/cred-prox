@@ -40,35 +40,75 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
     /// <summary>The route metadata value opting a route out of caller authentication.</summary>
     public const string AnonymousValue = "anonymous";
 
+    // The stage is a singleton and the registry provider is a singleton, so the empty-
+    // registry check reads the provider once instead of resolving it from every request's
+    // service scope: on a host without callers the stage runs on every request and must
+    // cost nothing there, and a per-request GetService was the whole of that cost. The
+    // parameterless constructor exists for hosts and tests that build the stage by hand;
+    // the container always takes the injecting one.
+    private readonly CallerRegistryProvider? _injectedCallers;
+
+    /// <summary>Constructs the stage over the live caller registry provider.</summary>
+    public CallerAuthenticationFeature(CallerRegistryProvider configuredCallers)
+    {
+        ArgumentNullException.ThrowIfNull(configuredCallers);
+        _injectedCallers = configuredCallers;
+    }
+
+    /// <summary>Constructs the stage, resolving the registry provider from each request.</summary>
+    public CallerAuthenticationFeature()
+    {
+    }
+
     /// <inheritdoc />
     public Stage Stage => Stage.AuthenticateCaller;
 
     /// <inheritdoc />
-    public async ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
+    public ValueTask ApplyAsync(HttpContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         if (context.Features.Get<CredProxRequestState>() is not { } state)
         {
-            return; // not running inside the CredProx transform
+            return default; // not running inside the CredProx transform
         }
 
+        var callers = _injectedCallers
+            ?? context.RequestServices.GetService<CallerRegistryProvider>();
+
+        // With no caller configured the stage enforces nothing: requests pass through and
+        // tag anonymously, exactly as a host that never registered caller authentication
+        // behaved. The fail-closed refusal binds once a caller exists. This check stays
+        // synchronous and reads the injected provider, so a host without callers never
+        // allocates the async state machine below and never resolves from the request
+        // scope — the stage is registered on every host, and on an empty one it must
+        // cost nothing per request.
+        if (callers is { } configuredCallers && configuredCallers.Current.Count == 0)
+        {
+            return default;
+        }
         var metadata = CredProxMetadata.GetRouteMetadata(context);
         if (metadata is not null
             && metadata.TryGetValue(CredProxMetadata.Caller, out var requirement)
             && string.Equals(requirement, AnonymousValue, StringComparison.OrdinalIgnoreCase))
         {
-            return; // route opted out
+            return default; // route opted out
         }
 
+        return ApplyCoreAsync(context, state, callers, cancellationToken);
+    }
+
+    private async ValueTask ApplyCoreAsync(
+        HttpContext context, CredProxRequestState state, CallerRegistryProvider? callers,
+        CancellationToken cancellationToken)
+    {
         var won = await FirstDecisiveOutcomeAsync(context, cancellationToken).ConfigureAwait(false);
         if (won is { Outcome: CallerAuthenticationOutcome.Authenticated, Identity: { } identity })
         {
             // Fail closed on the identity itself: an authenticated caller the configured
             // registry does not know answers the same generic 401 an unknown key holder
             // gets — no authenticator can mint callers the configuration never declared.
-            if (context.RequestServices.GetService<CallerRegistryProvider>() is { } registryProvider
-                && !registryProvider.Current.TryGet(identity.CallerId, out _))
+            if (callers is not null && !callers.Current.TryGet(identity.CallerId, out _))
             {
                 await state
                     .AbortAsync(StatusCodes.Status401Unauthorized, ProblemCodes.CallerUnauthenticated,
@@ -133,6 +173,16 @@ public sealed class CallerAuthenticationFeature : IRequestFeature
             // FindFirst matches claim types ignoring case, so the strip does too.
             foreach (var carriedIdentity in carried.Identities)
             {
+                // HasClaim matches case-insensitively like FindFirst, so a carried
+                // identity without any of this stage's claims skips the strip without
+                // allocating the collection the removal would iterate — the common
+                // case for a credential principal that never named a caller.
+                if (carriedIdentity.FindFirst(CallerIdentity.CallerClaimType) is null
+                    && carriedIdentity.FindFirst(CallerIdentity.KeyIdClaimType) is null
+                    && carriedIdentity.FindFirst(CallerIdentity.ClientIdClaimType) is null)
+                {
+                    continue;
+                }
                 foreach (var staleClaim in carriedIdentity.Claims
                              .Where(claim => IsCallerClaimType(claim.Type))
                              .ToList())

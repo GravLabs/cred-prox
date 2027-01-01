@@ -58,11 +58,19 @@ internal sealed class CallerBinder
     /// <exception cref="OptionsValidationException">
     /// No caller is configured, or one fails validation.
     /// </exception>
+    /// <summary>
+    /// When the caller machinery was registered implicitly by the core entry rather than
+    /// by name, an empty caller set at startup is a valid fail-closed state: the stage
+    /// exists and refuses until a reload adds callers. An explicit registration with no
+    /// callers could never admit anything, so that stays a startup refusal.
+    /// </summary>
+    internal bool AllowEmptyAtStartup { get; init; }
+
     public CallerRegistry Bind()
     {
         var (registry, errors) = BindCore();
 
-        if (registry is not null && registry.Count == 0)
+        if (registry is not null && registry.Count == 0 && !AllowEmptyAtStartup)
         {
             errors.Add("Caller authentication is registered but no caller is configured under 'CredProx:Callers'.");
         }
@@ -100,10 +108,12 @@ internal sealed class CallerBinder
         var callers = new Dictionary<string, CallerDefinition>(StringComparer.OrdinalIgnoreCase);
         var tokenClientIds = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var entries = new List<CallerRegistryEntry>();
+        var sections = new Dictionary<string, IConfigurationSection>(StringComparer.Ordinal);
 
         foreach (var section in _configuration.GetSection("CredProx:Callers").GetChildren())
         {
             entries.Add(new CallerRegistryEntry(section.Key, section));
+            sections[section.Key] = Snapshot(section);
             if (TryBindOne(section, errors, out var definition))
             {
                 callers[section.Key] = definition;
@@ -132,7 +142,9 @@ internal sealed class CallerBinder
             errors.AddRange(validator.Validate(entries));
         }
 
-        return (errors.Count == 0 ? new CallerRegistry(callers, tokenClientIds) : null, errors);
+        var registry = errors.Count == 0 ? new CallerRegistry(callers, tokenClientIds) : null;
+        registry?.SetValidatedSections(sections);
+        return (registry, errors);
     }
 
     private bool TryBindOne(IConfigurationSection section, List<string> errors, out CallerDefinition definition)
@@ -326,6 +338,31 @@ internal sealed class CallerBinder
     private static bool TryParseInterval(string value, out TimeSpan interval) =>
         TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out interval);
 
+    // The validated snapshot is a copy, not a live view: a reload mutates the same
+    // section objects in place, so a section held from an earlier generation would
+    // otherwise show the later configuration.
+    private static IConfigurationSection Snapshot(IConfigurationSection section)
+    {
+        var data = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        void Walk(IConfigurationSection current, string prefix)
+        {
+            foreach (var child in current.GetChildren())
+            {
+                var path = prefix.Length == 0 ? child.Key : prefix + ":" + child.Key;
+                if (child.Value is not null)
+                {
+                    data[path] = child.Value;
+                }
+                Walk(child, path);
+            }
+        }
+        Walk(section, "caller");
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(data)
+            .Build()
+            .GetSection("caller");
+    }
+
     private static bool TryBindOperation(
         string callerId, IConfigurationSection ruleSection, List<string> errors, out CallerOperationRule rule)
     {
@@ -445,10 +482,12 @@ internal sealed class CallerBinder
     {
         var operations = callerSection.GetSection("Operations");
         RejectScalar(operations, "Operations", callerId, errors);
+        RejectBlocks(callerSection, callerId, errors);
         foreach (var entry in operations.GetChildren())
         {
             var entryPath = $"Operations:{entry.Key}";
             RejectScalar(entry, entryPath, callerId, errors);
+            RejectBlocks(entry, callerId, errors);
             RejectScalar(entry.GetSection("Methods"), $"{entryPath}:Methods", callerId, errors);
             RejectScalar(entry.GetSection("Paths"), $"{entryPath}:Paths", callerId, errors);
         }
@@ -460,6 +499,27 @@ internal sealed class CallerBinder
         foreach (var cluster in clusters.GetChildren())
         {
             RejectScalar(cluster, $"Limits:Clusters:{cluster.Key}", callerId, errors);
+            RejectBlocks(cluster, callerId, errors);
+        }
+    }
+
+    // The reverse of RejectScalars: a block where a scalar belongs binds as ABSENT, and
+    // an absent Route or limit means "no restriction" — the silent widening. Refuse it,
+    // at startup and on every rebind.
+    private static void RejectBlocks(IConfigurationSection section, string callerId, List<string> errors)
+    {
+        foreach (var key in new[]
+        {
+            "Route", "Name", "QueryParameterName", "PermitsPerInterval", "Interval", "MaxHeldInbound",
+        })
+        {
+            if (section.GetSection(key).GetChildren().Any())
+            {
+                errors.Add(
+                    $"The caller '{callerId}' declares '{key}' as a block under 'CredProx:Callers', "
+                    + "but it must be a single value. A block binds as absent, which would silently "
+                    + "widen the caller's access — write the value as a string, or remove the key.");
+            }
         }
     }
 

@@ -356,12 +356,12 @@ def parse_section_bindings():
                 sections[m.group(2)] = typ
         # new TypeOptions(); ... GetSection("CredProx:X") ... Bind(<var>)
         for m in re.finditer(
-                r'new\s+(\w+Options)\(\);(.{0,300}?)'
-                r'GetSection\("(CredProx[^"]*)"\)(.{0,120}?)\.Bind\(', text, re.S):
+                r'new\s+(\w+Options)\(\);(.{0,1200}?)'
+                r'GetSection\("(CredProx[^"]*)"\)(.{0,1200}?)\.Bind\(', text, re.S):
             sections[m.group(3)] = m.group(1)
         # var x = new Type(); ... GetSection("CredProx:X").Bind(x);
         for m in re.finditer(
-                r'var\s+(\w+)\s*=\s*new\s+(\w+Options)\(\);(.{0,300}?)'
+                r'var\s+(\w+)\s*=\s*new\s+(\w+Options)\(\);(.{0,1200}?)'
                 r'GetSection\("(CredProx[^"]+)"\)\.Bind\(\1\)', text, re.S):
             sections[m.group(4)] = m.group(2)
     return sections

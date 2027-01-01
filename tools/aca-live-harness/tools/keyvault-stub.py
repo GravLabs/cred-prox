@@ -38,10 +38,15 @@ class Handler(BaseHTTPRequestHandler):
                 or self.default_host)
 
     def secret_file(self, name):
-        # Names are filesystem-safe by construction (CredProx--* pattern); refuse traversal.
+        # Names are filesystem-safe by construction (CredProx--* pattern); refuse
+        # traversal, and confine the resolved path to the stub's own root so a
+        # symlink inside the directory cannot point the read elsewhere.
         if "/" in name or "\\" in name or name.startswith("."):
             return None
-        path = os.path.join(self.data_dir, name + ".txt")
+        root = os.path.realpath(self.data_dir)
+        path = os.path.realpath(os.path.join(root, name + ".txt"))
+        if os.path.commonpath([root, path]) != root:
+            return None
         return path if os.path.isfile(path) else None
 
     @staticmethod

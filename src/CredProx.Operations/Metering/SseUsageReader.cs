@@ -307,15 +307,23 @@ internal abstract class SseUsageReader(CredProxMeteringOptions? options) : IUsag
         var position = 0;
         while (position < eventBytes.Length)
         {
-            // Lines end at LF or at a lone CR; a CR followed by LF consumes both.
-            var rest = eventBytes[position..];
-            var nl = rest.IndexOf((byte)'\n');
-            var cr = rest.IndexOf((byte)'\r');
-            var lineEnd = cr >= 0 && (nl < 0 || cr < nl) ? cr : nl;
-            var line = lineEnd < 0 ? rest : rest.Slice(0, lineEnd);
-            var skip = lineEnd >= 0 && rest[lineEnd] == (byte)'\r'
-                && lineEnd + 1 < rest.Length && rest[lineEnd + 1] == (byte)'\n' ? 2 : 1;
-            position += lineEnd < 0 ? rest.Length : lineEnd + skip;
+            // One scan to the next line end: LF or a lone CR; a CR followed by LF
+            // consumes both. Re-scanning the suffix for every line was quadratic
+            // per event; a single forward scan is linear.
+            var lineEnd = -1;
+            for (var i = position; i < eventBytes.Length; i++)
+            {
+                var b = eventBytes[i];
+                if (b is (byte)'\n' or (byte)'\r')
+                {
+                    lineEnd = i;
+                    break;
+                }
+            }
+            var line = lineEnd < 0 ? eventBytes[position..] : eventBytes[position..lineEnd];
+            var skip = lineEnd >= 0 && eventBytes[lineEnd] == (byte)'\r'
+                && lineEnd + 1 < eventBytes.Length && eventBytes[lineEnd + 1] == (byte)'\n' ? 2 : 1;
+            position = lineEnd < 0 ? eventBytes.Length : lineEnd + skip;
             if (line.Length == 0 || line[0] == (byte)'#')
             {
                 continue; // empty line, or a comment line such as a keep-alive

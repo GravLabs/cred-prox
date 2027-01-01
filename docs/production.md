@@ -202,6 +202,35 @@ Both are on by default.
   names the class and the route. Turn it on when an echoed credential in an unread body
   is the worse outcome.
 
+### Connection upgrades
+
+WebSocket and other connection upgrades pass through the proxy like any other
+request: caller authentication, the operation allow-list, the credential attach and
+the header hygiene all run on the upgrade request, and the vendor sees the
+credential on it. The upgrade is recognised on every wire shape the framework
+reports: the HTTP/1.1 `Connection: Upgrade` handshake, the HTTP/2 and HTTP/3
+extended CONNECT (RFC 8441 and its HTTP/3 successor), and any CONNECT at all —
+the refusal below applies to all of them. Once the `101` (or the extended
+CONNECT's 2xx) lands the socket is a tunnel, and the features that work on
+bodies stop seeing anything:
+
+- **Scrubbing** cannot redact frames. With `CredProx:Scrubbing:Enabled` the proxy
+  refuses the upgrade with `403` and `credprox.upgrade_refused` rather than
+  silently leaving the frames unredacted (ADR 0011). Turn scrubbing off for a host
+  that must carry WebSockets.
+- **Metering** records nothing for an open socket: the request-side counter sees
+  the handshake, the response-side counter writes on completion, and a tunnel that
+  never completes writes nothing.
+- **Throttling** holds one admission permit for the whole life of the socket, so a
+  long-lived WebSocket occupies a slot until it closes.
+- **Resilience** does not retry an upgrade, and its per-attempt timeout
+  (`CredProx:Resilience:AttemptTimeout`, 30 s by default) cuts an idle socket once
+  it elapses; raise it or leave resilience off for hosts that carry long sockets.
+- **Per-caller budgets** count the upgrade as one admission, like any request.
+
+The frames themselves are the tunnel's own business: no CredProx feature inspects
+or rewrites them.
+
 ## 7. Headers and logging
 
 - **Header hygiene.** On every route CredProx removes, before forwarding:
@@ -302,6 +331,10 @@ configuration that way, YARP also keeps its previous route table: a reload that 
 load a route naming a `CredProx.Credential`, or a cluster naming a `CredProx.Connection`,
 is refused, so a retargeted route or cluster never runs with the previous credentials.
 YARP logs the refusal; fix the area's configuration and the next reload applies both.
+A section that keeps failing holds the whole reload — including unrelated secret
+rotations — until it loads cleanly: while any of the credential, destination or
+connection registries has its latest attempt failed, nothing new publishes and the
+previous full set keeps serving.
 
 `secret:` values come from a snapshot that is refreshed when a configuration load
 completes. A failed load fires no change, so the previous configuration and its secrets

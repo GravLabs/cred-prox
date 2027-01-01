@@ -133,6 +133,14 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
                     + "so the cluster client is not built without its certificate. Correct the "
                     + "connection configuration; the next accepted reload rebuilds the client.");
             }
+            // The cluster switched from a connection to none: the lease the previous
+            // generation retained must be released and dropped, or the stale
+            // certificate stays retained and a later switch back reuses it.
+            if (_clusterLeases.TryGetValue(context.ClusterId, out var staleLease))
+            {
+                staleLease.Release();
+                _clusterLeases.TryRemove(context.ClusterId, out _);
+            }
             // Record the no-cert identity too, so a later switch to (or from) a
             // resolvable connection rebuilds the client.
             _certificateStamps[context.ClusterId] = (null, NoConnectionVersion);
@@ -178,7 +186,10 @@ public class CredProxForwarderHttpClientFactory : ForwarderHttpClientFactory
 
         var refreshOptions = _services.GetRequiredService<IOptions<RefreshOn401Options>>().Value;
 
-        DelegatingHandler chain = new TokenRefreshHandler(ResolveTargets, refreshOptions)
+        DelegatingHandler chain = new TokenRefreshHandler(
+            ResolveTargets,
+            refreshOptions,
+            _services.GetService<CredProxCoreOptions>()?.MaxAggregateBodyBytes ?? 0)
         {
             InnerHandler = inner,
         };

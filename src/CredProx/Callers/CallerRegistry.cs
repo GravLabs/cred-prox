@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.Configuration;
 
 namespace CredProx;
 
@@ -43,6 +44,23 @@ public sealed class CallerRegistry
         _tokenClientIds = tokenClientIds is null
             ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, IReadOnlyList<string>>(tokenClientIds, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private readonly Dictionary<string, IConfigurationSection> _validatedSections = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The configuration sections this generation was validated and bound from, keyed by
+    /// caller id. Contributors build from these, never from live configuration: a refused
+    /// or never-accepted rebind cannot put its keys into the table.
+    /// </summary>
+    internal IReadOnlyDictionary<string, IConfigurationSection> ValidatedSections => _validatedSections;
+
+    internal void SetValidatedSections(IReadOnlyDictionary<string, IConfigurationSection> sections)
+    {
+        foreach (var pair in sections)
+        {
+            _validatedSections[pair.Key] = pair.Value;
+        }
     }
 
     /// <summary>The number of configured callers.</summary>

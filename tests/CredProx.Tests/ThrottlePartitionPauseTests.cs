@@ -8,8 +8,9 @@ namespace CredProx.Tests;
 
 /// <summary>
 /// The vendor pause is scoped to the (credential, partition) whose request drew the vendor
-/// 429: other partitions and other credentials keep flowing, while unpartitioned traffic,
-/// which shares one vendor quota, keeps the cluster-wide pause.
+/// 429: other partitions and other credentials keep flowing, while unpartitioned traffic is
+/// scoped by the credential alone (the "c:" scope), and credential-free traffic keeps the
+/// cluster-wide pause.
 /// </summary>
 public sealed class ThrottlePartitionPauseTests
 {
@@ -95,7 +96,7 @@ public sealed class ThrottlePartitionPauseTests
     }
 
     [Fact]
-    public async Task VendorThrottle_Unpartitioned_StillPausesTheClustersUnpartitionedTraffic()
+    public async Task VendorThrottle_Unpartitioned_PausesOnlyThatCredentialsUnpartitionedTraffic()
     {
         var time = new FakeTimeProvider();
         var (client, upstream, _) = Build(time, request => Tagged(request, "vendor/"));
@@ -103,9 +104,12 @@ public sealed class ThrottlePartitionPauseTests
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.SendAsync(Request("vendor", null))).StatusCode);
 
-        var paused = await client.SendAsync(Request("other", null));
+        // The pause is scoped by credential: the same credential's unpartitioned traffic
+        // is refused locally, another credential keeps flowing.
+        var paused = await client.SendAsync(Request("vendor", null));
         Assert.Equal("credprox.throttled", await ProblemCodeAsync(paused));
-        Assert.Single(upstream.Requests);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Request("other", null))).StatusCode);
+        Assert.Equal(2, upstream.Requests.Count);
     }
 
     private sealed class Tail(HttpMessageHandler inner) : DelegatingHandler

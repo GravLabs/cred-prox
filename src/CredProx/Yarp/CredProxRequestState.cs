@@ -207,6 +207,12 @@ public sealed class CredProxRequestState
     /// </summary>
     public string? Partition { get; internal set; }
 
+    // The registry generations this request reads: the first feature to read a
+    // registry snapshots it here and every later feature of the same request
+    // reuses it, so a reload landing between two reads cannot mix generations.
+    internal CredentialRegistry? CredentialSnapshot { get; set; }
+    internal DestinationRegistry? DestinationSnapshot { get; set; }
+
     /// <summary>The admitted destination entry, when a destination feature resolved one.</summary>
     internal DestinationEntry? Destination { get; set; }
 

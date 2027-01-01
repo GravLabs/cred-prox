@@ -35,8 +35,13 @@ internal sealed class CredProxResilienceHandler(
         byte[]? body = null;
         if (retryable && request.Content is { } content)
         {
+            // The buffered copy counts against the aggregate bound too: the retry
+            // buffer must not escape the bound the measure seam enforces.
+            var cap = effective.AggregateMax > 0
+                ? Math.Min(effective.MaxRetriedBodyBytes, effective.AggregateMax)
+                : effective.MaxRetriedBodyBytes;
             body = await ProxyRequestCloner
-                .TryBufferForReplayAsync(content, effective.MaxRetriedBodyBytes, cancellationToken)
+                .TryBufferForReplayAsync(content, cap, cancellationToken)
                 .ConfigureAwait(false);
             retryable = body is not null; // streamed or over-cap: never retried
         }

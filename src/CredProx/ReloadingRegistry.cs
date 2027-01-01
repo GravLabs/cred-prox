@@ -24,12 +24,14 @@ namespace CredProx;
 /// </remarks>
 /// <typeparam name="T">The registry type.</typeparam>
 internal sealed class ReloadingRegistry<T>
+    : ReloadHoldGate.IReloadGateTarget
+
     where T : class
 {
     private readonly Func<T, T> _rebind;
+    private readonly Action<Exception> _rebindFailed;
     private readonly ISecretSource _secretSource;
     private readonly Action<T> _onRebound;
-    private readonly Action<Exception> _onRebindFailed;
     private readonly object _rebindGate = new();
     private readonly IConfiguration? _generationSource;
     private volatile T _current;
@@ -41,6 +43,10 @@ internal sealed class ReloadingRegistry<T>
 
     // Only consulted without a configuration root to pair with.
     private volatile bool _lastRebindFailed;
+    private readonly ReloadHoldGate? _gate;
+    // The hold version this registry's last successful commit stamped itself with; a
+    // hold after that commit leaves the registry unbound until it rebinds again.
+    private volatile int _committedAtHoldVersion;
 
     /// <summary>Starts serving <paramref name="initial"/> and arms the reload triggers.</summary>
     /// <param name="initial">The registry from the initial bind.</param>
@@ -52,20 +58,33 @@ internal sealed class ReloadingRegistry<T>
     /// </param>
     /// <param name="onRebound">Called with the new registry after a successful rebind.</param>
     /// <param name="onRebindFailed">Called when a rebind throws; the previous registry stays.</param>
+    /// <param name="gate">The shared hold every registry commits against; a failed
+    /// rebind holds all of them until each rebinds the current configuration again.</param>
     public ReloadingRegistry(
         T initial,
         Func<T, T> rebind,
         ISecretSource secretSource,
         IConfiguration? configuration,
         Action<T> onRebound,
-        Action<Exception> onRebindFailed)
+        Action<Exception> onRebindFailed,
+        ReloadHoldGate? gate = null)
     {
         _current = initial;
+        _gate = gate;
         _rebind = rebind;
         _secretSource = secretSource;
         _onRebound = onRebound;
-        _onRebindFailed = onRebindFailed;
+        _rebindFailed = onRebindFailed;
         _generationSource = configuration ?? (secretSource as IConfigurationBackedSecretSource)?.Configuration;
+        if (gate is not null && _generationSource is not null)
+        {
+            // The gate publishes this registry's candidates together with every other
+            // gated registry's, keyed by the configuration generation each rebind
+            // reads; the initial bind above serves directly, startup unchanged. A
+            // registry without a configuration generation keeps the ungated shape:
+            // it commits its own rebinds and never joins a publish.
+            gate.Register(this);
+        }
         _attempted = _bound = _generationSource?.GetReloadToken();
 
         // ChangeToken.OnChange re-arms, so these keep firing across reloads; the
@@ -81,8 +100,18 @@ internal sealed class ReloadingRegistry<T>
         }
     }
 
-    /// <summary>The registry to serve requests from; swapped atomically on rebind.</summary>
+    /// <summary>
+    /// The registry to serve requests from. Without a gate it is swapped on every
+    /// successful rebind; with one, the gate publishes it only when every gated
+    /// registry has bound the same version without a failure.
+    /// </summary>
     public T Current => _current;
+
+    /// <summary>The configuration root whose reload token pairs each bind, or
+    /// <see langword="null"/> when the registry has no configuration generation.
+    /// Every gated registry must pair with the SAME root, or their candidates
+    /// never share a generation and the publish never completes.</summary>
+    internal IConfiguration? GenerationSource => _generationSource;
 
     /// <summary>
     /// Whether <see cref="Current"/> was bound from the configuration as it stands now. When
@@ -90,6 +119,9 @@ internal sealed class ReloadingRegistry<T>
     /// first; a reload whose rebind failed or was held stays unbound until the next reload.
     /// Without a configuration root to pair with, the answer is whether the last rebind succeeded.
     /// </summary>
+    private bool BindsHeldGeneration() =>
+        _committedAtHoldVersion == (_gate?.HoldVersion ?? 0);
+
     public bool BindsCurrentConfiguration()
     {
         if (_generationSource is null)
@@ -97,7 +129,7 @@ internal sealed class ReloadingRegistry<T>
             return !_lastRebindFailed;
         }
 
-        if (IsCurrent(_bound))
+        if (IsCurrent(_bound) && BindsHeldGeneration())
         {
             return true;
         }
@@ -109,7 +141,7 @@ internal sealed class ReloadingRegistry<T>
                 RebindLocked();
             }
 
-            return IsCurrent(_bound);
+            return IsCurrent(_bound) && BindsHeldGeneration();
         }
     }
 
@@ -176,15 +208,49 @@ internal sealed class ReloadingRegistry<T>
                 return;
             }
 
-            _current = next;
             _bound = generation;
             _lastRebindFailed = false;
-            _onRebound(_current);
+            _committedAtHoldVersion = _gate?.HoldVersion ?? 0;
+            if (_gate is null || generation is null)
+            {
+                _current = next;
+                _onRebound(_current);
+            }
+            else
+            {
+                // The candidate waits, tagged with the generation the rebind read:
+                // what Current serves switches only when every gated registry has a
+                // candidate for the SAME generation without a failure, so a partially
+                // failed reload serves none of its new definitions and a stale
+                // candidate never joins a newer generation's publish.
+                _gate.Submit(this, next, generation);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _lastRebindFailed = true;
-            _onRebindFailed(ex);
+            // Every registry is held and this one is failed for the generation it
+            // read until its next successful rebind at it: a part that failed after
+            // another already committed must not leave that generation serving
+            // behind the old proxy configuration.
+            _gate?.Fail(this, generation);
+            _rebindFailed(ex);
         }
+    }
+
+    /// <summary>
+    /// The gate's publish step: swaps this registry's served generation to the
+    /// candidate its successful rebind submitted. Called with the gate's lock held,
+    /// once every gated registry has a candidate for the same version and none is
+    /// failed.
+    /// </summary>
+    void ReloadHoldGate.IReloadGateTarget.CommitGate(object candidate)
+    {
+        _current = (T)candidate;
+        // Stamp the hold version at commit, not at submit: a sibling's failure
+        // landing after this registry's submit must not leave the published
+        // generation reported as held.
+        _committedAtHoldVersion = _gate?.HoldVersion ?? 0;
+        _onRebound(_current);
     }
 }

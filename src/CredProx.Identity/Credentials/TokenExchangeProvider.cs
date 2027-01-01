@@ -129,17 +129,15 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
             ?? throw new InvalidOperationException(
                 $"Credential '{context.CredentialName}' requires an inbound token the core did not deliver.");
 
-        var subject = await ValidateAndGetSubjectAsync(options, secrets, context, inbound, cancellationToken)
-            .ConfigureAwait(false);
+        var inboundIdentity = await ValidateAndGetSubjectAsync(
+            options, secrets, context, inbound, cancellationToken).ConfigureAwait(false);
+        var subject = inboundIdentity.Subject;
 
-        // Per-user cache key: the subject is an identifier, not a secret; the
-        // raw inbound token never enters the key. Record it so refresh-on-401
-        // invalidates this exact entry. Both fields are length-prefixed so a stored
-        // composite cannot be re-split into a (partition, subject) pair belonging to
-        // somebody else: a partition or subject that contains "|u:" stays safe.
-        var cachePartition = context.Partition is null
-            ? "u:" + subject
-            : $"p:{context.Partition.Length}:{context.Partition}|u:{subject.Length}:{subject}";
+        // Per-user cache key: the subject, the inbound client and the scopes are
+        // identifiers, not secrets; the raw inbound token never enters the key. Record
+        // it so refresh-on-401 invalidates this exact entry.
+        var cachePartition = BuildCachePartition(
+            context.Partition, subject, inboundIdentity.Client, inboundIdentity.Scopes);
         context.CachePartition = cachePartition;
 
         return await _cache
@@ -152,7 +150,7 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
             .ConfigureAwait(false);
     }
 
-    private async ValueTask<string> ValidateAndGetSubjectAsync(
+    private async ValueTask<(string Subject, string Client, string Scopes)> ValidateAndGetSubjectAsync(
         TokenExchangeOptions options,
         ISecretAccessor secrets,
         CredentialRequestContext context,
@@ -239,7 +237,33 @@ public sealed class TokenExchangeProvider : ICredentialProvider<TokenExchangeOpt
                 $"The inbound token for credential '{context.CredentialName}' carries no '{options.SubjectClaim}' claim.");
         }
 
-        return subject;
+        // The client and the scopes ride the cache key: two inbound tokens for the
+        // same subject but different clients or scopes must not share one exchanged
+        // token, or the first exchange answers the second caller's request.
+        var client = result.ClaimsIdentity is null
+            ? ""
+            : result.ClaimsIdentity.FindFirst("azp")?.Value
+                ?? result.ClaimsIdentity.FindFirst("appid")?.Value
+                ?? "";
+        var scopes = result.ClaimsIdentity is null
+            ? ""
+            : string.Join(
+                ' ',
+                result.ClaimsIdentity.FindAll("scp").Select(c => c.Value)
+                    .Concat(result.ClaimsIdentity.FindAll("scope").Select(c => c.Value))
+                    .Concat(result.ClaimsIdentity.FindAll("roles").Select(c => c.Value)));
+        return (subject, client, scopes);
+    }
+
+    // Length-prefixed throughout so a stored composite cannot be re-split into a
+    // (partition, subject, client, scopes) tuple belonging to somebody else.
+    private static string BuildCachePartition(
+        string? partition, string subject, string client, string scopes)
+    {
+        var key = $"u:{subject.Length}:{subject}|c:{client.Length}:{client}|s:{scopes.Length}:{scopes}";
+        return partition is null
+            ? key
+            : $"p:{partition.Length}:{partition}|{key}";
     }
 
     private static string MapReason(Exception? exception) => exception switch

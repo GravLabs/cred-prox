@@ -215,7 +215,8 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetRequiredService<DestinationBinder>(),
             sp.GetRequiredService<ISecretSource>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DestinationRegistryProvider>>(),
-            configuration));
+            configuration,
+            sp.GetRequiredService<ReloadHoldGate>()));
         services.AddTransient(sp => sp.GetRequiredService<DestinationRegistryProvider>().Current);
 
         services.TryAddSingleton(sp => new ConnectionBinder(
@@ -226,7 +227,8 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetRequiredService<ConnectionBinder>(),
             sp.GetRequiredService<ISecretSource>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConnectionRegistryProvider>>(),
-            configuration));
+            configuration,
+            sp.GetRequiredService<ReloadHoldGate>()));
         services.AddTransient(sp => sp.GetRequiredService<ConnectionRegistryProvider>().Current);
 
         // The kill switch: clusters and callers taken out of service by config

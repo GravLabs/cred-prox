@@ -89,7 +89,7 @@ witness their own session credential and bearer, and the caller sees neither.
   },
   "Callers": { "factory-pipeline": {
     "TokenClientIds": [ "<the factory identity's client id>" ],
-    "Operations": [ { "Name": "read-records", "Route": [ "records" ],
+    "Operations": [ { "Name": "read-records", "Route": "records",
                       "Methods": [ "GET" ], "Paths": [ "/records" ] } ] } },
   "Credentials": {
     "sessionVendor": { "Type": "LoginExchange",

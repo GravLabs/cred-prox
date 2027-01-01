@@ -253,18 +253,21 @@ public class CredProxBuilderTests
     }
 
     [Fact]
-    public void AddIdentity_WithoutCallerTokens_RegistersNoCallerTokenSchemeOrPolicy()
+    public void AddIdentity_WithoutCallerTokens_RegistersTheCallerStageFailClosed()
     {
-        // ADR-0007 item 3, lead amendment: an OAuth-only host carries no authentication
-        // scheme and no caller policy — the GitHubApp shape.
+        // The core entry always registers the caller stage: a host that starts open must
+        // still enforce the callers a live reload adds later. With no callers configured
+        // the scheme provider and the caller policy exist and the stage refuses every
+        // request until a caller authenticates — the GitHubApp shape keeps working
+        // because nothing it sends matches a caller key.
         var services = new ServiceCollection();
         var builder = services.AddCredProx(Config());
 
         builder.AddIdentity();
 
         using var provider = services.BuildServiceProvider();
-        Assert.Null(provider.GetService<IAuthenticationSchemeProvider>());
-        Assert.Null(provider.GetRequiredService<IOptions<AuthorizationOptions>>().Value
+        Assert.NotNull(provider.GetService<IAuthenticationSchemeProvider>());
+        Assert.NotNull(provider.GetRequiredService<IOptions<AuthorizationOptions>>().Value
             .GetPolicy(CredProxAuth.CallerPolicy));
     }
 

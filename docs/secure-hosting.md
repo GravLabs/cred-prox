@@ -408,6 +408,21 @@ spec:
     - { name: tmp, emptyDir: {} }
 ```
 
+## Method overrides
+
+On a credentialed route the operation allow-list judges the request line, so a
+`_method` parameter in the query string or in an `application/x-www-form-urlencoded`
+body is refused with `credprox.method_override` rather than travelling to the
+vendor: the names are decoded the way the framework's query parser decodes them, so
+`%5Fmethod` and `_%6Dethod` are caught, and a form body is inspected under the
+aggregate body reservation with a small cap. Detection splits the query and the body
+on both `&` and `;`, so `x=1;_method=DELETE` is refused too — Rack-based stacks have
+historically split on `;` — while forwarding sends the query through unchanged. The
+residual: a `multipart/form-data`
+body is not parsed, so if a vendor framework honours `_method` in multipart bodies,
+give callers with operation allow-lists a separate route that carries no multipart
+body, or refuse multipart on those routes.
+
 ## See also
 
 - [Production checklist](production.md): startup validation, secrets, scrubbing, the

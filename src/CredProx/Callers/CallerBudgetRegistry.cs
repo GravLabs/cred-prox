@@ -146,6 +146,8 @@ internal sealed class CallerBudgetRegistry(TimeProvider time)
         }
     }
 
+#pragma warning disable CA2000 // The limiter is owned by the Budget record and lives as long as the record; in-flight threads may still hold it, and it owns no unmanaged resources (see the type remarks).
     private static Budget Create((int Permits, TimeSpan Interval, TimeProvider Time) state) =>
         new(new FixedWindowRateLimiter(state.Permits, state.Interval, queueLimit: 0, state.Time), state.Permits, state.Interval);
+#pragma warning restore CA2000
 }

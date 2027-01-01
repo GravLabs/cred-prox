@@ -20,6 +20,9 @@ internal static class CredProxTokenClientServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
+                // Cookies never cross credentials or partitions (same rule as the
+                // connection-scoped token client above).
+                UseCookies = false,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             });
 

@@ -124,7 +124,8 @@ public sealed class LoggerAuditSink : IAuditSink
 
         private static bool NeedsQuoting(string text)
         {
-            if (text.Length == 0 || text == "-" || text.AsSpan().ContainsAny(Separators))
+            if (text.Length == 0 || string.Equals(text, "-", StringComparison.Ordinal)
+                || text.AsSpan().ContainsAny(Separators))
             {
                 return true;
             }

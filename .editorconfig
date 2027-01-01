@@ -1,0 +1,16 @@
+# Root editorconfig. The analyzer suppressions below each carry their reason;
+# nothing is suppressed without one.
+
+# RCS1194 (implement exception constructors) and CA1032 (implement standard
+# constructors): the domain exceptions carry their payload in properties
+# (AuthorizeUrl, Reason, the bind kind), and the standard ()/(message)/
+# (message, inner) set would add constructors that can never carry it without
+# inventing empty values. Off everywhere, with this reason.
+dotnet_diagnostic.RCS1194.severity = none
+dotnet_diagnostic.CA1032.severity = none
+
+# MA0051 (method is too long): the long methods are linear validation and
+# registration bodies that read top to bottom; splitting them across private
+# helpers would trade one read for three without removing a decision. Off
+# everywhere, with this reason.
+dotnet_diagnostic.MA0051.severity = none

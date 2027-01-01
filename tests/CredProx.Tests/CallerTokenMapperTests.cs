@@ -101,9 +101,9 @@ public sealed class CallerTokenMapperTests
         // outcome C: the client id the token was issued to rides
         // on the identity so audit can record it — the token itself never does.
         var mapper = Mapper(Registry(("agent-1", ["client-abc"])));
-        var mapping = mapper.MapToken(Principal(("appid", "Client-ABC"), ("uti", "tid-1")));
+        var mapping = mapper.MapToken(Principal(("appid", "client-abc"), ("uti", "tid-1")));
 
-        Assert.Equal("Client-ABC", mapping!.Identity.ClientId);
+        Assert.Equal("client-abc", mapping!.Identity.ClientId);
     }
 
     [Fact]
@@ -153,10 +153,13 @@ public sealed class CallerTokenMapperTests
     }
 
     [Fact]
-    public void MatchingIsCaseInsensitive()
+    public void MatchingIsVerbatim()
     {
+        // Client ids are matched verbatim: a case variant of a listed id admits nobody,
+        // because Entra emits them lowercase and a loose match would hand one caller's
+        // token to another that differs only in case.
         var mapper = Mapper(Registry(("agent-1", ["Client-Abc"])));
-        Assert.NotNull(mapper.MapToken(Principal(("azp", "client-ABC"))));
+        Assert.Null(mapper.MapToken(Principal(("azp", "client-ABC"))));
     }
 
     [Fact]

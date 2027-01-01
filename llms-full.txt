@@ -237,7 +237,7 @@ Each example is a small runnable host with its own README and an offline check.
 | **Secrets** | `secret:` references checked at startup; Key Vault and other stores plug in as an `IConfiguration` provider |
 | **Caller identity** | Short-lived Entra / OIDC tokens with role-based rules, or API keys; per-caller vendor accounts, budgets and fail-closed operation allow-lists |
 | **Destinations** | Static or templated, with fail-closed allow-lists; client certificates and mTLS per cluster, reloaded live |
-| **Streaming** | Server-sent-event responses from AI providers pass through unbuffered, and the scrubber checks each event as it arrives. Usage metering reads token counts from OpenAI and Anthropic streams. Request and response bodies stream through rented buffers, so memory does not grow with body size |
+| **Streaming** | Server-sent-event responses from AI providers pass through unbuffered, and the scrubber checks each event as it arrives. Usage metering reads token counts from OpenAI and Anthropic streams. Request and response bodies stream through rented buffers, so memory does not grow with body size. Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
 | **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes with a timeout, and usage metering for AI APIs (`CredProx.Operations`) |
 | **Safety nets** | Per-vendor and per-caller kill switch; response scrubbing; vendor errors normalised to problem documents; an audit log with redaction; `401 credprox.consent_required` when a user still has to consent |
 | **Live reload** | Configuration changes apply without a restart; while a watched config file fails to load, CredProx keeps serving its last good state ([details](docs/production.md#10-a-bad-config-save--what-the-library-does)) |
@@ -823,6 +823,7 @@ raised by the proxy itself and its status is fixed.
 | `credprox.consent_required` | 401 | The user has not yet authorized this application. | The credential needs a user consent and the inbound token shows none. | Complete the consent flow and retry with the resulting token. |
 | `credprox.inbound_token_missing` | 401 | This route requires an inbound bearer token. | The route is configured to require an inbound token and the request carried none. | Send the user's bearer token on the request. |
 | `credprox.inbound_token_invalid` | 401 | The inbound token was rejected. | The inbound token is expired, malformed or fails its signature or audience check. | Obtain a fresh token and retry. |
+| `credprox.method_override` | 403 | The request carries a `_method` override. | On a credentialed route the operation allow-list judges the request line, so a `_method` parameter in the query or in an inspectable form body is refused instead of travelling to the vendor. | Send the operation on the request line; the `_method` override is not honoured on credentialed routes. |
 | `credprox.operation_not_allowed` | 403 | The caller is not allowed this operation. | The operation is not in the caller's operation allow-list, or the partition source rejected it as forbidden. | Add the operation to the caller's allow-list, or send an allowed partition value. |
 | `credprox.partition_not_allowed` | 400 | The requested partition is not allowed. | The partition value is missing or not among the values the partition source allows. | Send a partition value the source accepts. |
 | `credprox.canonical_ambiguous` | 422 | A signed request component carries the configured HMAC separator; the signature would be ambiguous. | A method, header, path or query value used in the canonical string contains the separator character. | Change the separator or the offending value so the canonical string is unambiguous. |
@@ -832,6 +833,7 @@ raised by the proxy itself and its status is fixed.
 | `credprox.upstream_timeout` | 504 | The upstream did not respond within the attempt timeout. | The upstream exceeded the configured attempt timeout. | Retry; raise the attempt timeout if the upstream is legitimately slower. |
 | `credprox.response_uninspectable` | vendor status (502 when the vendor answered under 400) | The upstream response was withheld. | The response could not be scrubbed or inspected (for example an unbuffered or oversized body where inspection is required). | Retry; if it persists, the response shape needs a scrubbing rule or a larger inspection buffer. |
 | `credprox.vendor_error` | the vendor's own status | The vendor answered with an error and the error normaliser rewrote it. | The upstream returned a 4xx or 5xx; the vendor's error class stays visible, its payload is preserved in `vendor_detail`. | Read `vendor_detail` and the vendor's own status; fix the upstream condition. |
+| `credprox.upgrade_refused` | 403 | The connection upgrade was refused. | The request asked for a connection upgrade (WebSocket, or HTTP/2 extended CONNECT) while response scrubbing is enabled; the proxy cannot redact the frames of an open socket. | Turn scrubbing off for this host, or use a plain HTTP route; see the upgrade section of the production guide. |
 | `credprox.internal_error` | 500 | The proxy failed to process the request. | An unexpected internal failure in the proxy pipeline. | Retry; if it persists, the proxy log names the failing stage. |
 
 ## Reading a problem document
@@ -1271,6 +1273,21 @@ spec:
     - { name: tmp, emptyDir: {} }
 ```
 
+## Method overrides
+
+On a credentialed route the operation allow-list judges the request line, so a
+`_method` parameter in the query string or in an `application/x-www-form-urlencoded`
+body is refused with `credprox.method_override` rather than travelling to the
+vendor: the names are decoded the way the framework's query parser decodes them, so
+`%5Fmethod` and `_%6Dethod` are caught, and a form body is inspected under the
+aggregate body reservation with a small cap. Detection splits the query and the body
+on both `&` and `;`, so `x=1;_method=DELETE` is refused too — Rack-based stacks have
+historically split on `;` — while forwarding sends the query through unchanged. The
+residual: a `multipart/form-data`
+body is not parsed, so if a vendor framework honours `_method` in multipart bodies,
+give callers with operation allow-lists a separate route that carries no multipart
+body, or refuse multipart on those routes.
+
 ## See also
 
 - [Production checklist](production.md): startup validation, secrets, scrubbing, the
@@ -1491,6 +1508,35 @@ Both are on by default.
   names the class and the route. Turn it on when an echoed credential in an unread body
   is the worse outcome.
 
+### Connection upgrades
+
+WebSocket and other connection upgrades pass through the proxy like any other
+request: caller authentication, the operation allow-list, the credential attach and
+the header hygiene all run on the upgrade request, and the vendor sees the
+credential on it. The upgrade is recognised on every wire shape the framework
+reports: the HTTP/1.1 `Connection: Upgrade` handshake, the HTTP/2 and HTTP/3
+extended CONNECT (RFC 8441 and its HTTP/3 successor), and any CONNECT at all —
+the refusal below applies to all of them. Once the `101` (or the extended
+CONNECT's 2xx) lands the socket is a tunnel, and the features that work on
+bodies stop seeing anything:
+
+- **Scrubbing** cannot redact frames. With `CredProx:Scrubbing:Enabled` the proxy
+  refuses the upgrade with `403` and `credprox.upgrade_refused` rather than
+  silently leaving the frames unredacted (ADR 0011). Turn scrubbing off for a host
+  that must carry WebSockets.
+- **Metering** records nothing for an open socket: the request-side counter sees
+  the handshake, the response-side counter writes on completion, and a tunnel that
+  never completes writes nothing.
+- **Throttling** holds one admission permit for the whole life of the socket, so a
+  long-lived WebSocket occupies a slot until it closes.
+- **Resilience** does not retry an upgrade, and its per-attempt timeout
+  (`CredProx:Resilience:AttemptTimeout`, 30 s by default) cuts an idle socket once
+  it elapses; raise it or leave resilience off for hosts that carry long sockets.
+- **Per-caller budgets** count the upgrade as one admission, like any request.
+
+The frames themselves are the tunnel's own business: no CredProx feature inspects
+or rewrites them.
+
 ## 7. Headers and logging
 
 - **Header hygiene.** On every route CredProx removes, before forwarding:
@@ -1591,6 +1637,10 @@ configuration that way, YARP also keeps its previous route table: a reload that 
 load a route naming a `CredProx.Credential`, or a cluster naming a `CredProx.Connection`,
 is refused, so a retargeted route or cluster never runs with the previous credentials.
 YARP logs the refusal; fix the area's configuration and the next reload applies both.
+A section that keeps failing holds the whole reload — including unrelated secret
+rotations — until it loads cleanly: while any of the credential, destination or
+connection registries has its latest attempt failed, nothing new publishes and the
+previous full set keeps serving.
 
 `secret:` values come from a snapshot that is refreshed when a configuration load
 completes. A failed load fires no change, so the previous configuration and its secrets
@@ -1666,6 +1716,52 @@ your version and the target, oldest first.
 CredProx is pre-1.0, so a minor version may contain breaking changes. Each one is listed
 in [CHANGELOG.md](../CHANGELOG.md) under `### Breaking`, with its replacement. The last
 section explains how to read a CHANGELOG entry as an operator.
+
+## 0.22 → 0.23: the deep audit's three streams, connection upgrades, and the analysis toolchain
+
+No public API is removed and no configuration key is renamed. The items below change
+what a working setup sees at run time, and a few refuse configuration that used to
+bind silently.
+
+- **A caller operation's `Route`, or a `Limits` value, written as a list or a block is
+  refused.** Before, it bound as absent, so the rule applied to every route and the
+  limit to none; the DataFactory sample itself did this and silently applied its rule
+  to every route. *Check:* the startup and reload logs for the refusal; *change:* write
+  `Route` as a single value, one rule per route.
+- **Configured claim-name lists replace the defaults instead of extending them.** A
+  configured `ClientClaimNames` or `ScopeClaimNames` list is now the only list
+  consulted, so an excluded claim stays excluded. *Check:* which claims a token is read
+  through; *change:* nothing, unless you relied on the defaults leaking in.
+- **Token client ids are matched case-sensitively.** A case variant of a listed id no
+  longer matches; Entra emits them lowercase and a loose match would hand one caller's
+  token to another that differs only in case. *Check:* the client ids you list;
+  *change:* list them exactly as the identity provider emits them.
+- **Caller authentication is always registered.** A host started with no callers stayed
+  open after a reload added them; the stage is now registered from the first request.
+  With no callers configured, requests pass through and tag anonymously exactly as
+  before. *Check:* nothing on a host without callers; *change:* nothing.
+- **Upgrade requests are refused while scrubbing is on.** A WebSocket or other upgrade
+  carries the request governance, but its frames are not scrubbed, so the proxy refuses
+  the upgrade with `403 credprox.upgrade_refused` rather than silently leaving the
+  frames unredacted. *Check:* WebSocket routes with scrubbing on; *change:* turn
+  scrubbing off on a route that must carry upgrades, or keep the socket uncredentialed.
+- **`_method` is refused on credentialed routes.** A method override on a route that
+  attaches a credential ran a method the allow-list had not admitted. *Check:* any
+  client that sends `_method` to a credentialed route; *change:* use the real method.
+- **A broken reload section holds the whole reload.** A configuration section that
+  fails to bind no longer lets the rest of the reload through: the previous
+  configuration keeps serving until the section is clean. *Check:* the reload logs for
+  the hold; *change:* fix the section.
+- **Token clients keep no cookie jar.** A cookie shared across credentials or
+  partitions let one caller's session answer another's token fetch; both the
+  connection-scoped and the shared token clients now disable cookies. *Check:* nothing
+  on well-behaved vendors; *change:* nothing.
+- **The default `ITokenCache.TryInvalidate` is conservative.** A cache that cannot say
+  whether the rejected entry still holds its value no longer force-drops it on every
+  401. *Check:* 401 storms on custom caches; *change:* nothing.
+- **New problem codes.** The audit streams added codes for the refusals above; the
+  error catalogue lists them. *Check:* clients that switch on `code`; *change:* handle
+  the new codes.
 
 ## 0.21 → 0.22: problem documents, stricter inputs, and safer credential handling
 

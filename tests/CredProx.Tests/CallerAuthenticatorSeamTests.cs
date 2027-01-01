@@ -484,10 +484,14 @@ public sealed class CallerAuthenticatorSeamTests
             names.AddRange((await schemes.GetAllSchemesAsync()).Select(s => s.Name));
         }
 
-        Assert.DoesNotContain(CredProxAuth.CallerKeyScheme, names);
+        // The core entry always registers the caller stage now: the scheme exists and
+        // refuses every request until a caller authenticates, which is the fail-closed
+        // shape a host that never configures a key hash runs under.
+        Assert.Contains(CredProxAuth.CallerKeyScheme, names);
 
         var policies = entry.Services.GetService<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider>();
-        Assert.True(policies is null || await policies.GetPolicyAsync(CredProxAuth.CallerPolicy) is null);
+        Assert.NotNull(policies);
+        Assert.NotNull(await policies.GetPolicyAsync(CredProxAuth.CallerPolicy));
     }
 
     [Fact]

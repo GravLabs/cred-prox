@@ -208,7 +208,11 @@ public sealed class CredProxAuditRecorder
 
             // WhenAny against a timer: a sink that ignores the cancellation token still
             // cannot hold the completed request past the bound.
-            var completed = await Task.WhenAny(write, Task.Delay(_options.SinkTimeout)).ConfigureAwait(false);
+            // The delay rides the timeout token: disposing the source above stops
+            // its timer, so no timer outlives the bound (CA2027).
+            var completed = await Task
+                .WhenAny(write, Task.Delay(_options.SinkTimeout, timeout.Token))
+                .ConfigureAwait(false);
             if (!ReferenceEquals(completed, write))
             {
                 _ = write.ContinueWith(

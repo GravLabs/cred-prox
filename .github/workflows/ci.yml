@@ -2,6 +2,10 @@
 # windows-latest job for the library and the container-free sample smokes.
 name: CI
 
+permissions:
+  contents: read
+  security-events: write
+
 on:
   push:
     branches: [main]
@@ -15,13 +19,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Fuzz target homes agree
         run: bash tests/CredProx.Fuzz/check-targets-agree.sh
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
             10.0.x
@@ -176,7 +180,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-report
           path: coverage-report
@@ -191,10 +195,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
             10.0.x
@@ -227,10 +231,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
             10.0.x
@@ -247,7 +251,7 @@ jobs:
 
       - name: Build all examples (Release, against the packages)
         run: |
-          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Pagination Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI PowerBI SaaSConnector WorkloadIdentityFederation; do
+          for p in QuickStart OAuthKeycloak MutualTls MicrosoftGraph ADP DataFactory LoginExchange PerCallerCredentials GitHubApp HmacSigning CustomPlugin Pagination Operations AiGateway TokenExchange AgentEgress SessionCookie AzureContainerApps CallerApiKey AgentTokens FoundryLocalGateway FoundryLocalCloud FoundryLocalAgent AzureOpenAI Google OpenAI PowerBI SaaSConnector WorkloadIdentityFederation WebSocketEcho; do
             dotnet build "samples/$p" --configuration Release
           done
 
@@ -385,6 +389,9 @@ jobs:
       - name: Smoke WorkloadIdentityFederation (in-process federation stand-ins)
         run: samples/WorkloadIdentityFederation/smoke.sh
 
+      - name: Smoke WebSocketEcho (in-process WebSocket stand-in)
+        run: samples/WebSocketEcho/smoke.sh
+
       # Order-dependence pass: the whole smoke project, unfiltered, in one process.
       # A single-process run starts every fixture side by side, so a stack or host
       # one fixture leaves behind for the next fails CI here instead of staying a
@@ -419,10 +426,10 @@ jobs:
         shell: pwsh
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
             10.0.x
@@ -464,7 +471,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          foreach ($sample in 'AgentEgress', 'AiGateway', 'AzureContainerApps', 'AzureOpenAI', 'CustomPlugin', 'FoundryLocalAgent', 'FoundryLocalCloud', 'FoundryLocalGateway', 'GitHubApp', 'Google', 'HmacSigning', 'OpenAI', 'Pagination', 'SaaSConnector', 'SessionCookie', 'WorkloadIdentityFederation') {
+          foreach ($sample in 'AgentEgress', 'AiGateway', 'AzureContainerApps', 'AzureOpenAI', 'CustomPlugin', 'FoundryLocalAgent', 'FoundryLocalCloud', 'FoundryLocalGateway', 'GitHubApp', 'Google', 'HmacSigning', 'OpenAI', 'Pagination', 'SaaSConnector', 'SessionCookie', 'WorkloadIdentityFederation', 'WebSocketEcho') {
             & "samples/$sample/smoke.ps1"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -473,3 +480,100 @@ jobs:
       - name: Guard sample host ports
         if: ${{ !cancelled() }}
         run: dotnet test tests/CredProx.SampleSmokes --filter "Sample=PortUniqueness"
+
+  # Free analysis toolchain: every action below is pinned by commit SHA.
+  scorecard:
+    name: OpenSSF Scorecard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Scorecard analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+      - name: Upload the Scorecard artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: scorecard
+          path: scorecard.sarif
+
+  osv-scanner:
+    name: OSV dependency scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Scan the lock files
+        uses: google/osv-scanner-action@fdde4934242abe4019a075c117e8a772aa41ba63 # v2.8.1
+        with:
+          scan-args: |-
+            --lockfile=.
+            --recursive
+
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Scan the history
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  zap-baseline:
+    name: ZAP baseline scan (QuickStart host)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Pack packages to the local feed
+        run: |
+          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing') {
+            dotnet pack "src/$project" -c Release -o artifacts/packages
+          }
+      - name: Build the QuickStart host
+        run: dotnet build samples/QuickStart -c Release
+      # One step: the stand-in, the host and the scan share a lifetime.
+      - name: Start the stand-in, the host and the ZAP baseline scan
+        run: |
+          docker compose -f samples/QuickStart/docker-compose.yml up -d
+          CredProx__Destinations__echo__Template=http://localhost:8088 \
+            dotnet run --project samples/QuickStart -c Release --no-build &
+          host_pid=$!
+          trap 'kill $host_pid 2>/dev/null || true' EXIT
+          up=0
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5080/echo/headers > /dev/null; then up=1; break; fi
+            sleep 1
+          done
+          if [ "$up" -ne 1 ]; then echo "the QuickStart host never came up" >&2; exit 1; fi
+          docker run --network host -t ghcr.io/zaproxy/zaproxy@sha256:391f66efa53b30de40d4a1c6e28146477263552fc828bc7613c9cd11a2949908 # 2.16.0 \
+            zap-baseline.py -t http://localhost:5080/echo/headers -I \
+            -r zap-baseline-report.html -J zap-baseline-report.json
+      - name: Upload the ZAP report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zap-baseline-report
+          path: zap-baseline-report.*

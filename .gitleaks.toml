@@ -1,0 +1,8 @@
+# gitleaks configuration: the default rules, plus one allowlisted public constant.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public test constants that are not secrets"
+# RFC 6455 section 1.3 example Sec-WebSocket-Key nonce ("the sample nonce"), used by the WebSocket tests.
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']
