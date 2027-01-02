@@ -29,6 +29,8 @@ internal sealed class ReloadableMemoryConfigurationProvider : MemoryConfiguratio
     /// real file or Key Vault reload does under the hood.
     /// </summary>
     public void Reload() => OnReload();
+    /// <summary>Changes a key's value in place, for a reload that swaps a secret reference.</summary>
+    public new void Set(string key, string? value) => Data[key] = value;
 
     /// <summary>
     /// Removes a key outright (a reload where the key is gone, not merely emptied) —

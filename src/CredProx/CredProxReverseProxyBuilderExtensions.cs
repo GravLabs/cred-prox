@@ -25,7 +25,7 @@ public static class CredProxReverseProxyBuilderExtensions
     private static readonly IReadOnlySet<string> CoreSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "Audit", "CallerAuth", "CallerToken", "Callers", "Connections", "Credentials",
-        "Destinations", "Errors", "Health", "KillSwitch", "Metering", "Presets", "Resilience", "Scrubbing", "Secrets", "Throttling",
+        "Destinations", "Errors", "Health", "KillSwitch", "Metering", "Resilience", "RouteMetadata", "Scrubbing", "Secrets", "Throttling",
     };
 
     /// <summary>
@@ -180,6 +180,17 @@ public static class CredProxReverseProxyBuilderExtensions
             configuration, "CredProx:Errors", new CredProxErrorsOptionsValidator());
         services.TryAddSingleton(errorsOptions);
 
+        // route-metadata claim check — Warn by default, Refuse opts in; an unknown
+        // value refuses startup like every other bound section.
+        var routeMetadataOptions = ConfigSectionBinder.BindAtStartup(
+            configuration, "CredProx:RouteMetadata", new RouteMetadataOptionsValidator());
+        services.TryAddSingleton(routeMetadataOptions);
+
+        // The core claims its own route metadata keys; add-ons claim theirs the same
+        // way. Typed holders, not instances: TryAddEnumerable dedupes instance
+        // descriptors by service type, which would drop the second package's claims.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IRouteMetadataClaims, CoreRouteMetadataClaims>());
+
         return (coreOptions, scrubbingOptions);
     }
 
@@ -301,16 +312,15 @@ public static class CredProxReverseProxyBuilderExtensions
     /// <summary>Registers the reload-time validator and the startup gates.</summary>
     private static void AddValidators(IServiceCollection services)
     {
+        // The reload-time validator registers here AND at the services entry: hosts that
+        // use only one of the two entries still get it, and the typed descriptor dedupes
+        // the two registrations into one.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigValidator, CredProxConfigValidator>());
+
         // Reload-time validation: YARP runs registered IConfigValidators on
         // every load and refuses a load that fails, keeping the previous configuration
         // serving. The startup gate below still aggregates everything into one startup
         // failure.
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigValidator, CredProxConfigValidator>(
-            sp => new CredProxConfigValidator(
-                sp.GetRequiredService<CredentialRegistryProvider>(),
-                sp.GetRequiredService<DestinationRegistryProvider>(),
-                sp.GetRequiredService<ConnectionRegistryProvider>(),
-                sp.GetRequiredService<IConfiguration>())));
 
         // The startup gate: eager binds, secret-reference validation and metadata
         // cross-checks before the first request is served.
@@ -319,7 +329,6 @@ public static class CredProxReverseProxyBuilderExtensions
             sp.GetServices<IProxyConfigProvider>(),
             sp.GetRequiredService<IConfiguration>(),
             sp.GetRequiredService<SecretReferenceValidator>(),
-            sp.GetServices<IPresetSource>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxStartupValidator>>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CredProxStartupValidator>(
             sp => sp.GetRequiredService<CredProxStartupValidator>()));

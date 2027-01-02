@@ -56,9 +56,9 @@ public sealed class OpenAIStandInTests
         };
         if (metered)
         {
-            // the route usage opt-in the metering leg reads (docs: CredProx.Metering.Usage
+            // the route usage opt-in the metering leg reads (docs: CredProx.AI.Usage
             // names the built-in reader format for this upstream)
-            env["ReverseProxy__Routes__openai__Metadata__CredProx.Metering.Usage"] = "openai";
+            env["ReverseProxy__Routes__openai__Metadata__CredProx.AI.Usage"] = "openai";
             // arms the usage parse like the AiGateway appsettings' CredProx:Metering
             // section does; this host has no baseline appsettings, so it arrives as env
             env["CredProx__Metering__MaxUsageParseBytes"] = "1048576";

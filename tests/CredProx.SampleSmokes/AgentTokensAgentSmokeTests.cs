@@ -100,7 +100,7 @@ public sealed class AgentTokensAgentSmokeTests
     [Trait("Sample", "AgentTokens")]
     public async Task MeteringOptIn_ModelRouteMovesTheUsageCounters_Offline()
     {
-        // The model route opts into usage metering (CredProx.Metering.Usage names the
+        // The model route opts into usage metering (CredProx.AI.Usage names the
         // anthropic format). This cell proves the opt-in MOVES the shipped host's
         // vendor-reported token counters — read from the console exporter's own output,
         // offline. Delete that config line from the shipped appsettings and this cell REDs

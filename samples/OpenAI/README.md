@@ -15,7 +15,7 @@ caller.
   may list models and run chat completions; anything else is refused before the provider
   is touched.
 - **Usage metering**: the route opts into the `openai` usage format with
-  `CredProx.Metering.Usage`, and the host chains `.AddOperations()`. The meter records
+  `CredProx.AI.Usage`, and the host chains `.AddOperations()`. The meter records
   `credprox.usage.input_tokens` and `credprox.usage.output_tokens` per caller, and
   `Metrics:Console` exports them to stdout so an offline run needs no collector.
 - **The meter reads the wire**: a stream with the `usage` event stripped still answers

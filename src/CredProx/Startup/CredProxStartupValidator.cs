@@ -51,7 +51,6 @@ public sealed class CredProxStartupValidator : IHostedService
     private readonly IReadOnlyList<IProxyConfigProvider> _proxyConfigProviders;
     private readonly IConfiguration _configuration;
     private readonly SecretReferenceValidator _secretValidator;
-    private readonly IReadOnlyList<IPresetSource> _presetSources;
     private readonly ILogger<CredProxStartupValidator> _logger;
 
     /// <summary>Creates the validator.</summary>
@@ -59,21 +58,18 @@ public sealed class CredProxStartupValidator : IHostedService
     /// <param name="proxyConfigProviders">The YARP config sources whose metadata is checked.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="secretValidator">The literal-reference resolver.</param>
-    /// <param name="presetSources">The preset sources, so preset-introduced secret references are scanned too.</param>
     /// <param name="logger">Logs fully-dynamic declaration warnings.</param>
     internal CredProxStartupValidator(
         IServiceProvider services,
         IEnumerable<IProxyConfigProvider> proxyConfigProviders,
         IConfiguration configuration,
         SecretReferenceValidator secretValidator,
-        IEnumerable<IPresetSource> presetSources,
         ILogger<CredProxStartupValidator> logger)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _proxyConfigProviders = (proxyConfigProviders ?? throw new ArgumentNullException(nameof(proxyConfigProviders))).ToList();
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _secretValidator = secretValidator ?? throw new ArgumentNullException(nameof(secretValidator));
-        _presetSources = (presetSources ?? throw new ArgumentNullException(nameof(presetSources))).ToList();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -98,12 +94,7 @@ public sealed class CredProxStartupValidator : IHostedService
         // meant to block.
         _ = Collect(_services.GetService<KillSwitchRegistry>, errors);
 
-        // Scan the preset-composed view: a secret reference a preset introduces must
-        // resolve through the host's secret source just like one the host wrote (
-        // "Presets"). Unknown-preset errors are reported by the binder, not duplicated here.
-        var credProxSection = PresetConfiguration
-            .Compose(_configuration, _presetSources, [])
-            .GetSection("CredProx");
+        var credProxSection = _configuration.GetSection("CredProx");
 
         try
         {
@@ -431,6 +422,20 @@ public sealed class CredProxStartupValidator : IHostedService
                 _proxyConfigProviders.SelectMany(p => p.GetConfig().Routes).Select(r => r.RouteId),
                 StringComparer.Ordinal);
 
+        // The route-metadata claim check: every registered claim unioned, and the mode
+        // the bound section chose. Unclaimed CredProx.* keys warn by default and refuse
+        // under Refuse; keys outside the prefix belong to YARP or the host.
+        var claimedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var claim in _services.GetServices<IRouteMetadataClaims>())
+        {
+            foreach (var key in claim.ClaimedKeys)
+            {
+                claimedKeys.Add(key);
+            }
+        }
+
+        var refuseUnclaimed = _services.GetService<RouteMetadataOptions>()?.UnknownKeys == "Refuse";
+
         foreach (var provider in _proxyConfigProviders)
         {
             var proxyConfig = provider.GetConfig();
@@ -445,6 +450,13 @@ public sealed class CredProxStartupValidator : IHostedService
                     destinationName => destinations is not null && destinations.TryGet(destinationName, out _),
                     connectionName => connections is not null && connections.TryGet(connectionName, out _),
                     errors.Add);
+
+                ProxyMetadataRules.CheckRouteMetadataClaims(
+                    route,
+                    claimedKeys,
+                    refuseUnclaimed,
+                    errors.Add,
+                    message => _logger.LogWarning("{Message}", message));
             }
 
             foreach (var cluster in proxyConfig.Clusters)

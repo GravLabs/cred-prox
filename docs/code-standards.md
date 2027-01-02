@@ -35,6 +35,7 @@ Rules that the build enforces are marked **(enforced)**. The rest are checked in
 15. **Public entry points guard their arguments** with `ArgumentNullException.ThrowIfNull` or `ArgumentException.ThrowIfNullOrEmpty`.
 16. **Public API changes are additive** within a minor version: a new overload, never a new optional parameter on an existing method. API that is still settling carries `[Experimental("CREDPROX001")]`. APICompat checks every pull request against the last published version. *Reason:* adding an optional parameter breaks binary compatibility for compiled callers.
 17. **Prefer `internal`.** A type becomes public only when a host or a package author needs it. *Reason:* every public type is a promise.
+18. **Before 1.0, a breaking change is made cleanly and documented; the code carries no compatibility shims for earlier versions.** No `[Obsolete]` overload kept for old callers, no refusal, hint or lookup table for a removed key, preset or mode, no alias. A breaking change is written up in the CHANGELOG and docs/upgrading.md, and that is all. *Reason:* nobody was using the library yet, and code that maintains things never used is code that never gets deleted.
 
 ## Not enforced by an analyzer, and why
 

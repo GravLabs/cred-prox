@@ -27,7 +27,6 @@ public class AbstractionsContractTests
         typeof(IPipelineFeature),
         typeof(IAuditSink),
         typeof(ICredentialHealthProbe),
-        typeof(IPresetSource),
         typeof(CredentialRequestContext),
         typeof(Stage),
         typeof(CallerIdentity),
@@ -38,6 +37,7 @@ public class AbstractionsContractTests
         typeof(InboundTokenRejectedException),
         typeof(ConsentRequiredException),
         typeof(TokenValidationException),
+        typeof(CredentialRefusalException),
         typeof(ICallerAuthenticator),
         typeof(CallerAuthenticationOutcome),
         typeof(CallerAuthenticationResult),
@@ -68,6 +68,7 @@ public class AbstractionsContractTests
         typeof(InboundTokenRejectedException),
         typeof(ConsentRequiredException),
         typeof(TokenValidationException),
+        typeof(CredentialRefusalException),
     ];
 
     private static Assembly AbstractionsAssembly => typeof(IRequestFeature).Assembly;

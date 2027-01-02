@@ -10,6 +10,8 @@ The machine, network, identity and container around the host are covered in
 - [Credential rotation](operations/credential-rotation.md): rotating secrets,
   certificates and caller keys.
 - [Metrics](operations/metrics.md): every instrument and tag.
+- [Observability](operations/observability.md): overhead, refusals, reloads, redactions,
+  tracing and the charts that matter.
 - [Upgrading](upgrading.md): what to change between versions.
 - [Configuration reference](reference/configuration.md): every key, type and default.
 
@@ -76,8 +78,9 @@ The machine, network, identity and container around the host are covered in
 
 - The sections under `CredProx:` are fixed: `Audit`, `CallerAuth`, `CallerToken`,
   `Callers`, `Connections`, `Credentials`, `Destinations`, `Errors`, `Health`,
-  `KillSwitch`, `Metering`, `Presets`, `Resilience`, `Scrubbing`, `Secrets` and
-  `Throttling`, plus the root keys `InboundKeyHeader` and `MaxAggregateBodyBytes`.
+  `KillSwitch`, `Metering`, `Presets`, `Resilience`, `RouteMetadata`, `Scrubbing`,
+  `Secrets` and `Throttling`, plus the root keys `InboundKeyHeader` and
+  `MaxAggregateBodyBytes`.
   Any other key under `CredProx:` stops startup. Each section then validates its own
   contents. A credential `Type` whose package is not registered stops startup and names
   the package to add.
@@ -91,6 +94,13 @@ The machine, network, identity and container around the host are covered in
   needs the `CredProx.Identity` package.
 - `CredProx:Scrubbing:FailClosed=true` with `CredProx:Scrubbing:Enabled=false` stops
   startup: with scrubbing off, nothing is inspected, so nothing could be refused.
+- **Route metadata keys are claimed.** A route carrying a `CredProx.`-prefixed metadata
+  key that no registered feature claims warns once per key at startup and on every
+  reload by default; `CredProx:RouteMetadata:UnknownKeys=Refuse` turns the same message
+  into a startup failure and a refused reload. The AI add-on's route keys (usage
+  format and model enforcement) are claimed only while `.AddAi()` ran, so production
+  hosts that enforce models should set `Refuse`: a route that opts into enforcement on
+  a host without the package then fails startup instead of forwarding unchecked.
 
 ## 4. Health, metrics and audit
 

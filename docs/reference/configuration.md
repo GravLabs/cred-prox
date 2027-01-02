@@ -2,7 +2,7 @@
 
 This page lists every key CredProx reads from configuration, with its type, default, allowed values and meaning. It is generated from the source code by `build/config-reference.py`, so the types, defaults and limits are the ones the code binds and validates. CI fails when this page differs from the code.
 
-All keys live under the `CredProx` section. The subsections are fixed: `CredProx:Audit`, `CredProx:CallerAuth`, `CredProx:CallerToken`, `CredProx:Callers`, `CredProx:Connections`, `CredProx:Credentials`, `CredProx:Destinations`, `CredProx:Errors`, `CredProx:Health`, `CredProx:KillSwitch`, `CredProx:Metering`, `CredProx:Presets`, `CredProx:Resilience`, `CredProx:Scrubbing`, `CredProx:Secrets`, `CredProx:Throttling`, plus the root keys in the first table. Any other key under `CredProx` stops startup.
+All keys live under the `CredProx` section. The subsections are fixed: `CredProx:Audit`, `CredProx:CallerAuth`, `CredProx:CallerToken`, `CredProx:Callers`, `CredProx:Connections`, `CredProx:Credentials`, `CredProx:Destinations`, `CredProx:Errors`, `CredProx:Health`, `CredProx:KillSwitch`, `CredProx:Metering`, `CredProx:Resilience`, `CredProx:RouteMetadata`, `CredProx:Scrubbing`, `CredProx:Secrets`, `CredProx:Throttling`, plus the root keys in the first table. Any other key under `CredProx` stops startup.
 
 ## `CredProx` (root)
 
@@ -101,6 +101,14 @@ Resilience adapter options, bound from CredProx:Resilience at startup. The top-l
 | `CredProx:Resilience:Clusters:<cluster-id>:SamplingDuration` | TimeSpan? | no default | `CredProx:Resilience:Clusters:{cluster}:SamplingDuration must be at least 00:00:00.5000000. CredProx:Resilience:Clusters:{cluster}:SamplingDuration must be at most 1.00:00:00.` | Overrides `SamplingDuration`. |
 | `CredProx:Resilience:Clusters:<cluster-id>:BreakDuration` | TimeSpan? | no default | `CredProx:Resilience:Clusters:{cluster}:BreakDuration must be at least 00:00:00.5000000. CredProx:Resilience:Clusters:{cluster}:BreakDuration must be at most 1.00:00:00.` | Overrides `BreakDuration`. |
 
+## `CredProx:RouteMetadata`
+
+The CredProx:RouteMetadata section: what the startup gate and the reload validator do with route metadata keys under the CredProx. prefix that no registered feature claims. Warn (the default) logs one warning per unclaimed key at startup and on every reload; Refuse fails startup and refuses a reload that introduces one, the previous configuration keeping serving.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `CredProx:RouteMetadata:UnknownKeys` | string | `"Warn"` | `CredProx:RouteMetadata:UnknownKeys must be Warn or Refuse, not '{options.UnknownKeys}'.` | Warn (default) or Refuse. |
+
 ## `CredProx:Scrubbing`
 
 Response scrubbing options bound from CredProx:Scrubbing: the safety net that removes an injected credential from an upstream response that reflects it back (error pages, echo endpoints).
@@ -133,6 +141,16 @@ Outbound throttling options, bound from CredProx:Throttling at startup. The top-
 | `CredProx:Throttling:Clusters:<cluster-id>:PauseOnVendorThrottle` | bool? | no default | — | Overrides `PauseOnVendorThrottle`. |
 | `CredProx:Throttling:Clusters:<cluster-id>:MaxPause` | TimeSpan? | no default | `CredProx:Throttling:Clusters:{cluster}:MaxPause must be positive. CredProx:Throttling:Clusters:{cluster}:MaxPause must be at most about 49.7 days.` | Overrides `MaxPause`. |
 | `CredProx:Throttling:Clusters:<cluster-id>:MaxPauseWaiters` | int? | no default | `CredProx:Throttling:Clusters:{cluster}:MaxPauseWaiters must be >= 0 (0 disables the pause-waiter bound).` | Overrides `MaxPauseWaiters` for this cluster. |
+
+## `CredProxAI:Models`
+
+The per-caller model allow-list under the package's own top-level CredProxAI:Models section (never under CredProx:, which refuses unknown keys; environment variables are CredProxAI__Models__…). A caller's list names the models it may ask for: exact, case-sensitive names, or a name with a trailing * for a prefix. A caller with no list is refused while the route enforces models unless `UnlistedCallers` says otherwise.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `CredProxAI:Models:Callers` | Dictionary<string, string[]> | empty | — | Per-caller model lists, keyed by caller id. |
+| `CredProxAI:Models:UnlistedCallers` | UnlistedCallersMode | `UnlistedCallersMode.Refuse` | — | What a caller with no list does on an enforcing route. Default: Refuse. |
+| `CredProxAI:Models:MaxInspectionBytes` | long | `1024 * 1024` | — | The inspection cap for the request body the allow-list reads, in bytes. A body over the cap is refused fail-closed; the aggregate body bound rides the measured hand-off on top of this. |
 
 ## `CredProx:Credentials` (per credential)
 
@@ -189,6 +207,18 @@ Options for the JwtAssertion credential type: signs an assertion with a key or c
 | `Partition:Allowed` | List<string> | empty | — | The exact partition values admitted (ordinal match). Required non-empty when the block is present — a partition block without an allow-list would gate nothing. |
 | `Connection` | string? | no default | — | A CredProx:Connections name whose client certificate the exchange call also presents; `null` for the plain token client. |
 | `TokenTypeName` | string | `"Bearer"` | — | The scheme written before the access token in the Authorization header. Default "Bearer"; set empty to attach the raw token. |
+
+### Type `KeyPool` (`KeyPoolOptions`)
+
+Options for the KeyPool credential type: several API keys for one vendor, attached under one header name like `StaticKeyOptions`, rotated round robin over the healthy keys. A key the vendor answers 429 for cools down for the response's Retry-After, or `CooldownSeconds` when the response carries none; later requests skip cooled keys, and when every key is cooling the caller answers 429 with the shortest remaining Retry-After and no vendor call is made. Keys are named by their position in the pool, never by value.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `Secrets` | List<string> | empty | — | The keys, each a secret: reference or a literal. At least one required. |
+| `Location` | CredentialLocation | `CredentialLocation.Header` | — | Attach as a header or query parameter. Default `Header`. |
+| `Name` | string? | required | — | The header or query parameter name. Required. |
+| `Prefix` | string? | no default | — | Literal prefix written before the key inside the header/parameter (for example "Bearer "); default attaches the raw key. |
+| `CooldownSeconds` | int | `30` | `KeyPool CooldownSeconds must be positive (got {options.CooldownSeconds}).` | The cooldown applied when the vendor answers 429 without a usable Retry-After. Default 30 seconds; must be positive. |
 
 ### Type `LoginExchange` (`LoginExchangeOptions`)
 
@@ -314,12 +344,6 @@ Named destinations (one sub-section per destination name); each carries its part
 ### `CredProx:KillSwitch`
 
 Takes exactly two keys, each a list of ids: `Clusters` (`List<string>`), `Callers` (`List<string>`). A request whose YARP cluster id is under `Clusters` answers `503 credprox.vendor_disabled`; an authenticated caller whose id is under `Callers` answers `503 credprox.caller_disabled`. Neither is forwarded. Changes apply on configuration reload. Any other key, a single value instead of a list, or a blank entry refuses startup and reload.
-
-### `CredProx:Presets`
-
-Named vendor presets (one sub-section per preset name); a credential may reference one with `Preset`.
-
-Fixed keys: `Preset`.
 
 ### `CredProx:Secrets`
 

@@ -37,12 +37,31 @@ internal sealed class CredProxInjectedSecrets
         return created;
     }
 
+    /// <summary>
+    /// The credential names whose values are registered, in registration order. Names only
+    /// — never values — so the scrub counter can tag by credential without leaking.
+    /// </summary>
+    public IReadOnlyList<string> Names => _names;
+
+    private readonly List<string> _names = [];
+
     /// <summary>Records one value that went on the wire (raw and URL-encoded forms).</summary>
-    public void Register(string? value)
+    public void Register(string? value) => Register(value, null);
+
+    /// <summary>
+    /// Records one value that went on the wire together with the credential's name, so a
+    /// redaction can be tagged by credential without the value ever leaving this object.
+    /// </summary>
+    public void Register(string? value, string? name)
     {
         if (string.IsNullOrEmpty(value))
         {
             return;
+        }
+
+        if (!string.IsNullOrEmpty(name) && !_names.Contains(name, StringComparer.Ordinal))
+        {
+            _names.Add(name);
         }
 
         AddIfNew(value);

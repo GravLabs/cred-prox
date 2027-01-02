@@ -23,7 +23,7 @@ public sealed class CredProxSecretScrubberEscapeDecodeTests
     private static (string Text, int BatchLength, int ConsumedThrough) ScrubEscaped(
         string pending, int emitLength, params string[] secrets)
     {
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatchEscaped(
+        var (batch, batchLength, consumedThrough, _) = SecretScrubber.ScrubBatchEscaped(
             Encoding.UTF8.GetBytes(pending),
             emitLength,
             SecretScrubber.CompilePatterns(secrets),

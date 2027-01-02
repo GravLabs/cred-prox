@@ -43,7 +43,7 @@ internal static class SecretScrubber
     /// that long and may carry other callers' bytes beyond it), then
     /// <c>Return(batch, clearArray: true)</c> once the bytes are copied or written out.
     /// </remarks>
-    internal static (byte[] Batch, int BatchLength, int ConsumedThrough) ScrubBatch(
+    internal static (byte[] Batch, int BatchLength, int ConsumedThrough, int Replacements) ScrubBatch(
         ReadOnlySpan<byte> pending, int emitLength, byte[][] patterns, byte[] replacement, ArrayPool<byte> pool)
     {
         // The batch can only grow where a secret is replaced by the marker; start
@@ -51,6 +51,7 @@ internal static class SecretScrubber
         var batch = pool.Rent(emitLength + replacement.Length);
         var batchLength = 0;
         var lastEmitted = 0;
+        var replacements = 0;
 
         // Bytes fully represented in the batch: every replacement ends at or after its
         // match end, so a match running past the emit boundary consumes its tail too.
@@ -79,6 +80,7 @@ internal static class SecretScrubber
                 pending.Slice(lastEmitted, literalLength).CopyTo(batch.AsSpan(batchLength));
                 replacement.CopyTo(batch.AsSpan(batchLength + literalLength));
                 batchLength = needed;
+                replacements++;
 
                 lastEmitted = pos + pattern.Length;
                 pos = lastEmitted;
@@ -106,7 +108,7 @@ internal static class SecretScrubber
                 batchLength += tailLength;
             }
 
-            var result = (batch, batchLength, consumedThrough);
+            var result = (batch, batchLength, consumedThrough, replacements);
             batch = null!; // ownership transfers to the caller; the guard below stands down
             return result;
         }
@@ -188,7 +190,7 @@ internal static class SecretScrubber
     /// mapping back to whole source units.
     /// </summary>
     // Kept whole: the raw and decoded windows share match, boundary and pool state byte by byte, and the scrubber's matching is extended, not rewritten.
-    internal static (byte[] Batch, int BatchLength, int ConsumedThrough) ScrubBatchEscaped(
+    internal static (byte[] Batch, int BatchLength, int ConsumedThrough, int Replacements) ScrubBatchEscaped(
         ReadOnlySpan<byte> pending,
         int emitLength,
         byte[][] patterns,
@@ -252,6 +254,7 @@ internal static class SecretScrubber
             var batch = pool.Rent(emitLength + replacement.Length);
             var batchLength = 0;
             var lastEmitted = 0;
+            var replacements = 0;
 
             // Bytes fully represented in the batch: as in ScrubBatch, a match fully
             // present in pending is confirmed even when its source span runs past the
@@ -313,6 +316,7 @@ internal static class SecretScrubber
                     pending.Slice(lastEmitted, literalLength).CopyTo(batch.AsSpan(batchLength));
                     replacement.CopyTo(batch.AsSpan(batchLength + literalLength));
                     batchLength = needed;
+                    replacements++;
 
                     lastEmitted = sourceEnd;
                     sourceStart = sourceEnd;
@@ -339,7 +343,7 @@ internal static class SecretScrubber
                     batchLength += tailLength;
                 }
 
-                var result = (batch, batchLength, consumedThrough);
+                var result = (batch, batchLength, consumedThrough, replacements);
                 batch = null!; // ownership transfers to the caller; the finally stands down
                 return result;
             }

@@ -99,28 +99,6 @@ public sealed class CredProxStartupValidatorTests
         return services.BuildServiceProvider();
     }
 
-    /// <summary>An OAuth preset in a source, not in configuration — invisible to the secret scan unless referenced.</summary>
-    private sealed class AcmeOAuthPresetSource : IPresetSource
-    {
-        public bool TryGetPreset(string name, out System.Text.Json.JsonElement preset)
-        {
-            if (name == "acme-oauth")
-            {
-                preset = System.Text.Json.JsonDocument.Parse("""
-                {
-                  "Type": "OAuthClientCredentials",
-                  "TokenEndpoint": "https://accounts.acme.example/token",
-                  "ClientSecret": "secret:acme-client-secret"
-                }
-                """).RootElement.Clone();
-                return true;
-            }
-
-            preset = default;
-            return false;
-        }
-    }
-
     private CredProxStartupValidator Validator(
         IServiceProvider services,
         IConfiguration configuration,
@@ -130,7 +108,6 @@ public sealed class CredProxStartupValidatorTests
             proxyConfigs.Select(c => (IProxyConfigProvider)new StubProxyConfigProvider(c)),
             configuration,
             services.GetRequiredService<SecretReferenceValidator>(),
-            services.GetServices<CredProx.Abstractions.IPresetSource>(),
             _logger);
 
     private static IConfiguration Config(params (string Key, string? Value)[] extra)
@@ -321,79 +298,8 @@ public sealed class CredProxStartupValidatorTests
         var error = await Assert.ThrowsAsync<OptionsValidationException>(() => validator.StartAsync(default));
         Assert.Contains("r-bad", error.Message);
         Assert.Contains("nested secret reference", error.Message);
-    }
 
-    // A host-defined OAuth preset introducing a secret reference — the shape a community
-    // preset takes (the library itself ships none since 0.4.0).
-    private static readonly (string Key, string? Value)[] AcmeOAuthPreset =
-    [
-        ("CredProx:Presets:acme-oauth:Type", "OAuthClientCredentials"),
-        ("CredProx:Presets:acme-oauth:TokenEndpoint", "https://accounts.acme.example/token"),
-        ("CredProx:Presets:acme-oauth:ClientSecret", "secret:acme-client-secret"),
-    ];
 
-    [Fact]
-    public async Task PresetIntroducedSecret_UnconfiguredAtHost_FailsStartup()
-    {
-        // "Presets" through the hosted gate: the scan runs on the preset-composed
-        // view, so a secret reference the preset introduces must resolve through the
-        // host's secret source exactly like one the host wrote itself.
-        var configuration = Config(
-            [.. AcmeOAuthPreset,
-                ("CredProx:Credentials:music:Preset", "acme-oauth"),
-                ("CredProx:Credentials:music:ClientId", "cid")]);
-        using var services = BuildServices(configuration);
-        var validator = Validator(services, configuration);
-
-        var error = await Assert.ThrowsAsync<OptionsValidationException>(() => validator.StartAsync(default));
-        Assert.Contains("acme-client-secret", error.Message);
-    }
-
-    [Fact]
-    public async Task PresetIntroducedSecret_ConfiguredAtHost_Starts()
-    {
-        var configuration = Config(
-            [.. AcmeOAuthPreset,
-                ("CredProx:Credentials:music:Preset", "acme-oauth"),
-                ("CredProx:Credentials:music:ClientId", "cid"),
-                ("CredProx:Secrets:acme-client-secret", "value")]);
-        // The host's secret source must carry the name the preset introduces — that is
-        // the whole point of the rule, so the service's config gets it too.
-        using var services = BuildServices(
-            configuration,
-            e => e["CredProx:Secrets:acme-client-secret"] = "value");
-        var validator = Validator(services, configuration);
-
-        await validator.StartAsync(default);
-    }
-
-    [Fact]
-    public async Task NullPresetReference_OptsOut_SecretlessVariantStarts()
-    {
-        // The managed-identity overlay shape as behavior: the overlay nulls the base
-        // config's Preset, so the secretless variant neither binds the preset's fields
-        // nor inherits its secret reference. The preset lives in a source, not in
-        // configuration — unreferenced, it stays invisible to the secret scan.
-        var baseEntries = ValidEntries();
-        baseEntries["CredProx:Credentials:graph:Preset"] = "acme-oauth";
-        baseEntries["CredProx:Credentials:graph:ClientId"] = "cid";
-
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(baseEntries)
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["CredProx:Credentials:graph:Preset"] = null,
-                ["CredProx:Credentials:graph:ClientId"] = null,
-                ["CredProx:Credentials:graph:Type"] = "TokenCredential",
-                ["CredProx:Credentials:graph:Scope"] = "https://graph.microsoft.com/.default",
-            })
-            .Build();
-        using var services = BuildServices(
-            configuration,
-            mutateServices: s => s.AddSingleton<IPresetSource>(new AcmeOAuthPresetSource()));
-        var validator = Validator(services, configuration);
-
-        await validator.StartAsync(default);
     }
 
     // mutation triage: the eager-resolution catches and the caller-route /

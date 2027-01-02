@@ -20,6 +20,7 @@
     <!-- Usage metering: Operations emits credprox.usage.* on the CredProx meter;
          the console exporter lets the offline cells read the counters. -->
     <PackageReference Include="CredProx.Operations" />
+    <PackageReference Include="CredProx.AI" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Exporter.Console" />

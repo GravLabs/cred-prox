@@ -22,8 +22,7 @@ internal sealed class TokenExchangeOptionsValidator : IValidateOptions<TokenExch
         {
             failures.Add(
                 $"Mode is not a defined TokenExchangeMode value: '{(int)options.Mode}'. " +
-                "The Entra OBO mode was removed in 0.8.0; " +
-                "use Mode: Rfc8693 or omit the key.");
+                "Use Mode: Rfc8693 or omit the key.");
         }
 
         var hasAuthority = !string.IsNullOrEmpty(options.Authority);

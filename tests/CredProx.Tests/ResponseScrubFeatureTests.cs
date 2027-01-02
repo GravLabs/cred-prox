@@ -451,7 +451,7 @@ public sealed class ResponseScrubFeatureTests
         var headers = new HttpResponseMessage().Headers;
         headers.TryAddWithoutValidation("X-Keep", "value");
 
-        Assert.False(ResponseScrubFeature.ScrubHeaders(headers, ["NOPE"]));
+        Assert.Equal(0, ResponseScrubFeature.ScrubHeaders(headers, ["NOPE"]));
         Assert.Equal("value", Assert.Single(headers.GetValues("X-Keep")));
     }
 
@@ -463,7 +463,7 @@ public sealed class ResponseScrubFeatureTests
         var headers = new HttpResponseMessage().Headers;
         headers.TryAddWithoutValidation("X-Keep", "Token differs in case");
 
-        Assert.False(ResponseScrubFeature.ScrubHeaders(headers, ["token"]));
+        Assert.Equal(0, ResponseScrubFeature.ScrubHeaders(headers, ["token"]));
         Assert.Equal("Token differs in case", Assert.Single(headers.GetValues("X-Keep")));
     }
 
@@ -484,11 +484,11 @@ public sealed class ResponseScrubFeatureTests
     {
         var clean = new HttpResponseMessage().Headers;
         clean.TryAddWithoutValidation("X-Keep", "value");
-        Assert.False(ResponseScrubFeature.ScrubHeaders(clean, ["NOPE"]));
+        Assert.Equal(0, ResponseScrubFeature.ScrubHeaders(clean, ["NOPE"]));
 
         var dirty = new HttpResponseMessage().Headers;
         dirty.TryAddWithoutValidation("X-Echo", Secret);
-        Assert.True(ResponseScrubFeature.ScrubHeaders(dirty, [Secret]));
+        Assert.NotEqual(0, ResponseScrubFeature.ScrubHeaders(dirty, [Secret]));
     }
 
     // - operator-visible outcomes of the two forward-untouched paths ----
@@ -602,7 +602,7 @@ public sealed class ResponseScrubFeatureTests
         headers.TryAddWithoutValidation("X-A", "plain");
         headers.TryAddWithoutValidation("X-B", "other");
 
-        Assert.False(ResponseScrubFeature.ScrubHeaders(headers, [Secret]));
+        Assert.Equal(0, ResponseScrubFeature.ScrubHeaders(headers, [Secret]));
 
         var seen = new Dictionary<string, string>();
         foreach (var (name, values) in headers)
@@ -624,7 +624,7 @@ public sealed class ResponseScrubFeatureTests
         headers.TryAddWithoutValidation("X-Empty", string.Empty);
         headers.TryAddWithoutValidation("X-Echo", Secret);
 
-        Assert.True(ResponseScrubFeature.ScrubHeaders(headers, [Secret]));
+        Assert.NotEqual(0, ResponseScrubFeature.ScrubHeaders(headers, [Secret]));
 
         var seen = new Dictionary<string, string>();
         foreach (var (name, values) in headers)

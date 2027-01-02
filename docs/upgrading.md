@@ -8,6 +8,73 @@ CredProx is pre-1.0, so a minor version may contain breaking changes. Each one i
 in [CHANGELOG.md](../CHANGELOG.md) under `### Breaking`, with its replacement. The last
 section explains how to read a CHANGELOG entry as an operator.
 
+## 0.23 → 0.24: the CredProx.AI package
+
+Token-usage metering moves from CredProx.Operations to the new CredProx.AI
+package. Config changes:
+
+- The builder chain gains `.AddAi()` after `.AddOperations()`:
+
+      before: builder.AddCredProx(configuration).AddOperations();
+      after:  builder.AddCredProx(configuration).AddOperations().AddAi();
+
+  Without `.AddAi()` the readers never register and token usage is unmetered;
+  generic metering (requests, bytes) is unchanged either way. The `IUsageReader`
+  contract itself stays in CredProx.Operations, unchanged; only the concrete
+  readers move.
+
+- The per-route usage-format metadata key is renamed:
+
+      before: "Metadata": { "CredProx.Metering.Usage": "openai" }
+      after:  "Metadata": { "CredProx.AI.Usage": "openai" }
+
+  A route left on the old key fails the configuration load at startup and on
+  every reload, naming the new key; it is never silently ignored.
+
+- The model allow-list opt-in value names the form:
+
+      "Metadata": { "CredProx.AI.Models": "body" }            // the JSON body's model
+      "Metadata": { "CredProx.AI.Models": "azure-deployment" } // the deployment segment of the path the vendor receives
+
+  Any other value is refused at startup and on every reload. A route that opts in
+  never forwards unchecked: a request with no caller identity (an anonymous route,
+  or a host with no callers) is refused with reason `no_caller`.
+
+- `CredProx.AI` gains the `KeyPool` credential type (additive): a credential whose
+  `Type` is `KeyPool` holds several secret references under one header name and rotates
+  them round robin, cooling a key the vendor `429`s for. No existing configuration
+  changes; the new code is `credprox.key_pool_cooled` (429).
+
+- Presets are removed. The `CredProx:Presets` section and the credential `Preset`
+  key are gone, and `IPresetSource` leaves CredProx.Abstractions. A credential
+  that names a preset now fails startup and reload as an unknown key; write the
+  vendor's settings into the credential itself, as every sample does.
+
+- The model allow-list and, later in the minor, the credential key pools configure
+  under the package's own top-level `CredProxAI` section — never under `CredProx:`,
+  which refuses unknown keys — so environment variables are `CredProxAI__Models__…`:
+
+      CredProxAI:Models:Callers:chat-app:0 = "gpt-4"
+      CredProxAI:Models:UnlistedCallers = "Refuse"   # the default
+      CredProxAI:Models:MaxInspectionBytes = "1048576"
+
+  A route opts into enforcement with the `CredProx.AI.Models` route metadata.
+
+- Compatibility shims are gone: the three-argument `DefaultCallerTokenMapper`
+  constructor is removed (call the two-argument one); a stale `CredProx.Metering.Usage`
+  route key is no longer refused by a dedicated validator but is an unclaimed
+  route-metadata key (warned by default, refused under `Refuse`); removed built-in
+  presets and the removed Entra OBO mode no longer carry "removed in" messages.
+
+- Route metadata keys under the `CredProx.` prefix that no registered feature claims
+  warn once per key at startup and on every reload; `CredProx:RouteMetadata:UnknownKeys=Refuse`
+  refuses them instead. No action is needed to upgrade — the default only warns — but
+  hosts that enforce models should turn `Refuse` on so a route opting in without
+  `.AddAi()` fails startup instead of forwarding unchecked.
+
+The new package ships without an API baseline: ApiCompat validation is off for
+CredProx.AI until the first published release creates its baseline.
+
 ## 0.22 → 0.23: the deep audit's three streams, connection upgrades, and the analysis toolchain
 
 No public API is removed and no configuration key is renamed. The items below change

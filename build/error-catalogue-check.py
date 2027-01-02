@@ -27,9 +27,14 @@ NOT_CODES = {
     "kind", "health.status", "cluster", "throttle.rejected", "throttle.paused",
     "caller_throttle.rejections", "killswitch.rejections", "token.cache",
     "token.fetch.duration", "token.fetches", "tokens",
+    "ai.model_rejections", "ai.pool.cooldowns", "ai.pool.skipped",
+    "config.generation", "config.reloads", "outcome", "pipeline.duration",
+    "problem_code", "requests.refused", "scrub.redactions",
+    "ai.pool.exhausted", "position",
     "resilience.circuit_closed", "resilience.circuit_half_opened",
     "resilience.circuit_opened", "resilience.retried",
     "proxied_call", "rejected_call", "certificates", "partition",
+    "ai.model_rejections",
 }
 
 

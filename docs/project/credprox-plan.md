@@ -537,6 +537,66 @@ yet" note.
 
 ---
 
+### 3.8 `CredProx.AI` (M69 design)
+
+A seventh package for proxies that front AI providers. It is built only on the public extension
+points (`IRequestFeature`, `IPipelineFeature`, `IResponseFeature`, `ICredentialProvider<TOptions>`,
+`IUsageReader`, `CallerIdentity`, `CredProxRequestState`) and needs no core feature change
+(ADR-0012). If the build finds one it cannot avoid, it stops and brings it to the owner rather than
+widening the core. The package configures under its own top-level `CredProxAI` section (environment variables
+`CredProxAI__…`), never under `CredProx:`, which refuses unknown keys. Every feature is opt-in per route through route metadata, like the core
+features.
+
+**Per-caller model allow-list.** A request feature runs after caller authentication and reads the
+model the caller asked for:
+- the JSON body's `model` for OpenAI-compatible and Anthropic requests (chat, completions,
+  responses, embeddings, messages);
+- the deployment segment of an Azure OpenAI path (`/openai/deployments/{name}/...`).
+
+It compares that to the caller's list under `CredProxAI:Models:Callers:{callerId}` (exact, case-sensitive
+names; a trailing `*` allows a prefix). A model not on the list is refused with `403
+credprox.model_not_allowed` before the credential is attached. It fails closed wherever it cannot
+be sure:
+- a caller with no list is refused while the route enforces models (`CredProxAI:Models:UnlistedCallers`,
+  default `Refuse`);
+- a body over the inspection cap, a body that doesn't parse, a non-JSON or compressed body, and a
+  duplicated `model` key are all refused;
+- the body is read through `MeasureOutgoingBodyAsync` under the aggregate body bound, then replayed
+  unchanged.
+
+**Credential key pools.** A `KeyPool` credential type holds several API keys for one vendor. The
+header name is set as for `StaticKey`, and the secrets are listed by reference. Each request takes
+the next healthy key (round robin). When the vendor answers `429`, a pipeline feature marks that key
+as cooling down for the response's `Retry-After`, or a configured default. Later requests skip it
+until the cooldown ends. If every key is cooling down, the caller gets `429` with the shortest
+remaining `Retry-After`, and no vendor call is made. Keys are named in logs, metrics and audit by
+their position in the pool, never by value. The first version pools static keys only. OAuth client
+pools can follow once the need is clear.
+
+**Token-usage metering (moved from `CredProx.Operations`).** The OpenAI and Anthropic usage readers
+(JSON and server-sent events) move here behind the existing public `IUsageReader`. So does the
+per-route usage-format setting. `CredProx.Operations` keeps the generic metering: requests and bytes
+per caller, vendor, route and status class. The metric names stay the same, so dashboards survive
+the move. The configuration key moves, and the upgrade guide says exactly how (breaking, accepted by
+the owner while the library has no users).
+
+**Observability.** Each feature gets counters for refusals by reason, pool cooldowns and keys
+skipped, and token usage with the existing tags. Tags are bounded by configuration, as in M50.
+
+**Tests.** Unit and integration tests run against a stand-in vendor. Each refusal case gets a cell:
+- escaped names, duplicate keys, a compressed body, an oversized body, a streaming request;
+- the Azure path form;
+- a pool where every key is limited;
+- concurrent cooldowns.
+
+The M50 usage tests move with the readers. A sample extends the AI gateway story. The package joins
+the configuration reference, the error catalogue, the docs index and the files for AI tools.
+
+**Later, in the same package** (owner, 2027-01-01, scheduled for the future):
+- outbound prompt redaction;
+- a per-caller prompt and response audit log;
+- token budgets, after M71 and a usage hook.
+
 ## 4. Scope of the first release (0.3)
 
 ### In
@@ -1021,7 +1081,13 @@ full setup is plain config in its own isolated sample.
 | M64 | — | **Validate the four open security-audit leads** (owner, 2026-12-28: "yes, schedue it"). The release security audits carried four needs-validation leads since the first deep audit; each is settled by a deterministic offline test that shows whether the problem is real, and any real one is fixed: (1) a caller's held inbound request windows are not bounded by the per-caller budget; (2) the consent problem's `authorize_url` is validated as a parsed URI but returned as the provider's raw string; (3) throttle pause waiters queue before the limiter, outside `QueueLimit`; (4) request bodies measured for signing are capped per stream with no aggregate cap. A fix keeps existing working configurations behaving the same, or the owner decides first. Ships as a patch (0.18.2) with the per-release security audit | Done — four leads settled and fixed, three limits on by default, case-variant query key stripped; shipped in 0.19.0 |
 | M65 | — | **Code quality and edge cases** (owner, 2026-12-28: "clean minimal code with minimal complexty that is easy to maintain and improve. DRY / SOLID", plus "a pass for additional edge cases that were previously missed"). A whole-library review (duplication, complexity, single responsibility, consistency, stale or internal comments) and an edge-case hunt (inputs, numbers and time, configuration and reload, concurrency and lifetime, error paths) produce ranked findings; the worthwhile, behaviour-preserving refactors land with the existing suites as the safety net, and each real edge case gets a test that fails first and a fix. Public API stays compatible unless the owner decides otherwise. A code standards page (docs/code-standards.md) records the rules the codebase follows | Done |
 | M66 | — | **Documentation for people and AI tools** (owner, 2026-12-28: "yes all 7"). (1) A configuration reference generated from the code and checked in CI; (2) an error-code catalogue for every `credprox.*` problem type: meaning, cause, fix; (3) an architecture and how-it-works page (the request path, the token cache, live reload and the completeness hold, linked to the ADRs); (4) `llms.txt`, `llms-full.txt` and `AGENTS.md`; (5) internal project records move from the user docs to `docs/project/`, with a docs index; (6) every sample README follows one shape (what it shows, when to use it, run it, expected output, configuration, production notes); (7) README additions: how it works, a curl call in the quick start, when not to use CredProx, and links to the new pages; (8) a secure hosting guide (owner, 2026-12-28: "include a sestion of security precaution that need to be taken when hosting such as vnets, etc."): network isolation (private ingress only, VNets or subnets, private endpoints to Key Vault and other stores, no public endpoint unless intended), outbound restriction to the vendor hosts in use (firewall or egress allow-list, DNS), TLS and trusted forwarded headers, identity for the host (managed identity or workload identity, least-privilege Key Vault and vendor scopes), protecting health and metrics endpoints, secret rotation, logging and audit retention, rate limits and the kill switch, container hardening, patching (the daily dependency watch), and monitoring the rejection metrics; with Azure and generic Kubernetes examples, cross-linked from production.md and SECURITY.md. Every example and key is checked against the code | Done — configuration reference, error catalogue, architecture page, files for AI tools, docs index, sample READMEs, README additions and the secure hosting guide; shipped in 0.21.0 |
-| M67 | — | **WebSocket and connection-upgrade support check** (owner, 2026-12-30: "yes add websocket testing to a future release"). Prove whether WebSocket and other connection upgrades pass through with caller auth and credential attach on the upgrade request; say what the scrubber, metering and throttling do on an open socket; add E2E tests against a WebSocket stand-in and a sample if it works; document anything unsupported | Planned |
+| M67 | — | **WebSocket and connection-upgrade support check** (owner, 2026-12-30: "yes add websocket testing to a future release"). Prove whether WebSocket and other connection upgrades pass through with caller auth and credential attach on the upgrade request; say what the scrubber, metering and throttling do on an open socket; add E2E tests against a WebSocket stand-in and a sample if it works; document anything unsupported | Done — shipped in 0.23.0: upgrades pass through with caller authentication, the allow-list and credential attach; refused with `credprox.upgrade_refused` while scrubbing is on (ADR-0011); WebSocketEcho sample |
+| M68 | — | **Free analysis toolchain** (owner, 2026-12-31: "no paid external reviews, find other agents, skills tools to help audit/analyze"; "let's skip cloud services"). CodeQL on GitHub (extended queries), the full .NET security and reliability analyzers plus Meziantou.Analyzer and Roslynator as build-only packages with every finding an error and reasoned per-tree treatment, and CI jobs for OpenSSF Scorecard, OSV-Scanner, gitleaks and a ZAP baseline scan; every GitHub Action pinned by SHA | Done — shipped in 0.23.0 with the fixes from a full deep security audit |
+| M69 | — | **`CredProx.AI` add-on package** (owner, 2027-01-01: "add a milestone for 0.24 as a dedicated package"; "yes move metering and name it CredProx.AI"). A seventh package built only on the public extension points, no core feature changes (§3.8, ADR-0012): a per-caller model allow-list, credential key pools that rotate past a key the vendor rate-limited, and token-usage metering moved here from `CredProx.Operations` (breaking, with an upgrade note). Token budgets come after M71 (they need shared state and a usage hook). Security milestone: adversarial review and a full deep audit before release | Planned — 0.24.0 |
+| M70 | — | **`CredProx.Aws` add-on package** (owner, 2027-01-01, next milestone after 0.24.0). AWS Signature Version 4 request signing as a credential type (§8.1), with credentials from static keys, the default AWS credential chain or an assumed role; the body hashed under the existing body cap; a sample against a SigV4 stand-in and an Amazon Bedrock example for the AI gateway use case | Planned — 0.25.0 |
+| M71 | — | **Shared state for multi-instance hosts** (owner, 2026-12-31: "we should support both, as extensible as possible"; 2027-01-01: next milestone after 0.24.0). Pluggable abstractions for the token cache, rate limits, budgets and circuit state; in-memory stays the default; a `CredProx.Redis` package implements them (distributed token cache via `HybridCache`/`IDistributedCache`, shared limits) | Planned — 0.25.0 |
+| M72 | — | **Pilot**: run CredProx in a real deployment end to end and fix what it finds | Planned |
+| M73 | — | **API freeze and 1.0**: remove `[Experimental]` from the plugin contract, lock the package validation baseline | Planned |
 
 Total: about **23–25 focused days (roughly five weeks)**. About half of that is tests, examples
 and documentation. Each preview is usable on its own, so going straight to the 0.3 scope does not
@@ -1158,7 +1224,10 @@ plan; §7 milestone rows stay the detailed record.
 | 0.6 | Least-privilege & agent batch | Remaining sections unknown-key fail-closed (M17), kill switch (M18), consent-required signalling (M19), response secret scrubbing incl. SSE event framing (M20/M22); E15 AgentEgress (M21) |
 | 0.7 | Vendor shapes | Session-cookie login with a generic successor to the original Cayuse demo (selected 2026-10-20; M23, E16 SessionCookie), vendor error normalisation with lossless `vendor_detail` embed and per-route opt-out (M24, §8.5) |
 | 0.8 | Public line | Entra on-behalf-of removal (M27, breaking — CHANGELOG is the contract), GitHub clean-start pivot (M25), live Azure validation M26 + round 2 M29 (evidence `docs/live-validation-report.md`), vendor config snippets (M28); 0.8.0–0.8.2 |
-| later | Breadth | `CredProx.Aws` (SigV4), refresh-token grant, placeholder substitution, admin endpoint, metering, idempotency keys, community preset pack |
+| 0.9–0.23 | Hardening and operations | Shipped milestone by milestone; §7 rows M30–M68 are the record (deep security audits, metering, Windows, WebSockets, the analysis toolchain) |
+| 0.24 | AI | `CredProx.AI` (M69): per-caller model allow-list, credential key pools, token-usage metering |
+| 0.25 | AWS and scale-out | `CredProx.Aws` SigV4 (M70); shared state and `CredProx.Redis` (M71) |
+| later | Breadth (owner, 2027-01-01: scheduled for the future) | More secret stores (HashiCorp Vault, AWS Secrets Manager, Google Secret Manager); inbound webhook signature verification (Stripe, GitHub, Slack; §8.7); in `CredProx.AI`: outbound prompt redaction and a per-caller prompt and response audit log, then token budgets after M71; idempotency keys; refresh-token grant; placeholder substitution; admin endpoint |
 | 1.0 | Stable API | `[Experimental]` removed from plugin contract, package validation baseline locked, docs site, external security review |
 
 ---

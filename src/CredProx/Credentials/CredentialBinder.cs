@@ -25,7 +25,6 @@ internal sealed class CredentialBinder
     private readonly IServiceProvider _services;
     private readonly IReadOnlyList<CredentialTypeRegistration> _registrations;
     private readonly IReadOnlyList<IPartitionSourceFactory> _partitionFactories;
-    private readonly IReadOnlyList<IPresetSource> _presetSources;
 
     /// <summary>Creates the binder.</summary>
     /// <param name="configuration">The application configuration root.</param>
@@ -33,40 +32,32 @@ internal sealed class CredentialBinder
     /// <param name="services">Resolves provider instances and options validators.</param>
     /// <param name="registrations">The explicitly registered credential types.</param>
     /// <param name="partitionFactories">The registered partition source factories.</param>
-    /// <param name="presetSources">The preset sources consulted for <c>Preset</c> references.</param>
     public CredentialBinder(
         IConfiguration configuration,
         SecretAccessorFactory accessorFactory,
         IServiceProvider services,
         IEnumerable<CredentialTypeRegistration> registrations,
-        IEnumerable<IPartitionSourceFactory> partitionFactories,
-        IEnumerable<IPresetSource> presetSources)
+        IEnumerable<IPartitionSourceFactory> partitionFactories)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _accessorFactory = accessorFactory ?? throw new ArgumentNullException(nameof(accessorFactory));
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _registrations = (registrations ?? throw new ArgumentNullException(nameof(registrations))).ToList();
         _partitionFactories = (partitionFactories ?? throw new ArgumentNullException(nameof(partitionFactories))).ToList();
-        _presetSources = (presetSources ?? throw new ArgumentNullException(nameof(presetSources))).ToList();
     }
 
     /// <summary>
     /// Binds every configured credential into a <see cref="CredentialRegistry"/>.
     /// </summary>
     /// <exception cref="OptionsValidationException">
-    /// A credential has no <c>Type</c>, an unknown <c>Type</c>, an unknown <c>Preset</c>
-    /// or failing options validation.
+    /// A credential has no <c>Type</c>, an unknown <c>Type</c> or failing options validation.
     /// </exception>
     public CredentialRegistry Bind()
     {
         var errors = new List<string>();
         var bindings = new Dictionary<string, CredentialBinding>(StringComparer.OrdinalIgnoreCase);
 
-        // A credential section may reference a preset; the fragment layers beneath the
-        // host's own keys, so every field the host writes still wins ("Vendor presets").
-        var effective = PresetConfiguration.Compose(_configuration, _presetSources, errors);
-
-        foreach (var section in effective.GetSection("CredProx:Credentials").GetChildren())
+        foreach (var section in _configuration.GetSection("CredProx:Credentials").GetChildren())
         {
             if (BindOne(section, errors) is { } binding)
             {
@@ -163,12 +154,11 @@ internal sealed class CredentialBinder
         // credential runs without the setting it was meant to have — the same fail-open
         // closed for callers. The allowed keys come from the options type by reflection, so a
         // plugin credential declares its own keys simply by having them on its options type.
-        // This runs on the effective (post-preset) section, so host keys, preset-supplied keys
-        // and reloads are all covered; a rejected rebind keeps the previous registry.
+        // A rejected rebind keeps the previous registry.
         var before = errors.Count;
         ConfigKeyValidator.RejectUnknownKeys(
             section, optionsType, $"credential '{name}'",
-            $"CredProx:Credentials:{name}", errors, addTypeAndPreset: true);
+            $"CredProx:Credentials:{name}", errors, addType: true);
         if (errors.Count > before)
         {
             return null;

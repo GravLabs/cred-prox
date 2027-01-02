@@ -19,7 +19,7 @@ namespace CredProx.Benchmarks;
 /// <summary>
 /// The metering cost report: the same loopback request through CredProx with
 /// the Operations add-on registered but unarmed, then armed (`CredProx:Metering`), then
-/// armed with the route opted into usage (`CredProx.Metering.Usage`) against a payload
+/// armed with the route opted into usage (`CredProx.AI.Usage`) against a payload
 /// that really reports usage — the AiGateway sample's production shape. Every arm sees
 /// identical request and response bytes, so the same-run ratios are the cost deltas:
 /// OpsNoMetering → the add-on registration itself (this is also the OFF posture the
@@ -52,6 +52,7 @@ public class MeteringOverheadBenchmarks
     private HttpClient _opsOff = null!;
     private HttpClient _metered = null!;
     private HttpClient _meteredUsage = null!;
+    private HttpClient _modelEnforced = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -82,7 +83,11 @@ public class MeteringOverheadBenchmarks
         _metered = StartProxy(plainYarp: false, armed, usageRoute: false, upstreamAddress);
         _meteredUsage = StartProxy(plainYarp: false, armed, usageRoute: true, upstreamAddress);
 
-        _clients.AddRange([_plain, _opsOff, _metered, _meteredUsage]);
+        var models = armed;
+        models["CredProxAI:Models:Callers:bench:0"] = "bench-model";
+        _modelEnforced = StartProxy(plainYarp: false, models, usageRoute: false, upstreamAddress, modelRoute: true);
+
+        _clients.AddRange([_plain, _opsOff, _metered, _meteredUsage, _modelEnforced]);
 
         foreach (var client in _clients)
         {
@@ -94,7 +99,19 @@ public class MeteringOverheadBenchmarks
         {
             foreach (var client in _clients)
             {
-                client.GetStringAsync("/ignored").GetAwaiter().GetResult();
+                // The model-enforced arm reads a JSON body, so its warm-up posts one;
+                // a bodyless GET there is refused by design.
+                if (ReferenceEquals(client, _modelEnforced))
+                {
+                    client.PostAsync(
+                        "/ignored",
+                        new StringContent("""{"model":"bench-model"}""", Encoding.UTF8, "application/json"))
+                        .GetAwaiter().GetResult();
+                }
+                else
+                {
+                    client.GetStringAsync("/ignored").GetAwaiter().GetResult();
+                }
             }
         }
     }
@@ -132,6 +149,10 @@ public class MeteringOverheadBenchmarks
     [Benchmark]
     public async Task MeteredUsage() => await _meteredUsage.GetStringAsync("/ignored");
 
+    [Benchmark]
+    public async Task ModelEnforced() => await _modelEnforced.PostAsync(
+        "/ignored", new StringContent("""{"model":"bench-model"}""", Encoding.UTF8, "application/json"));
+
     /// <summary>
     /// One proxy per arm on the documented chain; arms differ only in the metering
     /// arming entries and the route usage metadata, so byte counts stay identical.
@@ -140,7 +161,8 @@ public class MeteringOverheadBenchmarks
         bool plainYarp,
         Dictionary<string, string?>? entries,
         bool usageRoute,
-        string upstreamAddress)
+        string upstreamAddress,
+        bool modelRoute = false)
     {
         var metadata = plainYarp
             ? null
@@ -148,6 +170,11 @@ public class MeteringOverheadBenchmarks
         if (usageRoute)
         {
             metadata![CredProxMetering.UsageRouteMetadata] = "anthropic";
+        }
+
+        if (modelRoute)
+        {
+            metadata!["CredProx.AI.Models"] = "body";
         }
 
         var route = new RouteConfig
@@ -172,7 +199,7 @@ public class MeteringOverheadBenchmarks
             {
                 if (!plainYarp)
                 {
-                    services.AddCredProx(context.Configuration).AddOperations();
+                    services.AddCredProx(context.Configuration).AddOperations().AddAi();
                 }
 
                 services.AddRouting();

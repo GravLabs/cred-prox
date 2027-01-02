@@ -190,7 +190,6 @@ public sealed class VendorSnippetValidationTests
             provider.GetServices<IProxyConfigProvider>(),
             config,
             provider.GetRequiredService<SecretReferenceValidator>(),
-            provider.GetServices<IPresetSource>(),
             NullLogger<CredProxStartupValidator>.Instance);
 
         await validator.StartAsync(default);

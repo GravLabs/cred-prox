@@ -149,6 +149,7 @@ public sealed class AiGatewayFixture : IAsyncLifetime
         {
             ["CredProx__Destinations__ai__Template"] = StubUrl,
             ["ReverseProxy__Clusters__ai__Destinations__ai__Address"] = StubUrl + "/",
+            ["ReverseProxy__Clusters__pool__Destinations__pool__Address"] = StubUrl + "/",
         };
 
         if (extraEnv is not null)

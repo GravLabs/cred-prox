@@ -53,29 +53,6 @@ public sealed class DefaultCallerTokenMapper : ICallerTokenMapper
         _options = options;
     }
 
-    /// <summary>
-    /// Creates the mapper. Kept as an overload so existing hosts keep compiling: the
-    /// configuration argument is ignored, because the accepted client-id listing
-    /// comes from the serving registry generation the validators bound — reading it
-    /// from live configuration would retarget a caller through a rebind the
-    /// validators refused. New code should call the two-argument constructor.
-    /// </summary>
-    /// <param name="registryProvider">
-    /// The live caller registry naming the callers.
-    /// </param>
-    /// <param name="options">The CredProx-side token options (claim-name lists).</param>
-    /// <param name="configuration">Ignored; present only for source compatibility.</param>
-    [Obsolete(
-        "Use DefaultCallerTokenMapper(CallerRegistryProvider, CallerTokenOptions) instead; "
-        + "this overload ignores the configuration argument.")]
-    public DefaultCallerTokenMapper(
-        CallerRegistryProvider registryProvider,
-        CallerTokenOptions options,
-        IConfiguration configuration)
-        : this(registryProvider, options)
-    {
-    }
-
     /// <inheritdoc />
     public CallerTokenMapping? MapToken(ClaimsPrincipal principal)
     {

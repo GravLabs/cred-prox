@@ -26,7 +26,7 @@ public sealed class EscapedScrubRawMatchTests
     {
         var bytes = Encoding.UTF8.GetBytes(pending);
         var patterns = SecretScrubber.CompilePatterns(secrets);
-        var (batch, length, _) = escaped
+        var (batch, length, _, _) = escaped
             ? SecretScrubber.ScrubBatchEscaped(bytes, bytes.Length, patterns, SecretScrubber.Replacement, ArrayPool<byte>.Shared)
             : SecretScrubber.ScrubBatch(bytes, bytes.Length, patterns, SecretScrubber.Replacement, ArrayPool<byte>.Shared);
         var text = Encoding.UTF8.GetString(batch, 0, length);

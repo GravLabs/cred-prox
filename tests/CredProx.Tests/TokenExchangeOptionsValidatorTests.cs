@@ -254,11 +254,11 @@ public sealed class TokenExchangeOptionsValidatorTests
     }
 
     [Fact]
-    public void RejectsUndefinedModeValue_MessageCitesTheRemoval()
+    public void RejectsUndefinedModeValue_MessageCitesTheValueAndTheRedirect()
     {
-        // review N1: the binder accepts a NUMBER for the removed enum member, so
-        // Mode: 1 binds silently; the guard's message is the operator's redirect, and
-        // every fragment of it must survive (:201/:202 string survivors).
+        // review N1: the binder accepts a NUMBER for an undefined enum member, so
+        // Mode: 1 binds silently; the guard's message names the value and the redirect.
+        // It no longer cites the removed mode (the lean pass: no removed-in messages).
         var options = Valid();
         options.Mode = (TokenExchangeMode)1; // the removed Entra OBO value
 
@@ -267,8 +267,8 @@ public sealed class TokenExchangeOptionsValidatorTests
         Assert.False(result.Succeeded);
         Assert.Contains("Mode is not a defined TokenExchangeMode value: '1'",
             result.FailureMessage!, StringComparison.Ordinal);
-        Assert.Contains("removed in 0.8.0", result.FailureMessage!, StringComparison.Ordinal);
-        Assert.Contains("use Mode: Rfc8693 or omit the key", result.FailureMessage!, StringComparison.Ordinal);
+        Assert.DoesNotContain("removed", result.FailureMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Use Mode: Rfc8693 or omit the key", result.FailureMessage!, StringComparison.Ordinal);
     }
 
     [Fact]

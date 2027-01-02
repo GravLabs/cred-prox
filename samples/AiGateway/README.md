@@ -41,7 +41,7 @@ is plain config — no vendor-specific C#.
   histograms on the `CredProx` meter, tagged by caller, credential, destination, route and
   status class — configuration names only, never a key. Exported over OTLP by default;
   `Metrics:Console` prints them to stdout instead. The `ai` route opts into token counting
-  by naming its usage format (`CredProx.Metering.Usage: "anthropic"`): token counters come
+  by naming its usage format (`CredProx.AI.Usage: "anthropic"`): token counters come
   from the provider's own usage report, so a stand-in that reports no usage stays unmetered
   for tokens.
 

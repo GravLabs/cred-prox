@@ -25,5 +25,5 @@ public static class CredProxMetering
     /// <c>"true"</c> is not accepted. The request counter and the byte counts do not
     /// depend on this key.
     /// </summary>
-    public const string UsageRouteMetadata = "CredProx.Metering.Usage";
+    public const string UsageRouteMetadata = "CredProx.AI.Usage";
 }

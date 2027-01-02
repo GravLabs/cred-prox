@@ -1,0 +1,3004 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:067bd09f-91ad-472f-b690-f0341f08e0b4",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2027-01-02T02:25:39Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "authors": [
+            {
+              "name": "CycloneDX"
+            }
+          ],
+          "name": "CycloneDX module for .NET",
+          "version": "6.3.2.0",
+          "externalReferences": [
+            {
+              "url": "https://github.com/CycloneDX/cyclonedx-dotnet",
+              "type": "website"
+            }
+          ]
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "CredProx.AI@0.24.0",
+      "name": "CredProx.AI",
+      "version": "0.24.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "authors": [
+        {
+          "name": "meziantou"
+        }
+      ],
+      "name": "Meziantou.Analyzer",
+      "version": "3.0.367",
+      "description": "A powerful C# Roslyn analyzer that uses static analysis to detect bugs, surface security issues, and enforce best practices\u2014helping developers and AI write more reliable code.",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0E2AE71990411FAFD6A33D1DA3F9A8851B07C4EBE99EBD21BB06AA49B7388E07ED533B2E08BDEDD2710C7BF4ECE88949CA7E6EC26F8569A876153CDC6A08D57D"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "externalReferences": [
+        {
+          "url": "https://github.com/meziantou/Meziantou.Analyzer",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/meziantou/Meziantou.Analyzer",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.AmbientMetadata.Application",
+      "version": "10.11.1",
+      "description": "Runtime information provider for application-level ambient metadata.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5E9D712E3EA648105FD112C4D6FF258CDAC1D2AC86AD3B0485AD818710B5B391730948F9727B3DD077866BBB73E0F86603F846541A6BE8BBB98B3FC54B457448"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.AmbientMetadata.Application",
+      "version": "11.1.0",
+      "description": "Runtime information provider for application-level ambient metadata.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "EC5AF702BD0A9B8DFEEB306B56588608505D3DB4E725F08154E14AB68545A9C8CE03AA31CE576C380375822AA1C041B9F0E371208A23B06DC109BFAD35A88291"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Compliance.Abstractions",
+      "version": "10.11.1",
+      "description": "Abstractions to help ensure compliant data management.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0CEE174491D4AAC51AD952C1A08832646AF4A6E187DD338A77BD636F541A287E25D332C7D027A1AA11809C7E5750B49622640F2E533F7DF1AAFB965EAAE51709"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Compliance.Abstractions",
+      "version": "11.1.0",
+      "description": "Abstractions to help ensure compliant data management.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7088432FDF320C61E37B17AD5F2DDE378B3B9397F49B67ED3D463351795B7179B4E6F3748683D89EE65D6097936F60A7344DD45E10BD1F3388E01B8C5391EAFB"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Compliance.Redaction",
+      "version": "11.1.0",
+      "description": "Redaction engine and canonical redactors.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "084AAE673D34C4BD23D06C77B3BA40D4EEDFA300C5E43897A608241B3A3F6EB2CFBFA44DA8B51A9299D1D0CA29E696BF04C127CFF1012B82A67EFA20DF0D51DE"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration",
+      "version": "10.0.16",
+      "description": "Implementation of key-value pair based configuration for Microsoft.Extensions.Configuration. Includes the memory configuration provider.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0AD45F158F2798C8A20193FEA88D2192BB953DE66CEDD5B315AE1A755C2A92F164F96E4465C074728DAC6D631929161C84DD4B1990FE35A9E2BB9B0A0992D493"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration",
+      "version": "11.0.1",
+      "description": "Implementation of key-value pair based configuration for Microsoft.Extensions.Configuration. Includes the memory configuration provider.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "105CC246C05857FE93511BF2A4BBDE950CDF0F5FE1E1BD97C863239F94C25AF3F93839D4607E1C0523CA7627FAF33B171719BACEA21D86AD4EE8422C786F722B"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Abstractions",
+      "version": "10.0.16",
+      "description": "Provides abstractions of key-value pair based configuration. Interfaces defined in this package are implemented by classes in Microsoft.Extensions.Configuration and other configuration packages.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "85993EEF1F7AA05A1ABEB73787024D232F00CE7642D4F999629957A979BE1366AC38C0F1BE027411A7C5D5957DD584381D84290519162D88DA3BEA256B709866"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Binder",
+      "version": "10.0.16",
+      "description": "Provides the functionality to bind an object to data in configuration providers for Microsoft.Extensions.Configuration. This package enables you to represent the configuration data as strongly-typed classes defined in the application code. To bind a configuration, use the Microsoft.Extensions.Configuration.ConfigurationBinder.Get extension method on the IConfiguration object. To use this package, you also need to install a package for the configuration provider, for example, Microsoft.Extensions.Configuration.Json for the JSON provider.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8DA8A55322FA2D697D1474EDDB52E1243EDD57D8CD7670C927F1B564F014B9DF2567B52276E09A4FACC5472ED07154DAE38A3907DE0B5C49695C66822CB5859A"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.Binder",
+      "version": "11.0.1",
+      "description": "Provides the functionality to bind an object to data in configuration providers for Microsoft.Extensions.Configuration. This package enables you to represent the configuration data as strongly-typed classes defined in the application code. To bind a configuration, use the Microsoft.Extensions.Configuration.ConfigurationBinder.Get extension method on the IConfiguration object. To use this package, you also need to install a package for the configuration provider, for example, Microsoft.Extensions.Configuration.Json for the JSON provider.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4C82F32562A0EB3C167BB44EB372AD14D7C03E468C1BBB018B614A81C65D9A004898222858578640391193759F6D33BDD27CBDAE661472A7B4007FBE08EB977E"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.FileExtensions",
+      "version": "10.0.16",
+      "description": "Provides a base class for file-based configuration providers used with Microsoft.Extensions.Configuration and extension methods for configuring them.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6378415C816D576680E04BB3A5D6B73BBEFDEFE2049BCB34069D26B07D6FAF2A32B077F80AF7D10E52161F054A4C38AD9A2B903998ED5D1F52E8B3756717703E"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Configuration.FileExtensions",
+      "version": "11.0.1",
+      "description": "Provides a base class for file-based configuration providers used with Microsoft.Extensions.Configuration and extension methods for configuring them.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9D4088E5D3525E6C98D2BC0A7DDEA2A9D15AE3695AD81BCB86061E6D7DE221633E711E2B1D3399BDA91E3A987D8C9DBB28EEA46989FFE030C73CE12A07769659"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection",
+      "version": "10.0.16",
+      "description": "Default implementation of dependency injection for Microsoft.Extensions.DependencyInjection.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "78713F643D7FBCC0C2EFD789455CBD38F7E1D769631348BCFC13DB7763E22380E537123EDB7703E46A15CD307D87DBC764484ACC875F6AC5B9BDEBAFB4E6FCDF"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection",
+      "version": "11.0.1",
+      "description": "Default implementation of dependency injection for Microsoft.Extensions.DependencyInjection.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "02513A1287834D31D37C471CE09CD4F1B670B60B9C25CFC8F07B012BE4D478A302AA5F701D8A581DA491090ABFB6DD93587E52AA1861415A18039DB2927A0873"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "version": "10.0.16",
+      "description": "Abstractions for dependency injection.\n\nCommonly Used Types:\nMicrosoft.Extensions.DependencyInjection.IServiceCollection",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "308FC3CB41DB89FF19B95826C93D20A56AAAD92E06A58EBEB0964034F89FEFF0D8249122AFD4AB90C33CA523845FC38656CB195D738B19D124FEBC15ED3DE8DC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection.AutoActivation",
+      "version": "10.11.1",
+      "description": "Extensions to auto-activate registered singletons in the dependency injection system.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "A5D42BBCE7117595D46CCE4C24D6B341AA7F154AE98C7B4DCA4C5A1D32B5BF28996BBFA48344F3012745DCFBD4305F6C31A3B644F0153750F461E1B84040935C"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.DependencyInjection.AutoActivation",
+      "version": "11.1.0",
+      "description": "Extensions to auto-activate registered singletons in the dependency injection system.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2358E91A54B2ED326C2A0FF6318ABB1EAE4B7AFAB4C2F9917DB9F66D89D5823E2C243E7B632AE61D18CD1D21AA4F5787FA18F520AFD50BB3F3F25C442830EDEC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics",
+      "version": "10.0.16",
+      "description": "This package includes the default implementation of IMeterFactory and additional extension methods to easily register it with the Dependency Injection framework.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "FE777F5F0B00AA9A6FD86A1333F5F7B26B9B3A883AA3FB6A600028F0C33B008C2AFB90D9C7111E2BD577B368A367CC672AA64D103FB8DD37E0DBC6291ECCE0BE"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics",
+      "version": "11.0.1",
+      "description": "This package includes the default implementation of IMeterFactory and additional extension methods to easily register it with the Dependency Injection framework.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "E0E57A7F42A43DD90114E5EB7B01A8D39C117365F5CC685D0D00412FBD15B671B611F4E81046F1B567E0E5FC743C5C31A8EBEFC06580E682175932D90D64D304"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.Abstractions",
+      "version": "10.0.16",
+      "description": "Diagnostic abstractions for Microsoft.Extensions.Diagnostics.\n\nCommonly Used Types:\nMicrosoft.Extensions.Diagnostics.Metrics.IMetricsBuilder\nMicrosoft.Extensions.Diagnostics.Metrics.IMetricsListener\nMicrosoft.Extensions.Diagnostics.Metrics.InstrumentRule\nMicrosoft.Extensions.Diagnostics.Metrics.MeterScope\nMicrosoft.Extensions.Diagnostics.Metrics.MetricsBuilderExtensions\nMicrosoft.Extensions.Diagnostics.Metrics.MetricsOptions",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "363B8CE356EEB60BA57F2BB1F8046BA7C3420078EC617576AAECF63EC7427BD27759FEB218D6AEC255BF70D245870ACAF00BBD64A8ECCCCD4526CAB37ADFD7CE"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
+      "version": "10.11.1",
+      "description": "Lets you retrieve exception summary information.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DC13124400F28274DCF454281EC4CAB8442279EBD9E96C7FFEAF2A0AF7015CD1CE16160C23F998001FC38014043C89980C0D598BB4E39AC1BD46FDBDD903BD34"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
+      "version": "11.1.0",
+      "description": "Lets you retrieve exception summary information.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "42B076C3072E91683496222CAF193768439903912F696AD8B55FD05B681658A2E0EC2C66FA3C693BC3A5200CF4A12EE3101E0E83510135E8C0A3DA9FF7064B4C"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.HealthChecks",
+      "version": "10.0.16",
+      "description": "Components for performing health checks in .NET applications\n\nCommonly Used Types:\nMicrosoft.Extensions.Diagnostics.HealthChecks.HealthCheckService\nMicrosoft.Extensions.Diagnostics.HealthChecks.IHealthChecksBuilder\n    \n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "CA74C281C1EC22C7579677BDFC855E0DECC807936FF923436B7F590FA0172203F5C84E296C35B3FD53A1F7996BD717D7B101F923B697DDDD8DDC4442570E9385"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.HealthChecks",
+      "version": "11.0.1",
+      "description": "Components for performing health checks in .NET applications\n\nCommonly Used Types:\nMicrosoft.Extensions.Diagnostics.HealthChecks.HealthCheckService\nMicrosoft.Extensions.Diagnostics.HealthChecks.IHealthChecksBuilder\n    \n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "32E7D33C7B4516EB513EE530C58BDB8C3ED004EB0230092C570E97EAE50BD1AA8BE824F6D16E21083F42E27E8AC990283E96444975601949894B69CC11B50EF8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions",
+      "version": "10.0.16",
+      "description": "Abstractions for defining health checks in .NET applications\n\nCommonly Used Types\nMicrosoft.Extensions.Diagnostics.HealthChecks.IHealthCheck\n    \n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "228042C0EC0735288A021303407A67805ECF0C6C64EC3FAEC72AE12DAC20CE34D8F66A86BB8B5FD5D6E93647289765465A9A8733B33FBE21F80B3D360FAD7422"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions",
+      "version": "11.0.1",
+      "description": "Abstractions for defining health checks in .NET applications\n\nCommonly Used Types\nMicrosoft.Extensions.Diagnostics.HealthChecks.IHealthCheck\n    \n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "CBF10CDBBF1D95E268F335CC3C421303AAB316A0085C57952BA6A5BCCEA3E3D90B09398B658B3B0C230F567A45C6ED3D70467570357D4A956400FFA1F3E364D2"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.FileProviders.Abstractions",
+      "version": "10.0.16",
+      "description": "Abstractions of files and directories.\n\nCommonly Used Types:\nMicrosoft.Extensions.FileProviders.IDirectoryContents\nMicrosoft.Extensions.FileProviders.IFileInfo\nMicrosoft.Extensions.FileProviders.IFileProvider",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "C5FD9F29EA63D7274440A9965F91ED8396AE9AD5CF978B23ACC7E123F4E875E7136B8A3D4870AED63DF3F64726B02BD7C10D9CB1E0499023558BA938ED27908F"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.FileProviders.Physical",
+      "version": "10.0.16",
+      "description": "File provider for physical files for Microsoft.Extensions.FileProviders.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "74579909F748A381B424DA3E67CF867FDB0D203F81A48E5C2F421E0E058513D1A8004AF18018E9905B530616791C86AE27BD60DC2BBE11E2EADDC577218CF6AF"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.FileProviders.Physical",
+      "version": "11.0.1",
+      "description": "File provider for physical files for Microsoft.Extensions.FileProviders.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "FC706A79990ADB5DE41198DD2DB14C6A71B623C34DA66855288FE9E8A7AEA43C5D45B9F9C15192C27D1D98A2A146E727DCD0E768F63A6A2D7194E33E92806CFA"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "version": "10.0.16",
+      "description": "File system globbing to find files matching a specified pattern.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DC75321AC01760EEBD62BAD04EC7E619F09C5E2F5CFBA9EA5ABEF646B9CEB4482FABE01A1F6390DC51B43D095A784A0D8CDC95E60A6ACE5D81B0DBBAAA5C2CD0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "version": "11.0.1",
+      "description": "File system globbing to find files matching a specified pattern.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7B36AFE0EE47E4DF4C9CBCE53999576CDEEE8D66A16F6CE1625289AB302883F7BF3C803A7A544F0069247A58C7DFB621BBC19D13F124CA22BC997599F7CCEE37"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Hosting.Abstractions",
+      "version": "10.0.16",
+      "description": "Hosting and startup abstractions for applications.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5E0414B10C555F392D4D855502B61DD81EDC6A548B6EB9C31BADE9931653AF04197FD250B8F384520BBED0021273F16DF3484B4FAB1E612BB612C4C4AEC880DB"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http",
+      "version": "10.0.16",
+      "description": "The HttpClient factory is a pattern for configuring and retrieving named HttpClients in a composable way. The HttpClient factory provides extensibility to plug in DelegatingHandlers that address cross-cutting concerns such as service location, load balancing, and reliability. The default HttpClient factory provides built-in diagnostics and logging and manages the lifetimes of connections in a performant way.\n\nCommonly Used Types:\nSystem.Net.Http.IHttpClientFactory",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9D53EE4B69ECD0DE8B4C7AAF19B637BAE0DF9EE56C18961F3B0746E407E07C97A287AB5467B4BC2BD7528386C3DA68179E43EB399A5A6EE9E2CD5FE995CE31C0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http",
+      "version": "11.0.1",
+      "description": "The HttpClient factory is a pattern for configuring and retrieving named HttpClients in a composable way. The HttpClient factory provides extensibility to plug in DelegatingHandlers that address cross-cutting concerns such as service location, load balancing, and reliability. The default HttpClient factory provides built-in diagnostics and logging and manages the lifetimes of connections in a performant way.\n\nCommonly Used Types:\nSystem.Net.Http.IHttpClientFactory",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7D5DF6897BE7261088675536D0EEF1F9A97AED5A885F07A461CBB659487480827E5BA2436959ED59184D52D03A66B8D1FFD0C63773A7266759277060BF3922D8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http.Diagnostics",
+      "version": "10.11.1",
+      "description": "Telemetry support for HTTP Client.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "EB07AA0A8D781BAA33BA57F50BF3AAF983B63FADFEC033BC6991CCCD73224ED24C8A3252FEAFBEEEB5FCACDBC81EE6CD38FDF8FC105DD015F39FB5A01DE9DAA5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http.Diagnostics",
+      "version": "11.1.0",
+      "description": "Telemetry support for HTTP Client.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "F8D4665896CA032089EE8E2D3931D434E3DBC2B93BEFEE1595CF38027C636EDD94F4F4BE2A166C6B99A461217F4A16C7BDB665766EB11C128E462339DB4E5354"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http.Resilience",
+      "version": "10.11.1",
+      "description": "Resilience mechanisms for HttpClient.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5C88502ABD4F08E47938295F8C4BF896F94C89F3B2B823AE923099771C58BF40F81D41C2E941091A64CF06B375B3AC79A053028370779F2B74757DDC538654E3"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Http.Resilience",
+      "version": "11.1.0",
+      "description": "Resilience mechanisms for HttpClient.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "BF1B662EF999A6D215B12A98F927A8065157BFF4056379031D00C52689FAB7719E76E8F32E6D3420C88859CF5CF7A8553DC5B07AD67A342B0E74740D5BD33F5A"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging",
+      "version": "10.0.16",
+      "description": "Logging infrastructure default implementation for Microsoft.Extensions.Logging.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6E899D2D354510790F4913976E082720638FD6929D964522D644CF274C17E4BBCF15F33F39BC093A15997536A59188C408AF3DFC3FA34F9281F87ED41608A178"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging",
+      "version": "11.0.1",
+      "description": "Logging infrastructure default implementation for Microsoft.Extensions.Logging.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "BB45A5088F2BFC7E39130CF532C6A8D833C79CF2F58172ABF992D401A0296B870193CA8B34FBBC731FDD30894B09043B36D4539BA5C159A3BF77DED1505C0484"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Abstractions",
+      "version": "10.0.16",
+      "description": "Logging abstractions for Microsoft.Extensions.Logging.\n\nCommonly Used Types:\nMicrosoft.Extensions.Logging.ILogger\nMicrosoft.Extensions.Logging.ILoggerFactory\nMicrosoft.Extensions.Logging.ILogger\u003CTCategoryName\u003E\nMicrosoft.Extensions.Logging.LogLevel\nMicrosoft.Extensions.Logging.Logger\u003CT\u003E\nMicrosoft.Extensions.Logging.LoggerMessage\nMicrosoft.Extensions.Logging.Abstractions.NullLogger",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "FBE1CDFAB9F1CB2407E68509B3A60515B4A5F1AFBDE33291717567B8C9B6D9402AB43BC58FE2B2D5299B8AAF21F6F805AC640F620C1A2B7069F8BBBD589CED17"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Configuration",
+      "version": "10.0.13",
+      "description": "Configuration support for Microsoft.Extensions.Logging.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "BBACA3FB75ECB1CB85295EE7262EF6D33EF189A215E4A4EE5056DB3C897EC599CAA01EE6AA2DBADDD9D7A55EACDD559A9B7CAB7447393FACE9F25F47866F45DB"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Logging.Configuration",
+      "version": "11.0.1",
+      "description": "Configuration support for Microsoft.Extensions.Logging.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "AEDC7A8FE071AC274361FA785959E80547B0AE34CC2F94CB15E9C7791B113818A64D2434C0295F9971DD746498F263690BC3F6AF2B13B262664657F039F7C9BC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.ObjectPool",
+      "version": "10.0.13",
+      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/4099f83977f4d29604a9aeb971fb0a7bc1d5f699",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7275DA296F751983C094004BF1B580774B71C18E1AB154A6D8C3A9E202F2C87E8CDC30BD0E936BC91D5CE1135D2E9AEEB620FA59210754DB681F2771F7A5EA56"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.ObjectPool",
+      "version": "11.0.1",
+      "description": "A simple object pool implementation.\n\nThis package was built from the source code at https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1FFED41873FF509CE7D94DD1807C5845C1E89205356E8B5BB2D88E5563F7264CBD076BF53A1D8AD977B2F1CE964D6CD97C3918E6FC23C722C486F206F2906714"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://asp.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Options",
+      "version": "10.0.16",
+      "description": "Provides a strongly typed way of specifying and accessing settings using dependency injection.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "C4DDD33BF03E5C21A5BC527DBEEB684366D3127F0EACE4CDA066E5422E57E3BACAE0853A36C0E0D78CD0369D42A2167A450CC89A36A088BB56E09C913D3692A5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
+      "version": "10.0.16",
+      "description": "Provides additional configuration specific functionality related to Options.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1BB29B5EEEA84612CECAA7334B2CACEE5ABFDD98FD3D4294CC600CD17279A4017A49AF2496193EEDAC905302F1B27E7BE7062AFB0F436C10550EC7C291FBCBB9"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
+      "version": "11.0.1",
+      "description": "Provides additional configuration specific functionality related to Options.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "CA593AD652C35668E666A83BCB645C81D8BC12BE6ADE588799F01DF923DED4531304A4E8F9B774573B5811E4BBDF903819C791DEA4E6467482B02FE54CE8E388"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Primitives",
+      "version": "10.0.16",
+      "description": "Primitives shared by framework extensions. Commonly used types include:\n\nCommonly Used Types:\nMicrosoft.Extensions.Primitives.IChangeToken\nMicrosoft.Extensions.Primitives.StringValues\nMicrosoft.Extensions.Primitives.StringSegment",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "62FE8FA2C8D920745AF959F0753A32CADD242B20D5A29177BCAF1682C0BE2E2D436B88C5BE59491A43DBF67C33FC779E8EED85B111C8BD8AFB022E81680A8075"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Resilience",
+      "version": "10.11.1",
+      "description": "Extensions to the Polly libraries to enrich telemetry with metadata and exception summaries.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6B7E582B2A103AA526CB10B097AE750DE45B349914C39A5A07247E98A5586DFB766C09A67E3218AC800CE9889FCB35933C0237065FF692ECE67A185F65A56554"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Resilience",
+      "version": "11.1.0",
+      "description": "Extensions to the Polly libraries to enrich telemetry with metadata and exception summaries.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9416A5B3A8E3D22CE1D0FB974DDDA47B73A7083F3C9A77030A315EEDE1851ADD6A275305E1553345037CBCF685DEF0CA320279B4D58ECBB8C04F5D4DAB601ABC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Telemetry",
+      "version": "10.11.1",
+      "description": "Provides canonical implementations of telemetry abstractions.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "816677A82BB7369AE74C3F1DD18906CF224B09D2A06B0035376935A1C086D66D3895DD54BE1030ABBDAFCA825A47AD55494F2109444B0E5EEDC976A86E9E4A2B"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Telemetry",
+      "version": "11.1.0",
+      "description": "Provides canonical implementations of telemetry abstractions.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "84C02D5DACCC26911CB57F7BD73D3B35B67AE1855BFB0F81B15DE0E9D35380876CB1B8DCA0C0A621073F57338A654CCCE2B4C71A8341728B1DFDA9DF20543CFB"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Telemetry.Abstractions",
+      "version": "10.11.1",
+      "description": "Common abstractions for high-level telemetry primitives.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "717BC06C46B7BE3BDA57DD62E9FB607E3F8476582334A2A4A3BD33ED63BC615A4EE3A82B76E24AA063060F0097D90F3DDF02F7517CE3279CB65B699272321761"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Extensions.Telemetry.Abstractions",
+      "version": "11.1.0",
+      "description": "Common abstractions for high-level telemetry primitives.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "E26E875CF3CA83063C7DC256475C35381B522A677E28F79DD029D435E7903722ADED2A3AE3450C5936E95BAF846EF859083A66135C5C4753C1385BF5BCF46657"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/extensions",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Core@8.4.2",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Core",
+      "version": "8.4.2",
+      "description": "Polly.Core is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies such as Retry, Circuit Breaker, Hedging, Timeout, Chaos and Fallback in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "D622F23FC3F85879EFE408F3D5747C593F2A8E5922376266984DF585E0005411B68EC5B5B5E5879056554D73B6B2B673E70B88FF594953C72AA5F3DDDCE49500"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024, App vNext",
+      "purl": "pkg:nuget/Polly.Core@8.4.2",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Core@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Core",
+      "version": "8.7.0",
+      "description": "Polly.Core is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies such as Retry, Circuit Breaker, Hedging, Timeout, Chaos and Fallback in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DC659A8724E58FFA891EC5125BA22491584D26EAE78C43CF891AD90087FBE2B98CDBF01F9DC6FAA2A5A2E174BC512A0C858A10EB4581F84B382960515E08E435"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.Core@8.7.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Extensions@8.4.2",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Extensions",
+      "version": "8.4.2",
+      "description": "Polly.Extensions adds support for dependency injection and telemetry for the Polly.Core library.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "046EA47A2D814D4D2F7988AB9BCE2D44223C144AB6E19A3D25EC5677353EA05C9829440F917C8A09FCB28308133B3E0A5F3C5E1D33DED47BCE1A1B9042639A41"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024, App vNext",
+      "purl": "pkg:nuget/Polly.Extensions@8.4.2",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.Extensions@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.Extensions",
+      "version": "8.7.0",
+      "description": "Polly.Extensions adds support for dependency injection and telemetry for the Polly.Core library.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2B6023B931BFC348E15058E628DF02485D10C666851B180DEDEA0A615782E4FBCC54C0B973FEBCDAB91EF8C38E0C980AB10FD6A184C1FE2D25466D63273E344E"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.Extensions@8.7.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.RateLimiting@8.4.2",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.RateLimiting",
+      "version": "8.4.2",
+      "description": "Polly.RateLimiting is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies using a Rate Limiter in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "E803277F02B5236E636F724CA6470791F5849470384B5FA608D9908175532595FE0324B16AC577BFCC42C047951D265A94033A630BF444CE74A37F2B2DAD028A"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2024, App vNext",
+      "purl": "pkg:nuget/Polly.RateLimiting@8.4.2",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Polly.RateLimiting@8.7.0",
+      "authors": [
+        {
+          "name": "Michael Wolfenden, App vNext"
+        }
+      ],
+      "name": "Polly.RateLimiting",
+      "version": "8.7.0",
+      "description": "Polly.RateLimiting is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies using a Rate Limiter in a fluent and thread-safe manner.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "DBDEE329EA7CA5EF738A311E5562011BFD9289F3767A8C188D83ED05C25EFE3C8D2998AEF4A6D5F5864838A8CFD8C64EB104C9369391DF53027AC49ED8C23758"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2015-2026, App vNext",
+      "purl": "pkg:nuget/Polly.RateLimiting@8.7.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/App-vNext/Polly",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Roslynator.Analyzers@5.1.1",
+      "authors": [
+        {
+          "name": "Josef Pihrt"
+        }
+      ],
+      "name": "Roslynator.Analyzers",
+      "version": "5.1.1",
+      "description": "A collection of 200\u002B analyzers for C#, powered by Roslyn.",
+      "scope": "excluded",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "C44782801289196462AD546F100F77ADAFDC545674EBE8F1785765B46E0998A72858BE283DBD19AAD441167C1EC2DEB10DB21E386FFF5127246E8931D215C5F5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2016-2023 Josef Pihrt",
+      "purl": "pkg:nuget/Roslynator.Analyzers@5.1.1",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/roslynator",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/roslynator.git",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.IO.Hashing@8.0.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "System.IO.Hashing",
+      "version": "8.0.0",
+      "description": "Provides non-cryptographic hash algorithms, such as CRC-32.\n\nCommonly Used Types:\nSystem.IO.Hashing.Crc32\nSystem.IO.Hashing.XxHash32",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "842B1DFF4B1DCB484689F244A93B1F65FA94DA7082D11736A65080E669353CDD6A95CA18214B9A79C94B635FE8CEC13057B0DBF0D6B8D67A4A79AACA5C7534EC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/System.IO.Hashing@8.0.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/runtime",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.Threading.RateLimiting@8.0.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "System.Threading.RateLimiting",
+      "version": "8.0.0",
+      "description": "APIs to help manage rate limiting.\n\nCommonly Used Types:\nSystem.Threading.RateLimiting.RateLimiter\nSystem.Threading.RateLimiting.ConcurrencyLimiter\nSystem.Threading.RateLimiting.TokenBucketRateLimiter\nSystem.Threading.RateLimiting.RateLimitLease",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8B1870CFC2509B59FEEAA7FC5B36CC31F841013E752AAD14FFBD581A14766C6C839C31117466E6405E80F070F0A64A7E9ED5627BCDF6622CFDC663ECEB738F28"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/System.Threading.RateLimiting@8.0.0",
+      "externalReferences": [
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/runtime",
+          "type": "vcs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Yarp.ReverseProxy@2.3.0",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Yarp.ReverseProxy",
+      "version": "2.3.0",
+      "description": "Reverse proxy toolkit for building fast proxy servers in .NET using the infrastructure from ASP.NET and .NET",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "CD41823EF5AABD4D8A7A544D36087CA825756BBD139CE843B0A5FCF1C2B052DF9FD2BB3F4E33699F98921CFEA7B714D9CBE9D5974F2CCCA8B339C2089A75F1EC"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Yarp.ReverseProxy@2.3.0",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/yarp",
+          "type": "website"
+        },
+        {
+          "url": "https://github.com/dotnet/yarp",
+          "type": "vcs"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "CredProx.AI@0.24.0",
+      "dependsOn": [
+        "pkg:nuget/Meziantou.Analyzer@3.0.367",
+        "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
+        "pkg:nuget/Roslynator.Analyzers@5.1.1",
+        "pkg:nuget/Yarp.ReverseProxy@2.3.0",
+        "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Meziantou.Analyzer@3.0.367",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.DependencyInjection@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.Abstractions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@10.0.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.FileProviders.Physical@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@10.0.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Hosting.Abstractions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.FileProviders.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Compliance.Redaction@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http.Resilience@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Http.Diagnostics@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Http@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Logging@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Binder@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Logging@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Logging@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Configuration.Binder@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Configuration.Binder@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Primitives@10.0.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Diagnostics@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
+        "pkg:nuget/Polly.Extensions@8.4.2",
+        "pkg:nuget/Polly.RateLimiting@8.4.2"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Resilience@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Diagnostics@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Diagnostics.ExceptionSummarization@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.Options.ConfigurationExtensions@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
+        "pkg:nuget/Polly.Extensions@8.7.0",
+        "pkg:nuget/Polly.RateLimiting@8.7.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Compliance.Abstractions@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@10.11.1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@10.11.1",
+        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@10.0.13",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@10.11.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.Extensions.Telemetry@11.1.0",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.AmbientMetadata.Application@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.DependencyInjection.AutoActivation@11.1.0",
+        "pkg:nuget/Microsoft.Extensions.Logging.Configuration@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.ObjectPool@11.0.1",
+        "pkg:nuget/Microsoft.Extensions.Telemetry.Abstractions@11.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Polly.Core@8.4.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Polly.Core@8.7.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Polly.Extensions@8.4.2",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Extensions.Logging.Abstractions@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Options@10.0.16",
+        "pkg:nuget/Polly.Core@8.4.2"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Polly.Extensions@8.7.0",
+      "dependsOn": [
+        "pkg:nuget/Polly.Core@8.7.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Polly.RateLimiting@8.4.2",
+      "dependsOn": [
+        "pkg:nuget/Polly.Core@8.4.2",
+        "pkg:nuget/System.Threading.RateLimiting@8.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Polly.RateLimiting@8.7.0",
+      "dependsOn": [
+        "pkg:nuget/Polly.Core@8.7.0",
+        "pkg:nuget/System.Threading.RateLimiting@8.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Roslynator.Analyzers@5.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/System.IO.Hashing@8.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/System.Threading.RateLimiting@8.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Yarp.ReverseProxy@2.3.0",
+      "dependsOn": [
+        "pkg:nuget/System.IO.Hashing@8.0.0"
+      ]
+    }
+  ]
+}

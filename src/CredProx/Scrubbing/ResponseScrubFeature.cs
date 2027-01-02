@@ -107,12 +107,19 @@ public sealed class ResponseScrubFeature : IResponseFeature
         // this moment. The response-trailers transform that CredProxTransformProvider
         // adds scrubs them, at YARP's final response step: after the values exist
         // before the caller's copy.
-        if (ScrubHeaders(response.Headers, secrets.Values)
-            || (response.Content is not null && ScrubHeaders(response.Content.Headers, secrets.Values)))
+        var headerRedactions = ScrubHeaders(response.Headers, secrets.Values);
+        if (response.Content is not null)
+        {
+            headerRedactions += ScrubHeaders(response.Content.Headers, secrets.Values);
+        }
+
+        if (headerRedactions > 0)
         {
             _logger.LogWarning(
                 "The upstream response carried the request's injected credential in a response header; "
                 + "the caller received a scrubbed copy.");
+            var (route, credential) = Tags(context, secrets);
+            CredProxDiagnostics.RecordRedaction(route, credential);
         }
 
         if (response.Content is { } content)
@@ -120,6 +127,16 @@ public sealed class ResponseScrubFeature : IResponseFeature
             await ScrubBodyAsync(context, state, response, content, secrets.Values, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    // The bounded tags for a redaction: the route id and the credential's registry name
+    // (never its value). Shared by the header, body and trailer counting sites.
+    internal static (string Route, string Credential) Tags(HttpContext context, CredProxInjectedSecrets secrets)
+    {
+        var route = context.Features.Get<Yarp.ReverseProxy.Model.IReverseProxyFeature>()
+            ?.Route?.Config?.RouteId ?? "none";
+        var credential = secrets.Names.Count > 0 ? secrets.Names[0] : "unknown";
+        return (route, credential);
     }
 
     private async Task ScrubBodyAsync(
@@ -186,9 +203,16 @@ public sealed class ResponseScrubFeature : IResponseFeature
         // Event-streams scrub per event so streaming latency survives: the
         // byte-stream hold-back would otherwise delay every event by the longest
         // secret's look-ahead.
-        Stream scrubbed = ResponseBodies.IsEventStream(content.Headers.ContentType)
+        PooledScrubbingStream scrubbed = ResponseBodies.IsEventStream(content.Headers.ContentType)
             ? new EventScrubbingStream(decoded, secrets)
             : new ScrubbingStream(decoded, secrets, ResponseBodies.EchoEscapingOf(content.Headers.ContentType));
+
+        // Body redactions are counted as the bytes stream, tagged by route and the
+        // credential's name — never by value. The secrets feature (names and values)
+        // is the per-request record, not the value list this method carries.
+        var (redactionRoute, redactionCredential) = Tags(
+            context, context.Features.Get<CredProxInjectedSecrets>()!);
+        scrubbed.OnRedactions = count => CredProxDiagnostics.RecordRedaction(redactionRoute, redactionCredential);
         var replacement = new StreamContent(scrubbed);
 
         // Carry the content headers over — the old framing described bytes that no
@@ -494,12 +518,13 @@ public sealed class ResponseScrubFeature : IResponseFeature
     /// the redaction marker, rebuilding the header in place. Returns whether anything
     /// changed. Values are matched case-sensitively (credentials are case-sensitive).
     /// </summary>
-    internal static bool ScrubHeaders(HttpHeaders headers, IReadOnlyList<string> secrets)
+    internal static int ScrubHeaders(HttpHeaders headers, IReadOnlyList<string> secrets)
     {
         ArgumentNullException.ThrowIfNull(headers);
         ArgumentNullException.ThrowIfNull(secrets);
 
         List<KeyValuePair<string, List<string>>>? changed = null;
+        var redactions = 0;
         foreach (var (name, values) in headers)
         {
             var valueList = values as IList<string> ?? values.ToList();
@@ -528,6 +553,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
                 }
 
                 replacements[i] = updated;
+                redactions++;
             }
 
             if (replacements is not null)
@@ -538,7 +564,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
         if (changed is null)
         {
-            return false;
+            return 0;
         }
 
         foreach (var (name, replacements) in changed)
@@ -550,7 +576,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
             }
         }
 
-        return true;
+        return redactions;
     }
 
     /// <summary>
@@ -560,13 +586,14 @@ public sealed class ResponseScrubFeature : IResponseFeature
     /// replace values; nothing is added or removed, and no name disappears.
     /// Returns whether anything changed.
     /// </summary>
-    internal static bool ScrubTrailers(
+    internal static int ScrubTrailers(
         Microsoft.AspNetCore.Http.IHeaderDictionary trailers, IReadOnlyList<string> secrets)
     {
         ArgumentNullException.ThrowIfNull(trailers);
         ArgumentNullException.ThrowIfNull(secrets);
 
         List<KeyValuePair<string, string[]>>? changed = null;
+        var redactions = 0;
         foreach (var (name, values) in trailers)
         {
             var valueArray = values.ToArray();
@@ -587,6 +614,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
                 replacements ??= (string[])valueArray.Clone();
                 replacements[i] = updated;
+                redactions++;
             }
 
             if (replacements is not null)
@@ -597,7 +625,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
 
         if (changed is null)
         {
-            return false;
+            return 0;
         }
 
         foreach (var (name, replacements) in changed)
@@ -605,7 +633,7 @@ public sealed class ResponseScrubFeature : IResponseFeature
             trailers[name] = replacements;
         }
 
-        return true;
+        return redactions;
     }
 
     private static string ScrubValue(string value, IReadOnlyList<string> secrets)

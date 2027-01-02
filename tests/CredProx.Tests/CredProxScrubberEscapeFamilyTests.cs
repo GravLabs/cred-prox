@@ -28,7 +28,7 @@ public sealed class CredProxScrubberEscapeFamilyTests
         string pending, int emitLength, params string[] secrets)
     {
         var pool = new CountingPool();
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatchEscaped(
+        var (batch, batchLength, consumedThrough, _) = SecretScrubber.ScrubBatchEscaped(
             Encoding.UTF8.GetBytes(pending),
             emitLength,
             SecretScrubber.CompilePatterns(secrets),

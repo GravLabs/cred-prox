@@ -22,6 +22,9 @@
          from the same feed at the same version. SoakHostCredentialPackagePinTests pins that
          every Type the config names has its reference and its registration here. -->
     <PackageReference Include="CredProx.Identity" Version="$(Version)" />
+    <!-- The soak config opts routes into token metering with the CredProx.AI.Usage
+         route key; the readers that serve it ship in CredProx.AI at the same version. -->
+    <PackageReference Include="CredProx.AI" Version="$(Version)" />
     <!-- The soak config admits callers by key (CredProx:Callers + the X-CredProx-Key
          header CallerKeyOptions defaults to, sent by k6/soak.js): caller keys ride the
          core entry from 0.15, exactly like a real enforcing host. The pin test keeps

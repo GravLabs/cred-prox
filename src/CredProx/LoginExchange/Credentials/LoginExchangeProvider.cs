@@ -72,7 +72,9 @@ public sealed class LoginExchangeProvider : ICredentialProvider<LoginExchangeOpt
         var endpoint = await ExpandAsync(options.LoginEndpoint, partition, secrets, cancellationToken)
             .ConfigureAwait(false);
 
-        var request = new HttpRequestMessage(ResolveMethod(options.Method), endpoint);
+        // Disposed here as well as inside SendAsync: HttpRequestMessage.Dispose is
+        // idempotent, and the using makes the ownership visible to the analyzer.
+        using var request = new HttpRequestMessage(ResolveMethod(options.Method), endpoint);
 
         if (options.Basic is { } basic)
         {

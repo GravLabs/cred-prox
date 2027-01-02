@@ -457,7 +457,6 @@ public sealed class ConfigKeyValidationTests
             ["CredProx:Errors:MaxNormalisedBodyBytes"] = "16384",
             ["CredProx:Health:enabled"] = "false",
             ["CredProx:KillSwitch:Clusters:0"] = "dest",
-            ["CredProx:Presets:acme:TokenEndpoint"] = "https://id.acme.example/token",
             ["CredProx:Resilience:MaxRetries"] = "2",
             ["CredProx:Scrubbing:Enabled"] = "false",
             ["CredProx:Secrets:k"] = "v",
@@ -474,8 +473,8 @@ public sealed class ConfigKeyValidationTests
     [Fact]
     public void TypeKeyAtOptionsSectionRoot_IsUnknown_OnlyCredentialsOwnIt()
     {
-        // The startup wrapper validates a section without the credential-only Type/Preset
-        // keys: Type at the Throttling root is a stray key, not the credential discriminator.
+        // The startup wrapper validates a section without the credential-only Type
+        // key: Type at the Throttling root is a stray key, not the credential discriminator.
         var ex = Assert.Throws<OptionsValidationException>(
             () => new ServiceCollection().AddCredProxThrottling(Root(new()
             {
@@ -514,17 +513,17 @@ public sealed class ConfigKeyValidationTests
     }
 
     [Fact]
-    public void PresetKeyInsideClusterEntry_IsUnknown()
+    public void TypeKeyInsideClusterEntry_IsUnknown()
     {
         // A dictionary entry is validated against the value type alone: the credential-only
         // keys are not allowed a third level down either.
         var ex = Assert.Throws<OptionsValidationException>(
             () => new ServiceCollection().AddCredProxThrottling(Root(new()
             {
-                ["CredProx:Throttling:Clusters:vendor:Preset"] = "x",
+                ["CredProx:Throttling:Clusters:vendor:Type"] = "x",
             })));
 
-        Assert.Contains("Clusters:vendor:Preset", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("Clusters:vendor:Type", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

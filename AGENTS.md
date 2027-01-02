@@ -7,7 +7,7 @@ repository's own map.
 ## What this is
 
 CredProx is a .NET library and reverse-proxy layer: six packages (CredProx,
-CredProx.Abstractions, CredProx.Azure, CredProx.Identity, CredProx.Operations,
+CredProx.Abstractions, CredProx.AI, CredProx.Azure, CredProx.Identity, CredProx.Operations,
 CredProx.Testing) built from the projects under `src/`. It targets net10.0 and
 net11.0; nothing runs on net8.0.
 
@@ -16,6 +16,7 @@ net11.0; nothing runs on net8.0.
 - `src/` — the six projects. `CredProx` is the proxy core; `CredProx.Abstractions`
   the interfaces; `CredProx.Identity` the credential types; `CredProx.Azure` the
   Azure credential; `CredProx.Operations` throttling, resilience, health, metering;
+  `CredProx.AI` usage readers, model allow-lists, key pools;
   `CredProx.Testing` the conformance suites.
 - `tests/` — the test projects: `CredProx.Tests` (the unit and integration tests for
   every source project), `CredProx.SecurityTests`, `CredProx.ConformanceTests`,

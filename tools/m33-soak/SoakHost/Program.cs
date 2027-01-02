@@ -72,7 +72,8 @@ if (!string.IsNullOrEmpty(kvStubBase))
 // AddOperations() arms those legs (config keys name a live ClusterId (vendor)).
 builder.Services.AddCredProx(builder.Configuration)
     .AddIdentity()
-    .AddOperations();
+    .AddOperations()
+    .AddAi();
 builder.Services.AddRouting();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))

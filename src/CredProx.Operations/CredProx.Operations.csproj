@@ -25,6 +25,7 @@
     <!-- The fuzz targets probe the metering readers' internal gates
          directly (same shape as the core's CredProx.Fuzz grant). -->
     <InternalsVisibleTo Include="CredProx.Fuzz" />
+    <!-- The AI package's usage readers report through the metering diagnostics. -->
   </ItemGroup>
 
   <PropertyGroup>

@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
+using CredProx.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Yarp.ReverseProxy.Model;
 
 namespace CredProx;
@@ -155,6 +157,14 @@ public sealed class CredProxRequestState
     public HttpResponseMessage? ProxyResponse { get; internal set; }
 
     /// <summary>
+    /// The opaque selection the credential provider recorded for this request (see
+    /// <see cref="Abstractions.CredentialRequestContext.ProviderSelection"/>), carried from
+    /// the attach step to the response features. <see langword="null"/> when the provider
+    /// recorded nothing.
+    /// </summary>
+    public object? ProviderSelection { get; internal set; }
+
+    /// <summary>
     /// Set by a destination feature to override the outbound address prefix for this
     /// request; applied to the transform context after the pipeline runs.
     /// </summary>
@@ -223,6 +233,12 @@ public sealed class CredProxRequestState
     public bool IsAborted { get; private set; }
 
     /// <summary>
+    /// The name of the credential the attach feature placed on the request; <see langword="null"/>
+    /// until it runs. Never a secret value — the credential's registry name.
+    /// </summary>
+    internal string? AttachedCredential { get; set; }
+
+    /// <summary>
     /// Short-circuits the request with a <c>application/problem+json</c> response carrying
     /// the CredProx error code. The response is written immediately; the pipeline
     /// stops after this feature returns.
@@ -246,6 +262,7 @@ public sealed class CredProxRequestState
         }
 
         IsAborted = true;
+        RecordRefusal(code);
         return CredProxProblemResponses.WriteAsync(
             HttpContext.Response, statusCode, code, title, default, retryAfter);
     }
@@ -272,9 +289,35 @@ public sealed class CredProxRequestState
         }
 
         IsAborted = true;
+        RecordRefusal(code);
         return CredProxProblemResponses.WriteAsync(
             HttpContext.Response, statusCode, code, title, default, null, extensions);
     }
+
+    // The one place every CredProx problem response passes through: the refusal counter,
+    // the once-at-Information log line and the activity tags all hang off here, so no
+    // feature adds its own. Route and caller are bounded (registry ids, "anonymous");
+    // the log carries no request values beyond them.
+    private void RecordRefusal(string code)
+    {
+        var route = HttpContext.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId ?? "none";
+        var caller = HttpContext.User.FindFirst(CallerIdentity.CallerClaimType)?.Value ?? "anonymous";
+
+        CredProxDiagnostics.RecordRefused(code, route, caller);
+        CredProxDiagnostics.EnrichActivity(
+            route, caller, AttachedCredential, Destination?.Name, "refused", code);
+
+        // Hand-built contexts (unit tests) carry no service provider; the log line is
+        // best-effort there and never the reason an abort fails.
+        (HttpContext.RequestServices as IServiceProvider)
+            ?.GetService<ILogger<CredProxRequestState>>()
+            ?.LogInformation(
+                RefusalEventId,
+                "Request refused with {Code} on route {Route} for caller {Caller}.",
+                code, route, caller);
+    }
+
+    private static readonly EventId RefusalEventId = new(7001, "CredProxRefused");
 
     /// <summary>
     /// Copies the content through <see cref="HttpContent.CopyToAsync(Stream, CancellationToken)"/> —

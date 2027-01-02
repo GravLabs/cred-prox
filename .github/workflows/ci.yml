@@ -8,7 +8,7 @@ permissions:
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   pull_request:
 
 jobs:
@@ -40,6 +40,7 @@ jobs:
           dotnet pack src/CredProx.Azure        -c Release -o artifacts/packages
           dotnet pack src/CredProx.Operations -c Release -o artifacts/packages
           dotnet pack src/CredProx.Testing -c Release -o artifacts/packages
+          dotnet pack src/CredProx.AI       -c Release -o artifacts/packages
 
       # Runs after the local feed is populated: the solution includes the examples,
       # whose CredProx PackageReference only resolves from that feed (no public feed
@@ -248,6 +249,7 @@ jobs:
           dotnet pack src/CredProx.Azure        -c Release -o artifacts/packages
           dotnet pack src/CredProx.Operations -c Release -o artifacts/packages
           dotnet pack src/CredProx.Testing -c Release -o artifacts/packages
+          dotnet pack src/CredProx.AI       -c Release -o artifacts/packages
 
       - name: Build all examples (Release, against the packages)
         run: |
@@ -440,7 +442,7 @@ jobs:
       - name: Pack packages to the local feed (with API compatibility)
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing') {
+          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing', 'CredProx.AI') {
             dotnet pack "src/$project" -c Release -o artifacts/packages
           }
 
@@ -484,6 +486,9 @@ jobs:
   # Free analysis toolchain: every action below is pinned by commit SHA.
   scorecard:
     name: OpenSSF Scorecard
+    # The action supports only the default branch; on a ci/** push it fails with
+    # "Only the default branch main is supported", so it runs on main alone.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -498,7 +503,7 @@ jobs:
         with:
           results_file: scorecard.sarif
           results_format: sarif
-          publish_results: true
+          publish_results: ${{ github.ref == 'refs/heads/main' }}
       - name: Upload the Scorecard artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -552,7 +557,7 @@ jobs:
       - name: Pack packages to the local feed
         shell: pwsh
         run: |
-          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing') {
+          foreach ($project in 'CredProx.Abstractions', 'CredProx', 'CredProx.Identity', 'CredProx.Azure', 'CredProx.Operations', 'CredProx.Testing', 'CredProx.AI') {
             dotnet pack "src/$project" -c Release -o artifacts/packages
           }
       - name: Build the QuickStart host

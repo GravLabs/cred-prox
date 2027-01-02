@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:f2cc2187-1bfa-4e9f-a0d9-654658a4deac",
+  "serialNumber": "urn:uuid:6d104a5a-65f4-4af3-b814-6a223476f625",
   "version": 1,
   "metadata": {
-    "timestamp": "2027-01-01T02:56:02Z",
+    "timestamp": "2027-01-02T02:25:41Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Azure@0.23.0",
+      "bom-ref": "CredProx.Azure@0.24.0",
       "name": "CredProx.Azure",
-      "version": "0.23.0"
+      "version": "0.24.0"
     }
   },
   "components": [
@@ -1552,7 +1552,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Azure@0.23.0",
+      "ref": "CredProx.Azure@0.24.0",
       "dependsOn": [
         "pkg:nuget/Azure.Core@1.65.1",
         "pkg:nuget/Meziantou.Analyzer@3.0.367",

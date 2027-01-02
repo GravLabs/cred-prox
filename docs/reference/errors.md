@@ -20,10 +20,12 @@ raised by the proxy itself and its status is fixed.
 | `credprox.inbound_token_invalid` | 401 | The inbound token was rejected. | The inbound token is expired, malformed or fails its signature or audience check. | Obtain a fresh token and retry. |
 | `credprox.method_override` | 403 | The request carries a `_method` override. | On a credentialed route the operation allow-list judges the request line, so a `_method` parameter in the query or in an inspectable form body is refused instead of travelling to the vendor. | Send the operation on the request line; the `_method` override is not honoured on credentialed routes. |
 | `credprox.operation_not_allowed` | 403 | The caller is not allowed this operation. | The operation is not in the caller's operation allow-list, or the partition source rejected it as forbidden. | Add the operation to the caller's allow-list, or send an allowed partition value. |
+| `credprox.model_not_allowed` | 403 | The caller is not allowed this model. | The model the request names is not on the caller's `CredProxAI:Models` list, the caller has no list while `UnlistedCallers` refuses, or the body could not be read with certainty (oversized, unparseable, non-JSON, compressed, duplicated `model` key, no model). | Add the model to the caller's list, or send a body the allow-list can read. |
 | `credprox.partition_not_allowed` | 400 | The requested partition is not allowed. | The partition value is missing or not among the values the partition source allows. | Send a partition value the source accepts. |
 | `credprox.canonical_ambiguous` | 422 | A signed request component carries the configured HMAC separator; the signature would be ambiguous. | A method, header, path or query value used in the canonical string contains the separator character. | Change the separator or the offending value so the canonical string is unambiguous. |
 | `credprox.body_too_large_to_sign` | 413 | The request body is too large to sign. | The request body exceeds the configured maximum body size for HMAC signing. | Reduce the body, or raise the signing body limit if the larger body is intended. |
 | `credprox.credential_unavailable` | 502 | The outbound credential could not be obtained. | The credential provider failed: the secret is missing, the vendor refused, or the token fetch errored. | Check the credential's secret reference and the vendor's availability; the credential's own logs name the failure. |
+| `credprox.key_pool_cooled` | 429 | Every key in the pool is cooling down. | A `KeyPool` credential's keys were all cooled by vendor `429` answers; the request was answered without a vendor call, with the shortest remaining `Retry-After`. | Wait out the `Retry-After`, or widen the pool / raise the vendor's rate for this credential. |
 | `credprox.upstream_unavailable` | 503 | The circuit breaker for this upstream is open. Try again later. | The upstream failed enough within the sampling window to open the circuit. | Wait for the break duration to elapse and the circuit to half-open; fix the upstream if it keeps failing. |
 | `credprox.upstream_timeout` | 504 | The upstream did not respond within the attempt timeout. | The upstream exceeded the configured attempt timeout. | Retry; raise the attempt timeout if the upstream is legitimately slower. |
 | `credprox.response_uninspectable` | vendor status (502 when the vendor answered under 400) | The upstream response was withheld. | The response could not be scrubbed or inspected (for example an unbuffered or oversized body where inspection is required). | Retry; if it persists, the response shape needs a scrubbing rule or a larger inspection buffer. |
@@ -52,3 +54,8 @@ A problem body looks like this:
 - A throttling refusal also carries a `Retry-After` header in seconds.
 - `credprox.vendor_error` additionally carries `vendor_detail` with the vendor's own
   error payload, preserved as it arrived.
+
+Plugin-supplied codes: a credential provider's `CredentialRefusalException` may carry its
+own `credprox.*` code. The code must match the shipped shape — the `credprox.` prefix
+followed by lowercase letters, digits and underscores — or the response falls back to
+`credprox.credential_unavailable`; a status outside 4xx/5xx does the same.

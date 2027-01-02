@@ -52,6 +52,52 @@ internal static class ProxyMetadataRules
         }
     }
 
+    /// <summary>
+    /// Checks a route's metadata for keys under the <c>CredProx.</c> prefix that no
+    /// registered feature claims. By default each unclaimed key warns once, naming the
+    /// route and the key and suggesting the likely package when the key's prefix matches a
+    /// first-party package name; under <c>Refuse</c> the same message fails the load.
+    /// Keys outside the prefix belong to YARP or the host and are never touched.
+    /// </summary>
+    public static void CheckRouteMetadataClaims(
+        RouteConfig route,
+        IReadOnlySet<string> claimed,
+        bool refuse,
+        Action<string> error,
+        Action<string> warn)
+    {
+        if (route.Metadata is not { } metadata)
+        {
+            return;
+        }
+
+        foreach (var key in metadata.Keys)
+        {
+            if (!key.StartsWith("CredProx.", StringComparison.OrdinalIgnoreCase) || claimed.Contains(key))
+            {
+                continue;
+            }
+
+            var message =
+                $"Route '{route.RouteId}' carries route metadata key '{key}' that no registered CredProx feature claims."
+                + Suggestion(key);
+            if (refuse)
+            {
+                error(message);
+            }
+            else
+            {
+                warn(message);
+            }
+        }
+    }
+
+    /// <summary>The likely package for a key whose prefix matches a first-party package.</summary>
+    private static string? Suggestion(string key) =>
+        key.StartsWith("CredProx.AI.", StringComparison.OrdinalIgnoreCase)
+            ? " The CredProx.AI package claims the AI keys; call AddAi() to claim them."
+            : null;
+
     /// <summary>Checks a cluster's <c>CredProx.Connection</c> reference.</summary>
     public static void CheckCluster(
         ClusterConfig cluster,

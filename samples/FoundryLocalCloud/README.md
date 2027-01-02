@@ -19,7 +19,7 @@ reach it. In the shipped config `local-app` names only the local route and `dual
 names both — that difference is the entire mechanism.
 
 Token metering works per route too: each route names its usage format
-(`CredProx.Metering.Usage: openai` on the local route, `anthropic` on the cloud route),
+(`CredProx.AI.Usage: openai` on the local route, `anthropic` on the cloud route),
 so one meter carries both vendors' token counts, tagged with the caller. Like the
 FoundryLocalGateway sample: a streamed OpenAI-format call is metered only when the
 caller sends `stream_options.include_usage`, because CredProx never rewrites request

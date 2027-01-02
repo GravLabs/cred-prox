@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:92c9e1ae-6f5c-4866-aed4-22f58205981b",
+  "serialNumber": "urn:uuid:8cf6b18f-578e-4d17-8931-139d7b559ca7",
   "version": 1,
   "metadata": {
-    "timestamp": "2027-01-01T02:55:59Z",
+    "timestamp": "2027-01-02T02:25:40Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx.Abstractions@0.23.0",
+      "bom-ref": "CredProx.Abstractions@0.24.0",
       "name": "CredProx.Abstractions",
-      "version": "0.23.0"
+      "version": "0.24.0"
     }
   },
   "components": [
@@ -111,7 +111,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx.Abstractions@0.23.0",
+      "ref": "CredProx.Abstractions@0.24.0",
       "dependsOn": [
         "pkg:nuget/Meziantou.Analyzer@3.0.367",
         "pkg:nuget/Roslynator.Analyzers@5.1.1"

@@ -27,7 +27,7 @@ of a stored secret — Entra-first, but any OIDC issuer works the same way (ADR-
   (`github_meta`) deliberately is not, so the proxy answers 403 before connecting and the
   agent carries on with that refusal as a tool error — that is the admission demo.
 - The model route opts in to usage metering by naming its usage format
-  (`CredProx.Metering.Usage: "anthropic"`), so the provider's token counts are attributed
+  (`CredProx.AI.Usage: "anthropic"`), so the provider's token counts are attributed
   to the calling agent, not to whoever holds the key.
 
 `Program.cs` is the deployable host and nothing else: `AddCredProx(builder.Configuration)`
@@ -219,7 +219,7 @@ the final answer. No `MaxTokenAge` worry: the mint is fresh, and one older than
 | `CredProx:Destinations:<name>:Template` | The real upstream each route may reach — the guard's allow-list. A route no operation names is refused with 403 before a connection is made (the `meta` route exists to show exactly that). |
 | `CredProx:Credentials:<name>` | The model route's Anthropic key: `Type: StaticKey`, `Location: Header`, `Name: x-api-key`, `Secret: secret:anthropic-key`. CredProx attaches it outbound; the agent can neither read nor override it (an inbound `x-api-key` is stripped like the bearer). The route also SETS `anthropic-version: 2023-06-01` outbound — the agent sends no version header of its own, and an inbound one is replaced, not forwarded (both pinned by the AgentTokens smokes). |
 | `CredProx:Secrets:<name>` | The key's value. No committed value by design — supply the real one via your secret source (env `CredProx__Secrets__anthropic-key`, a vault provider, …); an unresolvable reference refuses startup, so a never-supplied key fails at once rather than on the first outbound call. The offline runs read a stub value from `appsettings.Development.json`. Never commit a live key. |
-| route metadata `CredProx.Metering.Usage: "anthropic"` | The opt-in: the value names the usage format; readers declaring it parse this route's provider usage numbers, counted onto the calling agent's meter. |
+| route metadata `CredProx.AI.Usage: "anthropic"` | The opt-in: the value names the usage format; readers declaring it parse this route's provider usage numbers, counted onto the calling agent's meter. |
 
 A caller that lists `TokenClientIds` but names no operation rule logs a startup warning —
 *this caller can never admit a token* — and starts anyway: the key path is unaffected, the

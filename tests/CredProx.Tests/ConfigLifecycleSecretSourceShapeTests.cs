@@ -106,7 +106,6 @@ public sealed class ConfigLifecycleSecretSourceShapeTests
             [],
             configuration,
             services.GetRequiredService<SecretReferenceValidator>(),
-            services.GetServices<IPresetSource>(),
             logger);
 
     [Fact]

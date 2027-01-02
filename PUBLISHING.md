@@ -13,7 +13,46 @@ machines declare as the `credprox` source (URL and push token) in their **user-l
 config, never in the repo tree. This runbook deliberately does not print the registry URL:
 resolve it from the `credprox` source on the publishing machine.
 
-Current state (2026-12-31): `0.22.0` is **published on nuget.org, on GitHub and on the
+Current state (2027-01-01): `0.23.0` is **published on nuget.org, on GitHub and on the
+registry**. A minor: connection upgrades now pass through with the request governance
+applied — caller authentication, the operation allow-list and the credential attach —
+and while response scrubbing is enabled the proxy refuses the upgrade with `403` and
+`credprox.upgrade_refused`; the audit stream closes a failed reload holding every
+reloading registry, a host started open enforcing the callers a live reload adds, the
+caller-token validation backchannel's redirect guard, configured claim-name lists
+replacing rather than extending the defaults, verbatim token client ids, scalar caller
+keys written as blocks refused at startup and on every rebind, the caller-key table
+built from the validated configuration snapshot, the token-exchange cache key carrying
+the inbound client and scopes, no cookie jar on the token clients, the refresh and
+resilience retry buffers inside the aggregate body bound, conservative default
+token-cache invalidation, the HMAC signature riding the scrubber, the credential-header
+rejection naming the header only, non-JSON vendor error bodies never parsed, and a
+`_method` override on a credentialed route answered `403 credprox.method_override`.
+CI gains a free analysis toolchain — OpenSSF Scorecard, an OSV dependency scan, a
+gitleaks secret scan of the full history, and a ZAP baseline scan against a running
+QuickStart host — and the library and test projects build with the full .NET security
+and reliability analyzers plus Meziantou.Analyzer and Roslynator, pinned build-only,
+every finding an error. APICompat against the published `0.22.0` shows no public API
+change (zero `CP000x` on both target frameworks). Tag `0.23.0` sits on the public
+commit `732584c` (tree identical to Gitea main `da6ed06`). `main` here is open at
+`0.23.1-dev`. Gates at the candidate: build 0W/0E on both frameworks; the trio
+3329/36/41 green on net10.0 and net11.0 (one Windows-only skip); coverage gate ok;
+smokes 169/169; pack 6/6 with 0 CP0 against `0.22.0`; doc checks 4/4. The bench gate
+against `baselines/0.22.0` read FAIL=3 WARN=5; the lead accepted the three allocation
+FAILs (the OAuth cache-hit arms at +84 and +64 B over the bound, StaticKeyAttach at
++77 B, each under 1% per request) and the SseCredProx allocation warning (+2620 B,
+over the 12% warn bound and under 2.5x) is noise per the probe. CI took two rounds:
+the first GitHub run failed the OSV scan (action path), the ZAP job (shell and line
+continuation) and the examples job (a sample smoke script committed without its exec
+bit, exit 126); the follow-up round fixed all three and the final run is all eight
+jobs green. Ceremony: GitHub Release `0.23.0` with 18 assets; nuget.org by Trusted
+Publishing, run 53102927919, six of six indexed and listed; a consumer check from
+nuget.org alone builds and runs on .NET 10.0.16 and 11.0.1, reporting
+`0.23.0+732584c`; SourceLink answers 200. Process notes: the samples' smoke scripts
+carry their exec bit in the commit or the examples job fails with exit 126; and the
+licence stamp must be generated with a complete NuGet cache or the analyzer rows read
+MISSING-NUSPEC.
+Previously: `0.22.0` is **published on nuget.org, on GitHub and on the
 registry**. A minor: problem documents carry their extension members at the top level
 (RFC 9457); header hygiene and scrubbing close the method/URL-override, echo-escaping,
 media-type and response-steering holes; credential acquisition gains the refresh-on-401
@@ -251,6 +290,16 @@ build/baselines/CredProx.Testing.0.19.0.nupkg       9d8d9a2d26f3ff127dca39fa53ab
 ```
 
 ```
+pushed 0.23.0 bytes (GitHub Release assets; nuget.org publish run 53102927919):
+ace2ba0ac2f27872caed96316f427b7269cf4ce6f7e4d2b148cbb0017303a068  CredProx.0.23.0.nupkg
+347548e31bda45434291dc81be3b4381b8ba322edd7e9622c5fb22e077746667  CredProx.Abstractions.0.23.0.nupkg
+765837286111e805c2be503e60e8d0d33322827c1ff7f73e981c973a74e30b44  CredProx.Azure.0.23.0.nupkg
+ea1db8028ea499f5076ea4cb66e6d694df9203f44e5edee11be6af4b51859c32  CredProx.Identity.0.23.0.nupkg
+338f7ca2ec0b848a14a6da5cad2c44d85d7c554d8dbf2e20fb960812089eacec  CredProx.Operations.0.23.0.nupkg
+32c321e433a31737763abd8955e1af97528f55f17bbba8ee9ea1c59ff89f421d  CredProx.Testing.0.23.0.nupkg
+```
+
+```
 pushed 0.22.0 bytes (GitHub Release assets; nuget.org publish):
 a8869fe5fce02a8252bea28e04c253025664d7288f2b8f26d59e2ed345ca763e  CredProx.0.22.0.nupkg
 a6f4f4f5b1d97a9d50c7eae620b1b46352922b1cb41028bfd4369c9c8914ed8b  CredProx.Abstractions.0.22.0.nupkg
@@ -279,6 +328,12 @@ pushed 0.20.0 bytes (publish run 52650841713):
 bd9d9708e24031c4420093060e759b6ef340a459866b6cfb01c7a9b32cc55934  CredProx.Testing.0.20.0.nupkg
 ```
 
+Rotation note: executed in the `0.23.0` prep; `build/baselines/` now holds the six
+published `0.22.0` nupkgs listed above, sha256-verified 6/6, and the `0.20.0` files are
+removed, as earlier rotations removed the oldest set. `PackageValidationBaselineVersion`
+still names `0.21.0`; the flip to `0.22.0` lands with the next release's prep. The
+expected additive surface over the baseline: none — the release carries no public API
+change.
 Rotation note: executed 2026-12-31 in the `0.22.0` prep; `build/baselines/` now holds the
 six published `0.21.0` nupkgs listed above, sha256-verified 6/6, and
 `PackageValidationBaselineVersion` in `Directory.Build.props` names `0.21.0`; the `0.19.0`
@@ -726,6 +781,24 @@ witness, the validation and indexing delay (run the consumer check after the suc
 email, not after the last push), and unlist-not-delete. The workflow file's offline
 shape — trigger, permissions, pins, and the hash-check step's fail-closed behavior
 against the real assets — is checked by `scripts/check-publish-workflow.py`.
+
+## ci/* snapshot branches
+
+Work branches named `ci/*` may be pushed to the public GitHub repo so a branch's
+work gets GitHub's CI — including the Windows job — before release. The rules:
+
+- A `ci/*` push is ONE squashed snapshot commit: the branch tip's tree, parent
+  `github/main`, authored and committed as GravLabs. The Gitea commits themselves
+  are never pushed — a branch push carries its whole ancestry, and the internal
+  history carries names and ids the public repo must not get.
+- Work in progress being public is fine; security-fix work never goes to a `ci/*`
+  branch before release day.
+- GitHub `main` stays release-only (squashed releases); `ci/*` branches are
+  deleted after the release that carries them.
+- Every push passes the hygiene check (internal names, queue and decision ids,
+  home paths, build-tree names, personal name and email, round and run ids) and
+  the gitleaks scan with the repo's allowlist.
+- The release seat may push `ci/*` branches itself; never `main`, never tags.
 
 ## Rules
 

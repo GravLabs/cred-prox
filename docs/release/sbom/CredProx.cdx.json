@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:742e6f98-13a2-4008-b6bb-fbf1ca253e5e",
+  "serialNumber": "urn:uuid:86397064-29e6-4e5d-9dad-e872eb3e2b6d",
   "version": 1,
   "metadata": {
-    "timestamp": "2027-01-01T02:55:58Z",
+    "timestamp": "2027-01-02T02:25:38Z",
     "tools": {
       "components": [
         {
@@ -27,9 +27,9 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "CredProx@0.23.0",
+      "bom-ref": "CredProx@0.24.0",
       "name": "CredProx",
-      "version": "0.23.0"
+      "version": "0.24.0"
     }
   },
   "components": [
@@ -1289,7 +1289,7 @@
   ],
   "dependencies": [
     {
-      "ref": "CredProx@0.23.0",
+      "ref": "CredProx@0.24.0",
       "dependsOn": [
         "pkg:nuget/Meziantou.Analyzer@3.0.367",
         "pkg:nuget/Microsoft.Extensions.Configuration.FileExtensions@10.0.16",

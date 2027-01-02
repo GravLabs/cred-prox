@@ -232,7 +232,8 @@ Each example is a small runnable host with its own README and an offline check.
 | **Caller identity** | Short-lived Entra / OIDC tokens with role-based rules, or API keys; per-caller vendor accounts, budgets and fail-closed operation allow-lists |
 | **Destinations** | Static or templated, with fail-closed allow-lists; client certificates and mTLS per cluster, reloaded live |
 | **Streaming** | Server-sent-event responses from AI providers pass through unbuffered, and the scrubber checks each event as it arrives. Usage metering reads token counts from OpenAI and Anthropic streams. Request and response bodies stream through rented buffers, so memory does not grow with body size. Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
-| **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes with a timeout, and usage metering for AI APIs (`CredProx.Operations`) |
+| **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes with a timeout (`CredProx.Operations`) |
+| **AI** | LLM token-usage metering for OpenAI- and Anthropic-shaped responses, behind the public `IUsageReader`, with per-caller model allow-lists and credential key pools (`CredProx.AI`) |
 | **Safety nets** | Per-vendor and per-caller kill switch; response scrubbing; vendor errors normalised to problem documents; an audit log with redaction; `401 credprox.consent_required` when a user still has to consent |
 | **Live reload** | Configuration changes apply without a restart; while a watched config file fails to load, CredProx keeps serving its last good state ([details](docs/production.md#10-a-bad-config-save--what-the-library-does)) |
 | **Extensible** | Write your own credential type, caller authenticator or secret source against `CredProx.Abstractions`; `CredProx.Testing` ships the conformance suites the built-ins use; a community preset can package a vendor's fixed settings (the library ships none) |
@@ -259,7 +260,8 @@ dotnet add package CredProx.Identity   # OAuth vendors, or callers with Entra/OI
 |---|---|---|
 | `CredProx` | [![NuGet](https://img.shields.io/nuget/v/CredProx.svg)](https://www.nuget.org/packages/CredProx) | The core: proxy pipeline, token cache, secrets, caller API keys, `StaticKey`, `Hmac`, `LoginExchange`, audit. Every host needs it. |
 | `CredProx.Identity` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Identity.svg)](https://www.nuget.org/packages/CredProx.Identity) | OAuth credential types, and callers that authenticate with Entra / OIDC tokens |
-| `CredProx.Operations` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Operations.svg)](https://www.nuget.org/packages/CredProx.Operations) | Throttling, retries, circuit breakers, health probes and usage metering |
+| `CredProx.Operations` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Operations.svg)](https://www.nuget.org/packages/CredProx.Operations) | Throttling, retries, circuit breakers, health probes |
+| `CredProx.AI` | [![NuGet](https://img.shields.io/nuget/v/CredProx.AI.svg)](https://www.nuget.org/packages/CredProx.AI) | Token-usage metering, model allow-lists and credential key pools |
 | `CredProx.Azure` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Azure.svg)](https://www.nuget.org/packages/CredProx.Azure) | Entra tokens through Azure identity (managed identity, service principal) |
 | `CredProx.Abstractions` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Abstractions.svg)](https://www.nuget.org/packages/CredProx.Abstractions) | The public contracts, for writing your own extensions |
 | `CredProx.Testing` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Testing.svg)](https://www.nuget.org/packages/CredProx.Testing) | Fakes and conformance suites for testing an extension you wrote |

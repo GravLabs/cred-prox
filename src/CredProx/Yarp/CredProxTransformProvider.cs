@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Logging;
+using Yarp.ReverseProxy.Model;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
 
@@ -122,6 +124,11 @@ public sealed class CredProxTransformProvider : ITransformProvider
         var originalQuery = state.OutboundQuery;
         _audit.Begin(httpContext);
 
+        // The overhead probe: CredProx's own request-feature cost, stopped before the
+        // forward so the upstream call never enters it. Stopwatch.GetTimestamp, no
+        // allocation per request.
+        long overheadStart = Stopwatch.GetTimestamp();
+
         try
         {
             await _pipeline.ApplyRequestAsync(httpContext, transformContext.CancellationToken)
@@ -145,6 +152,7 @@ public sealed class CredProxTransformProvider : ITransformProvider
 
         if (state.IsAborted)
         {
+            RecordOverhead(httpContext, state, "refused", Stopwatch.GetElapsedTime(overheadStart));
             return; // response set: the forwarder skips the proxy call
         }
 
@@ -164,8 +172,15 @@ public sealed class CredProxTransformProvider : ITransformProvider
                     "Connection upgrades are refused while response scrubbing is enabled; "
                         + "the proxy cannot redact the frames of an open socket.")
                 .ConfigureAwait(false);
+            RecordOverhead(httpContext, state, "refused", Stopwatch.GetElapsedTime(overheadStart));
             return;
         }
+
+        // The request features are done and the request will be forwarded: record the
+        // overhead (route + outcome) and tag the request activity as forwarded. The
+        // upstream call has not started, so nothing beyond CredProx's own work is in
+        // the measurement.
+        RecordOverhead(httpContext, state, "forwarded", Stopwatch.GetElapsedTime(overheadStart));
 
         // A ShapeHeaders feature may have rewritten the outbound query (the caller's
         // query-parameter key is stripped there). A RequestUri assigned during the
@@ -187,16 +202,41 @@ public sealed class CredProxTransformProvider : ITransformProvider
         }
     }
 
+    // Records the pipeline overhead for one request and tags its activity. The elapsed
+    // time is measured by the caller and stops before the forward, so the upstream call
+    // never enters it. Route and caller are bounded tags (route id, registry caller id or
+    // "anonymous"); the credential and destination tags carry names, never values.
+    private static void RecordOverhead(
+        HttpContext httpContext, CredProxRequestState state, string outcome, TimeSpan elapsed)
+    {
+        // Zero-cost when unobserved: with no meter listener and no recording activity,
+        // nothing below runs — not even the route and caller lookups.
+        if (!CredProxDiagnostics.PipelineDuration.Enabled
+            && Activity.Current is not { IsAllDataRequested: true })
+        {
+            return;
+        }
+
+        var route = httpContext.Features.Get<IReverseProxyFeature>()?.Route?.Config?.RouteId ?? "none";
+        var caller = httpContext.User
+            .FindFirst(CredProx.Abstractions.CallerIdentity.CallerClaimType)?.Value ?? "anonymous";
+        CredProxDiagnostics.RecordPipelineDuration(elapsed.TotalSeconds, route, outcome);
+        CredProxDiagnostics.EnrichActivity(
+            route, caller, state.AttachedCredential, state.Destination?.Name, outcome, null);
+    }
+
     private ValueTask ScrubTrailers(ResponseTrailersTransformContext transformContext)
     {
         if (_scrubbing.Enabled
             && transformContext.HttpContext.Features.Get<CredProxInjectedSecrets>() is { HasAny: true } secrets
             && transformContext.HttpContext.Features.Get<IHttpResponseTrailersFeature>()?.Trailers is { } outgoing
-            && ResponseScrubFeature.ScrubTrailers(outgoing, secrets.Values))
+            && ResponseScrubFeature.ScrubTrailers(outgoing, secrets.Values) is > 0)
         {
             _logger.LogWarning(
                 "The upstream response carried the request's injected credential in a response trailer; "
                 + "the caller received a scrubbed copy.");
+            var (route, credential) = ResponseScrubFeature.Tags(transformContext.HttpContext, secrets);
+            CredProxDiagnostics.RecordRedaction(route, credential);
         }
 
         return ValueTask.CompletedTask;

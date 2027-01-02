@@ -11,11 +11,12 @@ using OpenTelemetry.Metrics;
 var builder = WebApplication.CreateBuilder(args);
 
 // AddOperations arms the per-caller operation allow-list and usage metering: the
-// meter reads credprox.usage.* on routes that opted in with the CredProx.Metering.Usage
+// meter reads credprox.usage.* on routes that opted in with the CredProx.AI.Usage
 // metadata. Metrics:Console switches to the console exporter so a local or offline
 // run sees the counters without a collector.
 builder.Services.AddCredProx(builder.Configuration)
-    .AddOperations();
+    .AddOperations()
+        .AddAi();
 builder.Services.AddOpenTelemetry().WithMetrics(metrics =>
 {
     metrics.AddMeter("CredProx");

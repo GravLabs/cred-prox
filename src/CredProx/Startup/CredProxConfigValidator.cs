@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Yarp.ReverseProxy.Configuration;
 
 namespace CredProx;
@@ -44,22 +46,46 @@ public sealed class CredProxConfigValidator : IConfigValidator
     private readonly DestinationRegistryProvider _destinations;
     private readonly ConnectionRegistryProvider _connections;
     private readonly IConfiguration _configuration;
+    private readonly IReadOnlySet<string> _claimedKeys;
+    private readonly bool _refuseUnclaimed;
+    private readonly Microsoft.Extensions.Logging.ILogger<CredProxConfigValidator> _logger;
 
-    /// <summary>Creates the validator over the live registries and the live configuration.</summary>
-    /// <param name="credentials">The reload-aware credential registry.</param>
-    /// <param name="destinations">The reload-aware destination registry.</param>
-    /// <param name="connections">The reload-aware connection registry.</param>
-    /// <param name="configuration">The application configuration root.</param>
-    internal CredProxConfigValidator(
-        CredentialRegistryProvider credentials,
-        DestinationRegistryProvider destinations,
-        ConnectionRegistryProvider connections,
-        IConfiguration configuration)
+    /// <summary>
+    /// Creates the validator over the live registries and the live configuration. The
+    /// registries are internal infrastructure, so they are resolved from the service
+    /// provider rather than taken as parameters: the constructor's parameter types stay
+    /// public and the typed DI registration can construct it.
+    /// </summary>
+    /// <param name="services">The host's service provider, carrying the live registries.</param>
+    public CredProxConfigValidator(
+        IServiceProvider services)
     {
-        _credentials = credentials ?? throw new ArgumentNullException(nameof(credentials));
-        _destinations = destinations ?? throw new ArgumentNullException(nameof(destinations));
-        _connections = connections ?? throw new ArgumentNullException(nameof(connections));
-        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        ArgumentNullException.ThrowIfNull(services);
+        var configuration = services.GetRequiredService<IConfiguration>();
+        var claims = services.GetServices<IRouteMetadataClaims>();
+        var routeMetadataOptions = services.GetRequiredService<RouteMetadataOptions>();
+        var logger = services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxConfigValidator>>();
+        _credentials = services.GetRequiredService<CredentialRegistryProvider>();
+        _destinations = services.GetRequiredService<DestinationRegistryProvider>();
+        _connections = services.GetRequiredService<ConnectionRegistryProvider>();
+        _configuration = configuration;
+        _claimedKeys = Union(claims);
+        _refuseUnclaimed = routeMetadataOptions?.UnknownKeys == "Refuse";
+        _logger = logger;
+    }
+
+    private static IReadOnlySet<string> Union(IEnumerable<IRouteMetadataClaims> claims)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var claim in claims)
+        {
+            foreach (var key in claim.ClaimedKeys)
+            {
+                set.Add(key);
+            }
+        }
+
+        return set;
     }
 
     /// <inheritdoc />
@@ -84,6 +110,13 @@ public sealed class CredProxConfigValidator : IConfigValidator
             errors.Add(new InvalidOperationException(
                 $"Route '{route.RouteId}' names a credential, but the CredProx {unbound} registry has not bound the current configuration (its rebind failed or is held); the previous proxy configuration keeps serving."));
         }
+
+        ProxyMetadataRules.CheckRouteMetadataClaims(
+            route,
+            _claimedKeys,
+            _refuseUnclaimed,
+            message => errors.Add(new InvalidOperationException(message)),
+            message => _logger.LogWarning("{Message}", message));
 
         return new ValueTask<IList<Exception>>(errors);
     }

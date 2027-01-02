@@ -12,11 +12,12 @@ using OpenTelemetry.Metrics;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddCredProx(builder.Configuration)
-    .AddOperations();
+    .AddOperations()
+    .AddAi();
 
 // Metering export: the Operations metering leg emits on the "CredProx" meter —
 // per-caller request and byte counts, plus token counts read from the response usage
-// block because the route opts in with CredProx.Metering.Usage. OTLP is the default
+// block because the route opts in with CredProx.AI.Usage. OTLP is the default
 // exporter; Metrics:Console switches to the console exporter so a local run sees the
 // counters without a collector.
 builder.Services.AddOpenTelemetry().WithMetrics(metrics =>

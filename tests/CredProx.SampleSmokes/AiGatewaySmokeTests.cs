@@ -1,3 +1,4 @@
+using System.Net;
 using System.Diagnostics;
 using System.Text;
 using Xunit;
@@ -282,7 +283,36 @@ public class AiGatewaySmokeTests(AiGatewayFixture fixture)
         Assert.DoesNotContain(AiGatewayFixture.ChatAppKey, host.Stdout, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Sample", "AiGateway")]
+    public async Task ModelNotOnTheCallerList_IsRefused403_BeforeTheProvider()
+    {
+        var host = fixture.StartHost();
+        await fixture.WaitForHostAsync(host);
+
+        using var client = new HttpClient { BaseAddress = new Uri(AiGatewayFixture.HostUrl) };
+        var refused = await client.PostAsync(
+            "/ai/v1/chat/completions",
+            KeyedJsonBody(AiGatewayFixture.ChatAppKey, """{"model":"gpt-4o"}"""));
+        var refusedBody = await refused.Content.ReadAsStringAsync();
+        Assert.Equal(403, (int)refused.StatusCode);
+        Assert.Contains("credprox.model_not_allowed", refusedBody, StringComparison.Ordinal);
+
+        var allowed = await client.PostAsync(
+            "/ai/v1/chat/completions",
+            KeyedJsonBody(AiGatewayFixture.ChatAppKey, """{"model":"claude-3-5-sonnet"}"""));
+        Assert.True(allowed.IsSuccessStatusCode,
+            $"listed model failed: {(int)allowed.StatusCode}\n{host.Stderr}");
+    }
+
     private static StringContent Json() => new("""{"model":"demo"}""", Encoding.UTF8, "application/json");
+
+    private static StringContent KeyedJsonBody(string callerKey, string body)
+    {
+        var content = new StringContent(body, Encoding.UTF8, "application/json");
+        content.Headers.Add("X-CredProx-Key", callerKey);
+        return content;
+    }
 
     private static StringContent KeyedJson(string callerKey)
     {
@@ -301,5 +331,56 @@ public class AiGatewaySmokeTests(AiGatewayFixture fixture)
         }
 
         return request;
+    }
+
+    [Fact]
+    [Trait("Sample", "AiGateway")]
+    public async Task KeyPool_RotatesOverTheHealthyKeys()
+    {
+        var host = fixture.StartHost();
+        await fixture.WaitForHostAsync(host);
+        using var client = new HttpClient { BaseAddress = new Uri(AiGatewayFixture.HostUrl) };
+        var seen = new HashSet<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            var response = await client.PostAsync("/pool/v1/pool-echo", KeyedJson(AiGatewayFixture.ChatAppKey));
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, $"pool call failed: {(int)response.StatusCode} {body}\n{host.Stderr}");
+            var at = body.IndexOf("stub_saw_key_tail", StringComparison.Ordinal);
+            Assert.True(at >= 0, $"the stub did not echo the key: {body}");
+            seen.Add(body.Substring(at + "stub_saw_key_tail".Length).Trim('"', ',', '}', ' '));
+        }
+
+        Assert.Equal(2, seen.Count); // both keys witnessed, never the same one twice in a row
+    }
+
+    [Fact]
+    [Trait("Sample", "AiGateway")]
+    public async Task KeyPool_Vendor429CoolsTheKey_ThenExhaustedAnswersWithoutAVendorCall()
+    {
+        var host = fixture.StartHost();
+        await fixture.WaitForHostAsync(host);
+        using var client = new HttpClient { BaseAddress = new Uri(AiGatewayFixture.HostUrl) };
+
+        // The stand-in 429s every request carrying ?cool whatever key it carries: each
+        // cools the key that request took.
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            (await client.PostAsync("/pool/v1/pool?cool", KeyedJson(AiGatewayFixture.ChatAppKey))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            (await client.PostAsync("/pool/v1/pool?cool", KeyedJson(AiGatewayFixture.ChatAppKey))).StatusCode);
+
+        // Every key now cooling: the gateway answers 429 credprox.key_pool_cooled with
+        // the shortest remaining Retry-After, and the stand-in is never called again.
+        var before = await fixture.CallsAsync();
+        var exhausted = await client.PostAsync("/pool/v1/pool", KeyedJson(AiGatewayFixture.ChatAppKey));
+        var body = await exhausted.Content.ReadAsStringAsync();
+        Assert.True(
+            exhausted.StatusCode == HttpStatusCode.TooManyRequests
+                && body.Contains("credprox.key_pool_cooled", StringComparison.Ordinal),
+            $"exhausted: {(int)exhausted.StatusCode} {body}\n{host.Stderr}");
+        Assert.True(exhausted.Headers.RetryAfter is not null, "the exhausted answer carries no Retry-After");
+        Assert.Equal(before, await fixture.CallsAsync()); // no vendor call
     }
 }

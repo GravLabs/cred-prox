@@ -50,6 +50,27 @@ public static class CredProxMetadata
     public const string ErrorNormalisation = "CredProx.ErrorNormalisation";
 
     /// <summary>
+    /// The case-insensitive route-metadata lookup: route metadata keys under the
+    /// <c>CredProx.</c> prefix are matched the way .NET configuration keys are, so a
+    /// feature never misses its own key because of casing. Every CredProx feature reads
+    /// its key through this, not through the dictionary's ordinal <c>TryGetValue</c>.
+    /// </summary>
+    public static bool TryGetValue(this IReadOnlyDictionary<string, string> metadata, string key, out string value)
+    {
+        foreach (var pair in metadata)
+        {
+            if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                value = pair.Value;
+                return true;
+            }
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    /// <summary>
     /// The route's metadata from the proxy pipeline features, or <see langword="null"/>
     /// outside a proxied request.
     /// </summary>

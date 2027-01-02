@@ -4,6 +4,7 @@
     <Project Path="src/CredProx.Azure/CredProx.Azure.csproj" />
     <Project Path="src/CredProx.Identity/CredProx.Identity.csproj" />
     <Project Path="src/CredProx.Operations/CredProx.Operations.csproj" />
+    <Project Path="src/CredProx.AI/CredProx.AI.csproj" />
     <Project Path="src/CredProx/CredProx.csproj" />
     <Project Path="src/CredProx.Testing/CredProx.Testing.csproj" />
   </Folder>

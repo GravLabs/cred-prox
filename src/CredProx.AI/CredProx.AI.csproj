@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>AI add-on for CredProx, the YARP-based outbound credential broker: LLM token-usage metering for OpenAI- and Anthropic-shaped responses (JSON and SSE) behind the public IUsageReader, and the per-caller model allow-list and credential key pools that follow it.</Description>
+    <PackageTags>credprox;yarp;reverse-proxy;llm;ai;openai;anthropic;metering;token-usage;model-allow-list;key-pools</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CredProx\CredProx.csproj" />
+    <ProjectReference Include="..\CredProx.Abstractions\CredProx.Abstractions.csproj" />
+    <!-- The readers report through the metering diagnostics and read the metering
+         options' parse window; the generic metering leg stays in Operations. -->
+    <ProjectReference Include="..\CredProx.Operations\CredProx.Operations.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CredProx.Tests" />
+    <InternalsVisibleTo Include="CredProx.LoadTests" />
+    <!-- The fuzz targets probe the metering readers' internal gates
+         directly (same shape as the core's CredProx.Fuzz grant). -->
+    <InternalsVisibleTo Include="CredProx.Fuzz" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- The add-on dogfoods the experimental plugin contract (plan §3.5 rule 2). -->
+    <NoWarn>$(NoWarn);CREDPROX001</NoWarn>
+    <!-- New package: no published baseline exists yet, so validation is off until the
+         first published release drops build/baselines/CredProx.AI.<version>.nupkg in
+         place. An empty PackageValidationBaselinePath does NOT skip the baseline
+         restore — it sends the SDK back to the feed for the baseline version, which
+         the source mapping refuses for a package the local feed never carried; the
+         SDK's own switch is the one that actually skips it. The approach is recorded
+         in CHANGELOG 0.24.0 and docs/upgrading.md. -->
+    <EnablePackageValidation>false</EnablePackageValidation>
+  </PropertyGroup>
+
+</Project>

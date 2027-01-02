@@ -17,6 +17,7 @@ internal static class ProblemCodes
     internal const string InboundTokenInvalid = "credprox.inbound_token_invalid";
     internal const string MethodOverride = "credprox.method_override";
     internal const string InboundTokenMissing = "credprox.inbound_token_missing";
+    internal const string KeyPoolCooled = "credprox.key_pool_cooled";
     internal const string InternalError = "credprox.internal_error";
     internal const string OperationNotAllowed = "credprox.operation_not_allowed";
     internal const string PartitionNotAllowed = "credprox.partition_not_allowed";

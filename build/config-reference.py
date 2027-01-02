@@ -3,7 +3,7 @@
 
 Reflects every options type CredProx binds under the CredProx configuration
 section (and the Operations sections bound under it) plus the dictionary-bound
-sections (Callers, Connections, Credentials, Destinations, Presets, Secrets,
+sections (Callers, Connections, Credentials, Destinations, Secrets,
 KillSwitch) and the credential types. Defaults, types and allowed ranges come
 from the source: property initialisers and setter validation for the options
 classes, the validator messages for the ranges, the binder literals for the
@@ -394,8 +394,6 @@ DICT_BINDERS = {
     "Connections": ["src/CredProx/Connections/ConnectionBinder.cs"],
     "Destinations": ["src/CredProx/Destinations/DestinationBinder.cs",
                      "src/CredProx/Destinations/PartitionSourceBinding.cs"],
-    "Presets": ["src/CredProx/Presets/ConfigurationPresetSource.cs",
-                "src/CredProx/Presets/PresetConfiguration.cs"],
     "Secrets": ["src/CredProx/Secrets/ConfigurationSecretSource.cs",
                 "src/CredProx/Secrets/SecretReferenceValidator.cs"],
 }
@@ -418,8 +416,6 @@ DICT_SUMMARIES = {
                    "name).",
     "Destinations": "Named destinations (one sub-section per destination name); "
                     "each carries its partition and connection settings.",
-    "Presets": "Named vendor presets (one sub-section per preset name); a "
-               "credential may reference one with `Preset`.",
     "Secrets": "Named secrets (one sub-section per secret name) referenced from "
                "credentials and callers as `secret:<name>`.",
 }

@@ -24,6 +24,19 @@ internal abstract class PooledScrubbingStream : Stream
     private protected readonly byte[] _replacement;
     private protected readonly int _maxPatternLength;
 
+    // Set by the response scrub feature so a redaction found while the body streams is
+    // counted against the request's route and credential the moment it happens, not at
+    // dispose: the counter is a live signal, and the body may never be fully read.
+    internal Action<int>? OnRedactions { get; set; }
+
+    private protected void ReportRedactions(int count)
+    {
+        if (count > 0)
+        {
+            OnRedactions?.Invoke(count);
+        }
+    }
+
     // Pooled; ever-held RAW (unscrubbed) response bytes — must return clearArray: true.
     private protected byte[] _pending;
     private protected int _pendingCapacity; // logical capacity: the pool bucket may be larger

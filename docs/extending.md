@@ -28,6 +28,23 @@ credential type in about 50 lines, with its conformance tests.
 | Pipeline feature | `IPipelineFeature` (plus the request / connection / response flavours) | register the feature; stages run in a fixed order, and `AbortAsync` short-circuits the pipeline |
 | Body hand-off | `CredProxRequestState` | read-only: features that need the whole outbound body buffer through this measured seam, with a byte cap |
 
+### Registering a credential type
+
+`AddCredProxCredentialType<TProvider, TOptions>(typeName)` is public (experimental): it
+maps a configuration `Type` name to the provider and its options type, one registration
+per name — whoever registers first wins. A credential section naming an unregistered type
+fails startup; there is no discovery and no default fallback.
+
+### Refusing a request from a credential provider
+
+A provider can refuse a request without a vendor call by throwing
+`CredentialRefusalException(statusCode, problemCode, title, retryAfter)`: the core
+answers with exactly that status, `credprox.*` problem code and optional
+`Retry-After`, and forwards nothing. What the plugin sends is validated, never
+trusted — the status must be 4xx or 5xx and the code must be a `credprox.*` code of
+the shipped shape; anything else falls back to `502 credprox.credential_unavailable`,
+so a plugin cannot forge an arbitrary response.
+
 ## Replacing or turning off a built-in
 
 The contract is in [ADR-0006](adr/0006-replace-or-turn-off-a-built-in.md): a single
@@ -243,14 +260,6 @@ a partial result.
   codes belong to the library and its [error catalogue](reference/errors.md).
 - **Experimental.** The three contracts, `CredProxRequestState` and `ProxyRequestCloner`
   carry `[Experimental("CREDPROX001")]`; an upgrade can change them.
-
-## Presets
-
-A preset is a named block of credential settings, such as a vendor's token endpoint and
-client authentication style. A credential refers to it with `Preset` and overrides
-fields as needed. Presets are data, not code. Write them in configuration under
-`CredProx:Presets:<name>`, or supply them from your own `IPresetSource`. The
-[vendor guides](vendors/README.md) are a good source of facts to package this way.
 
 ## The rules that make a package first-class
 

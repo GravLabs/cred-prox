@@ -22,6 +22,8 @@ To load the whole user documentation in one file, use
 - [Credential rotation](operations/credential-rotation.md): how to rotate the secrets,
   certificates and caller keys CredProx holds.
 - [Metrics](operations/metrics.md): every instrument CredProx exports, with its tags.
+- [Observability](operations/observability.md): overhead, refusals, reloads, redactions,
+  tracing and the charts that matter.
 - [Upgrading](upgrading.md): what to change, version by version.
 - [Consumer compatibility](consumer-compatibility.md): the supported frameworks, and how
   the packages behave in real consumer projects.

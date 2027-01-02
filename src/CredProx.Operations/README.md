@@ -2,8 +2,9 @@
 
 The operations add-on for [CredProx](https://github.com/GravLabs/cred-prox), the outbound
 credential broker for .NET built on YARP. Install it when the proxy needs outbound rate
-limits, retries and circuit breakers, credential health checks, or token-usage metering for
-LLM APIs such as OpenAI and Anthropic.
+limits, retries and circuit breakers, credential health checks, or the generic half of
+metering; token-usage metering for LLM APIs such as OpenAI and Anthropic lives in
+[CredProx.AI](../CredProx.AI/README.md).
 
 ## Install
 
@@ -54,10 +55,11 @@ a configured limit never sits unused.
 | `CredProx:Metering` | request, byte and LLM token-usage metrics; `MaxUsageParseBytes` (default 1 MiB), `MaxReportedTokensPerField` |
 
 Token counting is opted in per route with the route metadata
-`"CredProx.Metering.Usage": "openai"` or `"anthropic"` (or the `Format` of your own
-`IUsageReader`). Both formats read non-streaming JSON responses and server-sent event (SSE)
-streams without buffering the caller's stream; usage the vendor does not report stays
-unmetered rather than estimated.
+`"CredProx.AI.Usage": "openai"` or `"anthropic"` (or the `Format` of your own
+`IUsageReader`); the readers that serve those names ship in the CredProx.AI package,
+which `AddAi()` registers. Both formats read non-streaming JSON responses and
+server-sent event (SSE) streams without buffering the caller's stream; usage the
+vendor does not report stays unmetered rather than estimated.
 
 Time spans for throttling and health are limited to about 49.7 days. Every key and default is
 in the

@@ -88,7 +88,6 @@ public sealed class CoreOptionsStartupTests
             provider.GetServices<IProxyConfigProvider>(),
             config,
             provider.GetRequiredService<SecretReferenceValidator>(),
-            provider.GetServices<IPresetSource>(),
             NullLogger<CredProxStartupValidator>.Instance);
 
         var ex = await Assert.ThrowsAsync<OptionsValidationException>(() => validator.StartAsync(default));

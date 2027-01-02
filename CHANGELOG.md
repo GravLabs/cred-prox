@@ -9,6 +9,95 @@ For package id moves and per-version migration steps, see
 
 ## [Unreleased]
 
+## [0.24.0] - 2027-01-02
+
+### Breaking
+- **Compatibility shims are gone (owner: the library had no users).** The three-argument
+  `DefaultCallerTokenMapper` constructor is removed (a CP0 removal against the 0.23.0
+  baseline, recorded in the Identity suppressions); CredProx.Operations no longer
+  refuses the removed pre-0.24 usage-route key itself — a stale key is now simply an
+  unclaimed route-metadata key, warned by default and refused under
+  `CredProx:RouteMetadata:UnknownKeys=Refuse`; the removed built-in presets' "was removed
+  in 0.4.0" message is gone (an unknown preset gets the plain error); and the
+  token-exchange mode error no longer names the removed Entra OBO mode.
+- **Presets are removed entirely (owner: cut presets entirely).** The
+  `IPresetSource` contract leaves CredProx.Abstractions (a CP0 removal against the
+  0.23.0 baseline, recorded in the Abstractions suppressions); the `CredProx:Presets`
+  section and the credential `Preset` key are gone — a credential that names a preset
+  now fails startup and reload as an unknown key, and hosts contribute no preset
+  sources. Vendor setups are plain configuration, as every sample already is.
+
+### Added
+- **Public credential-type registration.** `AddCredProxCredentialType<TProvider, TOptions>(typeName)`
+  is public (experimental): any plugin registers a credential type by name. `CredProx.AI`
+  now creates its own `CredProx` meter on its assembly version, binds its settings with
+  standard configuration binding under the same unknown-key refusal, and reaches no core
+  or Operations internal: its `InternalsVisibleTo` entries are gone.
+- **Public provider-refusal hook.** `CredProx.Abstractions` gains
+  `CredentialRefusalException(statusCode, problemCode, title, retryAfter)`: a credential
+  provider refuses a request without a vendor call and the caller receives exactly that
+  status, `credprox.*` code and `Retry-After`. The attach step validates what the plugin
+  sends — status 4xx/5xx, code in the shipped `credprox.*` shape — and anything else falls
+  back to `502 credprox.credential_unavailable`. The internal `ProviderRejectedException`
+  is removed; the key pools use the public type. See docs/extending.md.
+- **Observability instruments (slice D).** The `CredProx` meter and activity source gain
+  the instruments CredProx alone knows: `credprox.pipeline.duration` (the overhead of
+  CredProx's own request features before forwarding, tagged by route and outcome, and
+  never moved by the upstream call), `credprox.requests.refused` (every problem response,
+  counted once at the single short-circuit point, tagged by problem code, route and
+  caller), `credprox.config.reloads` plus the `credprox.config.generation` gauge (reload
+  outcomes and the current generation), and `credprox.scrub.redactions` (redactions
+  tagged by route and credential name, never by value). The request activity is enriched
+  with route, caller, credential, destination and outcome tags; `credential.exchange`
+  spans the credential-endpoint wire calls. The meter and source version now comes from
+  the assembly's informational version instead of a hard-coded `0.1.0`. Every refusal
+  logs once at Information under EventId 7001. See
+  [docs/operations/observability.md](docs/operations/observability.md).
+- **Per-caller model allow-list.** `CredProx.AI` gains the model allow-list: a route
+  opts in through the `CredProx.AI.Models` route metadata, whose value names the form —
+  `body` (the JSON body's `model`, top level only) or `azure-deployment` (the deployment
+  segment of the Azure OpenAI path the vendor receives; the body is never read). Any
+  other value is refused at startup and on every reload. The model must be on the
+  caller's list under `CredProxAI:Models:Callers:{callerId}` (exact, case-sensitive
+  names; a trailing `*` allows a prefix) or the request answers
+  `403 credprox.model_not_allowed` before the credential is attached. The opt-in is
+  checked first: a route that opts in never forwards unchecked, and a request with no
+  caller identity (an anonymous route, or a host with no callers) is refused with reason
+  `no_caller`. It fails closed on an unlisted caller while
+  `CredProxAI:Models:UnlistedCallers` refuses (the default), and on an oversized,
+  unparseable, non-JSON or compressed body, a duplicated `model` key and a request
+  naming no model. The body is read under the aggregate bound and replayed unchanged
+  with every content header except the framing ones.
+- **Credential key pools.** `CredProx.AI` gains the `KeyPool` credential type: several
+  API keys for one vendor under one header name, rotated round robin over the healthy
+  keys. A key the vendor answers `429` for cools down for the response's `Retry-After`
+  (delta-seconds or HTTP-date) or the pool's `CooldownSeconds` default; later requests
+  skip cooled keys, and when every key is cooling the caller answers
+  `429 credprox.key_pool_cooled` with the shortest remaining `Retry-After` and no vendor
+  call. Keys are named by their position in the pool — never by value — in logs, metrics
+  and audit. Cooldowns survive a configuration reload for the positions whose secret
+  reference did not change, and reset for a position whose reference did. Static keys
+  only; OAuth pools can follow once the need is clear.
+- **Route-metadata claim check.** The core refuses or warns about route metadata keys
+  under the `CredProx.` prefix that no registered feature claims: one warning per
+  unclaimed key at startup and on every reload by default, refusal under
+  `CredProx:RouteMetadata:UnknownKeys=Refuse`. Packages and the core declare the keys
+  they claim through `IRouteMetadataClaims`.
+
+### Changed
+- **Token-usage metering moves to the new CredProx.AI package.** The OpenAI and
+  Anthropic usage readers (JSON and SSE), their walker and the fail-closed
+  usage-format check move out of CredProx.Operations behind the public
+  IUsageReader; the generic metering leg (requests, bytes) stays in Operations and
+  its metric names and tags are unchanged. Add `.AddAi()` to the builder chain to
+  get the readers; a host that never calls it keeps metering without token usage,
+  exactly as before the move.
+- **The usage-route metadata key is renamed.** `CredProx.Metering.Usage` becomes
+  `CredProx.AI.Usage`; a route still carrying the old key fails the configuration
+  load at startup and on every reload with a message naming the new key.
+- **The new package has no API baseline yet.** ApiCompat validation is off for
+  CredProx.AI until the first published release drops its baseline in place.
+
 ## [0.23.0] - 2027-01-01
 
 ### Features

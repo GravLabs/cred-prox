@@ -11,10 +11,11 @@ using OpenTelemetry.Metrics;
 // upstreams that the smoke cells drive.
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCredProx(builder.Configuration)
-    .AddOperations();
+    .AddOperations()
+    .AddAi();
 // Metering export: the Operations metering leg emits on the "CredProx" meter —
 // per-caller request and byte counts, plus token counts read from the response
-// usage block because each route opts in with CredProx.Metering.Usage (openai on
+// usage block because each route opts in with CredProx.AI.Usage (openai on
 // the local route, anthropic on the cloud route). OTLP is the default exporter;
 // Metrics:Console switches to the console exporter so a local run sees the
 // counters without a collector.

@@ -19,7 +19,7 @@ public sealed class SecretScrubberTests
         string pending, int emitLength, params string[] secrets)
     {
         var pool = ArrayPool<byte>.Shared;
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatch(
+        var (batch, batchLength, consumedThrough, _) = SecretScrubber.ScrubBatch(
             Encoding.UTF8.GetBytes(pending),
             emitLength,
             SecretScrubber.CompilePatterns(secrets),
@@ -219,7 +219,7 @@ public sealed class SecretScrubberTests
         // Same geometry as GrowthAcrossManyMatches: the second replacement needs 24 bytes
         // against a 19-byte batch, so the mid-batch branch re-rents max(24, 2*19) = 38.
         var pool = new ExactSizePool();
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatch(
+        var (batch, batchLength, consumedThrough, _) = SecretScrubber.ScrubBatch(
             Encoding.UTF8.GetBytes("zzabzzaby"), 9, SecretScrubber.CompilePatterns(["ab"]), Repl, pool);
 
         var text = Encoding.UTF8.GetString(batch, 0, batchLength);
@@ -242,7 +242,7 @@ public sealed class SecretScrubberTests
         // initial rent exactly, and only the 6-byte tail overflows — so the tail branch
         // fires once, with a rent of 20 + 6 and no doubling.
         var pool = new ExactSizePool();
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ScrubBatch(
+        var (batch, batchLength, consumedThrough, _) = SecretScrubber.ScrubBatch(
             Encoding.UTF8.GetBytes("abab123456"), 10, SecretScrubber.CompilePatterns(["ab"]), Repl, pool);
 
         var text = Encoding.UTF8.GetString(batch, 0, batchLength);

@@ -9,7 +9,10 @@ installs it.
 Each vendor integration is configuration, not vendor-specific C#. The core ships the token
 cache, secret references, destinations and mTLS connections, caller API keys and operation
 allow-lists, the kill switch, response scrubbing, audit, and the `StaticKey`, `Hmac` and
-`LoginExchange` credential types. Add-on packages bring the rest; see Packages below.
+`LoginExchange` credential types. A plugin registers its own type with the public
+`AddCredProxCredentialType<TProvider, TOptions>(typeName)` and may refuse a request
+without a vendor call with `CredentialRefusalException`. Add-on packages bring the rest;
+see Packages below.
 
 ## Install
 
@@ -85,7 +88,6 @@ The core reads these sections of `CredProx` (a route picks its credential with t
 | `CredProx:Destinations`, `CredProx:Connections` | destination partitioning, and client certificates for mTLS |
 | `CredProx:Callers`, `CredProx:CallerAuth` | caller identities, API key hashes, operation allow-lists and budgets; the caller key header |
 | `CredProx:KillSwitch` | cluster and caller ids to refuse with `503` |
-| `CredProx:Presets` | community vendor presets (the library ships none) |
 | `CredProx:Scrubbing`, `CredProx:Errors`, `CredProx:Audit` | response scrubbing, vendor error normalisation, audit records |
 
 Unknown keys and unresolvable `secret:` references refuse startup. Every key, default and
@@ -100,7 +102,8 @@ allowed value is in the
 | `CredProx.Abstractions` | the plugin contracts: credential types, secret sources, caller authenticators, pipeline features |
 | `CredProx.Azure` | the `TokenCredential` credential type: Entra tokens from an Azure SDK credential such as a managed identity, with no stored secret |
 | `CredProx.Identity` | the `OAuthClientCredentials`, `TokenExchange` and `JwtAssertion` credential types, and inbound caller (agent) tokens validated as Entra / OIDC access tokens |
-| `CredProx.Operations` | throttling with `Retry-After`, retries and circuit breakers, credential health probes, and token-usage metering for LLM APIs, streaming (SSE) included. Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
+| `CredProx.Operations` | throttling with `Retry-After`, retries and circuit breakers, credential health probes, and the generic metering leg (requests, bytes). Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
+| `CredProx.AI` | LLM token-usage metering for OpenAI- and Anthropic-shaped responses behind the public `IUsageReader`, streaming (SSE) included; per-caller model allow-lists and credential key pools |
 | `CredProx.Testing` | fakes and the conformance suites the built-in plugins are tested with |
 
 Each add-on installs beside `CredProx` and registers with one chained call on

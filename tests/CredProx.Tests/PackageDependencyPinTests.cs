@@ -25,6 +25,7 @@ public sealed class PackageDependencyPinTests
         ["CredProx.Identity"] = ["Microsoft.AspNetCore.Authentication.JwtBearer", "Microsoft.IdentityModel.Protocols.OpenIdConnect"],
         ["CredProx.Azure"] = ["Azure.Core"],
         ["CredProx.Operations"] = ["Microsoft.Extensions.Http.Resilience"],
+        ["CredProx.AI"] = [],
         ["CredProx.Testing"] = ["xunit"],
     };
 
@@ -42,6 +43,7 @@ public sealed class PackageDependencyPinTests
         ["CredProx.Identity"] = [],
         ["CredProx.Azure"] = [],
         ["CredProx.Operations"] = ["Microsoft.Extensions.Diagnostics.HealthChecks", "Microsoft.Extensions.Hosting.Abstractions"],
+        ["CredProx.AI"] = [],
         ["CredProx.Testing"] = [],
     };
 
@@ -56,10 +58,11 @@ public sealed class PackageDependencyPinTests
         ["CredProx.Identity"] = ["CredProx", "CredProx.Abstractions"],
         ["CredProx.Azure"] = ["CredProx"],
         ["CredProx.Operations"] = ["CredProx", "CredProx.Abstractions"],
+        ["CredProx.AI"] = ["CredProx", "CredProx.Abstractions", "CredProx.Operations"],
         ["CredProx.Testing"] = ["CredProx", "CredProx.Abstractions"],
     };
 
-    public static TheoryData<string> TheSixPackages()
+    public static TheoryData<string> ThePinnedPackages()
     {
         var data = new TheoryData<string>();
         foreach (var package in OutsideLibraries.Keys)
@@ -95,7 +98,7 @@ public sealed class PackageDependencyPinTests
             .ToHashSet(StringComparer.Ordinal);
 
     [Theory]
-    [MemberData(nameof(TheSixPackages))]
+    [MemberData(nameof(ThePinnedPackages))]
     public void EachPackage_PinsExactlyItsOutsideDependencies(string package)
     {
         var referenced = PackageIncludeNames(ReadProject(package));
@@ -105,7 +108,7 @@ public sealed class PackageDependencyPinTests
     }
 
     [Theory]
-    [MemberData(nameof(TheSixPackages))]
+    [MemberData(nameof(ThePinnedPackages))]
     public void EachPackage_PinsExactlyItsAllowedProjectReferences(string package)
     {
         var referenced = ProjectIncludeNames(ReadProject(package));
@@ -115,7 +118,7 @@ public sealed class PackageDependencyPinTests
     }
 
     [Fact]
-    public void TheSrcTreeShipsExactlyTheSixPinnedPackages()
+    public void TheSrcTreeShipsExactlyThePinnedPackages()
     {
         var onDisk = Directory.EnumerateDirectories(Path.Combine(RepoRoot(), "src"))
             .Where(dir => File.Exists(Path.Combine(dir, Path.GetFileName(dir) + ".csproj")))

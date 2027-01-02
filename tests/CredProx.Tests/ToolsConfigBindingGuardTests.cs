@@ -138,7 +138,6 @@ public sealed class ToolsConfigBindingGuardTests
             provider.GetServices<IProxyConfigProvider>(),
             config,
             provider.GetRequiredService<SecretReferenceValidator>(),
-            provider.GetServices<IPresetSource>(),
             NullLogger<CredProxStartupValidator>.Instance);
 
         validator.StartAsync(default).GetAwaiter().GetResult();

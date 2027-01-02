@@ -169,11 +169,12 @@ internal sealed class EventScrubbingStream : PooledScrubbingStream
         // Event payloads are usually JSON, so an event holding a JSON escape is matched
         // through it; other events pay one scan.
         var window = _pending.AsSpan(_pendingStart, lookAheadTo);
-        var (batch, batchLength, consumedThrough) = SecretScrubber.ContainsJsonEscape(window)
+        var (batch, batchLength, consumedThrough, replacements) = SecretScrubber.ContainsJsonEscape(window)
             ? SecretScrubber.ScrubBatchEscaped(window, emitLength, _patterns, _replacement, _pool)
             : SecretScrubber.ScrubBatch(window, emitLength, _patterns, _replacement, _pool);
 
         SetOutput(batch, batchLength);
+        ReportRedactions(replacements);
 
         _pendingStart += consumedThrough;
         _pendingLength -= consumedThrough;

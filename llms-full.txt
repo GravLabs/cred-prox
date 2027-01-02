@@ -238,7 +238,8 @@ Each example is a small runnable host with its own README and an offline check.
 | **Caller identity** | Short-lived Entra / OIDC tokens with role-based rules, or API keys; per-caller vendor accounts, budgets and fail-closed operation allow-lists |
 | **Destinations** | Static or templated, with fail-closed allow-lists; client certificates and mTLS per cluster, reloaded live |
 | **Streaming** | Server-sent-event responses from AI providers pass through unbuffered, and the scrubber checks each event as it arrives. Usage metering reads token counts from OpenAI and Anthropic streams. Request and response bodies stream through rented buffers, so memory does not grow with body size. Connection upgrades pass through: WebSocket and HTTP/2 extended CONNECT requests are forwarded with the request governance applied, and are refused with `403` while response scrubbing is on |
-| **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes with a timeout, and usage metering for AI APIs (`CredProx.Operations`) |
+| **Operations** | Throttling that honours `Retry-After`, retries and circuit breakers, credential health probes with a timeout (`CredProx.Operations`) |
+| **AI** | LLM token-usage metering for OpenAI- and Anthropic-shaped responses, behind the public `IUsageReader`, with per-caller model allow-lists and credential key pools (`CredProx.AI`) |
 | **Safety nets** | Per-vendor and per-caller kill switch; response scrubbing; vendor errors normalised to problem documents; an audit log with redaction; `401 credprox.consent_required` when a user still has to consent |
 | **Live reload** | Configuration changes apply without a restart; while a watched config file fails to load, CredProx keeps serving its last good state ([details](docs/production.md#10-a-bad-config-save--what-the-library-does)) |
 | **Extensible** | Write your own credential type, caller authenticator or secret source against `CredProx.Abstractions`; `CredProx.Testing` ships the conformance suites the built-ins use; a community preset can package a vendor's fixed settings (the library ships none) |
@@ -265,7 +266,8 @@ dotnet add package CredProx.Identity   # OAuth vendors, or callers with Entra/OI
 |---|---|---|
 | `CredProx` | [![NuGet](https://img.shields.io/nuget/v/CredProx.svg)](https://www.nuget.org/packages/CredProx) | The core: proxy pipeline, token cache, secrets, caller API keys, `StaticKey`, `Hmac`, `LoginExchange`, audit. Every host needs it. |
 | `CredProx.Identity` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Identity.svg)](https://www.nuget.org/packages/CredProx.Identity) | OAuth credential types, and callers that authenticate with Entra / OIDC tokens |
-| `CredProx.Operations` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Operations.svg)](https://www.nuget.org/packages/CredProx.Operations) | Throttling, retries, circuit breakers, health probes and usage metering |
+| `CredProx.Operations` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Operations.svg)](https://www.nuget.org/packages/CredProx.Operations) | Throttling, retries, circuit breakers, health probes |
+| `CredProx.AI` | [![NuGet](https://img.shields.io/nuget/v/CredProx.AI.svg)](https://www.nuget.org/packages/CredProx.AI) | Token-usage metering, model allow-lists and credential key pools |
 | `CredProx.Azure` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Azure.svg)](https://www.nuget.org/packages/CredProx.Azure) | Entra tokens through Azure identity (managed identity, service principal) |
 | `CredProx.Abstractions` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Abstractions.svg)](https://www.nuget.org/packages/CredProx.Abstractions) | The public contracts, for writing your own extensions |
 | `CredProx.Testing` | [![NuGet](https://img.shields.io/nuget/v/CredProx.Testing.svg)](https://www.nuget.org/packages/CredProx.Testing) | Fakes and conformance suites for testing an extension you wrote |
@@ -475,7 +477,7 @@ The decisions behind this shape are recorded as architecture decision records:
 
 This page lists every key CredProx reads from configuration, with its type, default, allowed values and meaning. It is generated from the source code by `build/config-reference.py`, so the types, defaults and limits are the ones the code binds and validates. CI fails when this page differs from the code.
 
-All keys live under the `CredProx` section. The subsections are fixed: `CredProx:Audit`, `CredProx:CallerAuth`, `CredProx:CallerToken`, `CredProx:Callers`, `CredProx:Connections`, `CredProx:Credentials`, `CredProx:Destinations`, `CredProx:Errors`, `CredProx:Health`, `CredProx:KillSwitch`, `CredProx:Metering`, `CredProx:Presets`, `CredProx:Resilience`, `CredProx:Scrubbing`, `CredProx:Secrets`, `CredProx:Throttling`, plus the root keys in the first table. Any other key under `CredProx` stops startup.
+All keys live under the `CredProx` section. The subsections are fixed: `CredProx:Audit`, `CredProx:CallerAuth`, `CredProx:CallerToken`, `CredProx:Callers`, `CredProx:Connections`, `CredProx:Credentials`, `CredProx:Destinations`, `CredProx:Errors`, `CredProx:Health`, `CredProx:KillSwitch`, `CredProx:Metering`, `CredProx:Resilience`, `CredProx:RouteMetadata`, `CredProx:Scrubbing`, `CredProx:Secrets`, `CredProx:Throttling`, plus the root keys in the first table. Any other key under `CredProx` stops startup.
 
 ## `CredProx` (root)
 
@@ -574,6 +576,14 @@ Resilience adapter options, bound from CredProx:Resilience at startup. The top-l
 | `CredProx:Resilience:Clusters:<cluster-id>:SamplingDuration` | TimeSpan? | no default | `CredProx:Resilience:Clusters:{cluster}:SamplingDuration must be at least 00:00:00.5000000. CredProx:Resilience:Clusters:{cluster}:SamplingDuration must be at most 1.00:00:00.` | Overrides `SamplingDuration`. |
 | `CredProx:Resilience:Clusters:<cluster-id>:BreakDuration` | TimeSpan? | no default | `CredProx:Resilience:Clusters:{cluster}:BreakDuration must be at least 00:00:00.5000000. CredProx:Resilience:Clusters:{cluster}:BreakDuration must be at most 1.00:00:00.` | Overrides `BreakDuration`. |
 
+## `CredProx:RouteMetadata`
+
+The CredProx:RouteMetadata section: what the startup gate and the reload validator do with route metadata keys under the CredProx. prefix that no registered feature claims. Warn (the default) logs one warning per unclaimed key at startup and on every reload; Refuse fails startup and refuses a reload that introduces one, the previous configuration keeping serving.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `CredProx:RouteMetadata:UnknownKeys` | string | `"Warn"` | `CredProx:RouteMetadata:UnknownKeys must be Warn or Refuse, not '{options.UnknownKeys}'.` | Warn (default) or Refuse. |
+
 ## `CredProx:Scrubbing`
 
 Response scrubbing options bound from CredProx:Scrubbing: the safety net that removes an injected credential from an upstream response that reflects it back (error pages, echo endpoints).
@@ -606,6 +616,16 @@ Outbound throttling options, bound from CredProx:Throttling at startup. The top-
 | `CredProx:Throttling:Clusters:<cluster-id>:PauseOnVendorThrottle` | bool? | no default | — | Overrides `PauseOnVendorThrottle`. |
 | `CredProx:Throttling:Clusters:<cluster-id>:MaxPause` | TimeSpan? | no default | `CredProx:Throttling:Clusters:{cluster}:MaxPause must be positive. CredProx:Throttling:Clusters:{cluster}:MaxPause must be at most about 49.7 days.` | Overrides `MaxPause`. |
 | `CredProx:Throttling:Clusters:<cluster-id>:MaxPauseWaiters` | int? | no default | `CredProx:Throttling:Clusters:{cluster}:MaxPauseWaiters must be >= 0 (0 disables the pause-waiter bound).` | Overrides `MaxPauseWaiters` for this cluster. |
+
+## `CredProxAI:Models`
+
+The per-caller model allow-list under the package's own top-level CredProxAI:Models section (never under CredProx:, which refuses unknown keys; environment variables are CredProxAI__Models__…). A caller's list names the models it may ask for: exact, case-sensitive names, or a name with a trailing * for a prefix. A caller with no list is refused while the route enforces models unless `UnlistedCallers` says otherwise.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `CredProxAI:Models:Callers` | Dictionary<string, string[]> | empty | — | Per-caller model lists, keyed by caller id. |
+| `CredProxAI:Models:UnlistedCallers` | UnlistedCallersMode | `UnlistedCallersMode.Refuse` | — | What a caller with no list does on an enforcing route. Default: Refuse. |
+| `CredProxAI:Models:MaxInspectionBytes` | long | `1024 * 1024` | — | The inspection cap for the request body the allow-list reads, in bytes. A body over the cap is refused fail-closed; the aggregate body bound rides the measured hand-off on top of this. |
 
 ## `CredProx:Credentials` (per credential)
 
@@ -662,6 +682,18 @@ Options for the JwtAssertion credential type: signs an assertion with a key or c
 | `Partition:Allowed` | List<string> | empty | — | The exact partition values admitted (ordinal match). Required non-empty when the block is present — a partition block without an allow-list would gate nothing. |
 | `Connection` | string? | no default | — | A CredProx:Connections name whose client certificate the exchange call also presents; `null` for the plain token client. |
 | `TokenTypeName` | string | `"Bearer"` | — | The scheme written before the access token in the Authorization header. Default "Bearer"; set empty to attach the raw token. |
+
+### Type `KeyPool` (`KeyPoolOptions`)
+
+Options for the KeyPool credential type: several API keys for one vendor, attached under one header name like `StaticKeyOptions`, rotated round robin over the healthy keys. A key the vendor answers 429 for cools down for the response's Retry-After, or `CooldownSeconds` when the response carries none; later requests skip cooled keys, and when every key is cooling the caller answers 429 with the shortest remaining Retry-After and no vendor call is made. Keys are named by their position in the pool, never by value.
+
+| Key | Type | Default | Allowed | Description |
+| --- | ---- | ------- | ------- | ----------- |
+| `Secrets` | List<string> | empty | — | The keys, each a secret: reference or a literal. At least one required. |
+| `Location` | CredentialLocation | `CredentialLocation.Header` | — | Attach as a header or query parameter. Default `Header`. |
+| `Name` | string? | required | — | The header or query parameter name. Required. |
+| `Prefix` | string? | no default | — | Literal prefix written before the key inside the header/parameter (for example "Bearer "); default attaches the raw key. |
+| `CooldownSeconds` | int | `30` | `KeyPool CooldownSeconds must be positive (got {options.CooldownSeconds}).` | The cooldown applied when the vendor answers 429 without a usable Retry-After. Default 30 seconds; must be positive. |
 
 ### Type `LoginExchange` (`LoginExchangeOptions`)
 
@@ -788,12 +820,6 @@ Named destinations (one sub-section per destination name); each carries its part
 
 Takes exactly two keys, each a list of ids: `Clusters` (`List<string>`), `Callers` (`List<string>`). A request whose YARP cluster id is under `Clusters` answers `503 credprox.vendor_disabled`; an authenticated caller whose id is under `Callers` answers `503 credprox.caller_disabled`. Neither is forwarded. Changes apply on configuration reload. Any other key, a single value instead of a list, or a blank entry refuses startup and reload.
 
-### `CredProx:Presets`
-
-Named vendor presets (one sub-section per preset name); a credential may reference one with `Preset`.
-
-Fixed keys: `Preset`.
-
 ### `CredProx:Secrets`
 
 Named secrets (one sub-section per secret name) referenced from credentials and callers as `secret:<name>`.
@@ -825,10 +851,12 @@ raised by the proxy itself and its status is fixed.
 | `credprox.inbound_token_invalid` | 401 | The inbound token was rejected. | The inbound token is expired, malformed or fails its signature or audience check. | Obtain a fresh token and retry. |
 | `credprox.method_override` | 403 | The request carries a `_method` override. | On a credentialed route the operation allow-list judges the request line, so a `_method` parameter in the query or in an inspectable form body is refused instead of travelling to the vendor. | Send the operation on the request line; the `_method` override is not honoured on credentialed routes. |
 | `credprox.operation_not_allowed` | 403 | The caller is not allowed this operation. | The operation is not in the caller's operation allow-list, or the partition source rejected it as forbidden. | Add the operation to the caller's allow-list, or send an allowed partition value. |
+| `credprox.model_not_allowed` | 403 | The caller is not allowed this model. | The model the request names is not on the caller's `CredProxAI:Models` list, the caller has no list while `UnlistedCallers` refuses, or the body could not be read with certainty (oversized, unparseable, non-JSON, compressed, duplicated `model` key, no model). | Add the model to the caller's list, or send a body the allow-list can read. |
 | `credprox.partition_not_allowed` | 400 | The requested partition is not allowed. | The partition value is missing or not among the values the partition source allows. | Send a partition value the source accepts. |
 | `credprox.canonical_ambiguous` | 422 | A signed request component carries the configured HMAC separator; the signature would be ambiguous. | A method, header, path or query value used in the canonical string contains the separator character. | Change the separator or the offending value so the canonical string is unambiguous. |
 | `credprox.body_too_large_to_sign` | 413 | The request body is too large to sign. | The request body exceeds the configured maximum body size for HMAC signing. | Reduce the body, or raise the signing body limit if the larger body is intended. |
 | `credprox.credential_unavailable` | 502 | The outbound credential could not be obtained. | The credential provider failed: the secret is missing, the vendor refused, or the token fetch errored. | Check the credential's secret reference and the vendor's availability; the credential's own logs name the failure. |
+| `credprox.key_pool_cooled` | 429 | Every key in the pool is cooling down. | A `KeyPool` credential's keys were all cooled by vendor `429` answers; the request was answered without a vendor call, with the shortest remaining `Retry-After`. | Wait out the `Retry-After`, or widen the pool / raise the vendor's rate for this credential. |
 | `credprox.upstream_unavailable` | 503 | The circuit breaker for this upstream is open. Try again later. | The upstream failed enough within the sampling window to open the circuit. | Wait for the break duration to elapse and the circuit to half-open; fix the upstream if it keeps failing. |
 | `credprox.upstream_timeout` | 504 | The upstream did not respond within the attempt timeout. | The upstream exceeded the configured attempt timeout. | Retry; raise the attempt timeout if the upstream is legitimately slower. |
 | `credprox.response_uninspectable` | vendor status (502 when the vendor answered under 400) | The upstream response was withheld. | The response could not be scrubbed or inspected (for example an unbuffered or oversized body where inspection is required). | Retry; if it persists, the response shape needs a scrubbing rule or a larger inspection buffer. |
@@ -857,6 +885,11 @@ A problem body looks like this:
 - A throttling refusal also carries a `Retry-After` header in seconds.
 - `credprox.vendor_error` additionally carries `vendor_detail` with the vendor's own
   error payload, preserved as it arrived.
+
+Plugin-supplied codes: a credential provider's `CredentialRefusalException` may carry its
+own `credprox.*` code. The code must match the shipped shape — the `credprox.` prefix
+followed by lowercase letters, digits and underscores — or the response falls back to
+`credprox.credential_unavailable`; a status outside 4xx/5xx does the same.
 
 
 ---
@@ -1316,6 +1349,8 @@ The machine, network, identity and container around the host are covered in
 - [Credential rotation](operations/credential-rotation.md): rotating secrets,
   certificates and caller keys.
 - [Metrics](operations/metrics.md): every instrument and tag.
+- [Observability](operations/observability.md): overhead, refusals, reloads, redactions,
+  tracing and the charts that matter.
 - [Upgrading](upgrading.md): what to change between versions.
 - [Configuration reference](reference/configuration.md): every key, type and default.
 
@@ -1382,8 +1417,9 @@ The machine, network, identity and container around the host are covered in
 
 - The sections under `CredProx:` are fixed: `Audit`, `CallerAuth`, `CallerToken`,
   `Callers`, `Connections`, `Credentials`, `Destinations`, `Errors`, `Health`,
-  `KillSwitch`, `Metering`, `Presets`, `Resilience`, `Scrubbing`, `Secrets` and
-  `Throttling`, plus the root keys `InboundKeyHeader` and `MaxAggregateBodyBytes`.
+  `KillSwitch`, `Metering`, `Presets`, `Resilience`, `RouteMetadata`, `Scrubbing`,
+  `Secrets` and `Throttling`, plus the root keys `InboundKeyHeader` and
+  `MaxAggregateBodyBytes`.
   Any other key under `CredProx:` stops startup. Each section then validates its own
   contents. A credential `Type` whose package is not registered stops startup and names
   the package to add.
@@ -1397,6 +1433,13 @@ The machine, network, identity and container around the host are covered in
   needs the `CredProx.Identity` package.
 - `CredProx:Scrubbing:FailClosed=true` with `CredProx:Scrubbing:Enabled=false` stops
   startup: with scrubbing off, nothing is inspected, so nothing could be refused.
+- **Route metadata keys are claimed.** A route carrying a `CredProx.`-prefixed metadata
+  key that no registered feature claims warns once per key at startup and on every
+  reload by default; `CredProx:RouteMetadata:UnknownKeys=Refuse` turns the same message
+  into a startup failure and a refused reload. The AI add-on's route keys (usage
+  format and model enforcement) are claimed only while `.AddAi()` ran, so production
+  hosts that enforce models should set `Refuse`: a route that opts into enforcement on
+  a host without the package then fails startup instead of forwarding unchecked.
 
 ## 4. Health, metrics and audit
 
@@ -1716,6 +1759,73 @@ your version and the target, oldest first.
 CredProx is pre-1.0, so a minor version may contain breaking changes. Each one is listed
 in [CHANGELOG.md](../CHANGELOG.md) under `### Breaking`, with its replacement. The last
 section explains how to read a CHANGELOG entry as an operator.
+
+## 0.23 → 0.24: the CredProx.AI package
+
+Token-usage metering moves from CredProx.Operations to the new CredProx.AI
+package. Config changes:
+
+- The builder chain gains `.AddAi()` after `.AddOperations()`:
+
+      before: builder.AddCredProx(configuration).AddOperations();
+      after:  builder.AddCredProx(configuration).AddOperations().AddAi();
+
+  Without `.AddAi()` the readers never register and token usage is unmetered;
+  generic metering (requests, bytes) is unchanged either way. The `IUsageReader`
+  contract itself stays in CredProx.Operations, unchanged; only the concrete
+  readers move.
+
+- The per-route usage-format metadata key is renamed:
+
+      before: "Metadata": { "CredProx.Metering.Usage": "openai" }
+      after:  "Metadata": { "CredProx.AI.Usage": "openai" }
+
+  A route left on the old key fails the configuration load at startup and on
+  every reload, naming the new key; it is never silently ignored.
+
+- The model allow-list opt-in value names the form:
+
+      "Metadata": { "CredProx.AI.Models": "body" }            // the JSON body's model
+      "Metadata": { "CredProx.AI.Models": "azure-deployment" } // the deployment segment of the path the vendor receives
+
+  Any other value is refused at startup and on every reload. A route that opts in
+  never forwards unchecked: a request with no caller identity (an anonymous route,
+  or a host with no callers) is refused with reason `no_caller`.
+
+- `CredProx.AI` gains the `KeyPool` credential type (additive): a credential whose
+  `Type` is `KeyPool` holds several secret references under one header name and rotates
+  them round robin, cooling a key the vendor `429`s for. No existing configuration
+  changes; the new code is `credprox.key_pool_cooled` (429).
+
+- Presets are removed. The `CredProx:Presets` section and the credential `Preset`
+  key are gone, and `IPresetSource` leaves CredProx.Abstractions. A credential
+  that names a preset now fails startup and reload as an unknown key; write the
+  vendor's settings into the credential itself, as every sample does.
+
+- The model allow-list and, later in the minor, the credential key pools configure
+  under the package's own top-level `CredProxAI` section — never under `CredProx:`,
+  which refuses unknown keys — so environment variables are `CredProxAI__Models__…`:
+
+      CredProxAI:Models:Callers:chat-app:0 = "gpt-4"
+      CredProxAI:Models:UnlistedCallers = "Refuse"   # the default
+      CredProxAI:Models:MaxInspectionBytes = "1048576"
+
+  A route opts into enforcement with the `CredProx.AI.Models` route metadata.
+
+- Compatibility shims are gone: the three-argument `DefaultCallerTokenMapper`
+  constructor is removed (call the two-argument one); a stale `CredProx.Metering.Usage`
+  route key is no longer refused by a dedicated validator but is an unclaimed
+  route-metadata key (warned by default, refused under `Refuse`); removed built-in
+  presets and the removed Entra OBO mode no longer carry "removed in" messages.
+
+- Route metadata keys under the `CredProx.` prefix that no registered feature claims
+  warn once per key at startup and on every reload; `CredProx:RouteMetadata:UnknownKeys=Refuse`
+  refuses them instead. No action is needed to upgrade — the default only warns — but
+  hosts that enforce models should turn `Refuse` on so a route opting in without
+  `.AddAi()` fails startup instead of forwarding unchecked.
+
+The new package ships without an API baseline: ApiCompat validation is off for
+CredProx.AI until the first published release creates its baseline.
 
 ## 0.22 → 0.23: the deep audit's three streams, connection upgrades, and the analysis toolchain
 
@@ -2185,6 +2295,23 @@ credential type in about 50 lines, with its conformance tests.
 | Pipeline feature | `IPipelineFeature` (plus the request / connection / response flavours) | register the feature; stages run in a fixed order, and `AbortAsync` short-circuits the pipeline |
 | Body hand-off | `CredProxRequestState` | read-only: features that need the whole outbound body buffer through this measured seam, with a byte cap |
 
+### Registering a credential type
+
+`AddCredProxCredentialType<TProvider, TOptions>(typeName)` is public (experimental): it
+maps a configuration `Type` name to the provider and its options type, one registration
+per name — whoever registers first wins. A credential section naming an unregistered type
+fails startup; there is no discovery and no default fallback.
+
+### Refusing a request from a credential provider
+
+A provider can refuse a request without a vendor call by throwing
+`CredentialRefusalException(statusCode, problemCode, title, retryAfter)`: the core
+answers with exactly that status, `credprox.*` problem code and optional
+`Retry-After`, and forwards nothing. What the plugin sends is validated, never
+trusted — the status must be 4xx or 5xx and the code must be a `credprox.*` code of
+the shipped shape; anything else falls back to `502 credprox.credential_unavailable`,
+so a plugin cannot forge an arbitrary response.
+
 ## Replacing or turning off a built-in
 
 The contract is in [ADR-0006](adr/0006-replace-or-turn-off-a-built-in.md): a single
@@ -2401,14 +2528,6 @@ a partial result.
 - **Experimental.** The three contracts, `CredProxRequestState` and `ProxyRequestCloner`
   carry `[Experimental("CREDPROX001")]`; an upgrade can change them.
 
-## Presets
-
-A preset is a named block of credential settings, such as a vendor's token endpoint and
-client authentication style. A credential refers to it with `Preset` and overrides
-fields as needed. Presets are data, not code. Write them in configuration under
-`CredProx:Presets:<name>`, or supply them from your own `IPresetSource`. The
-[vendor guides](vendors/README.md) are a good source of facts to package this way.
-
 ## The rules that make a package first-class
 
 - **No `InternalsVisibleTo` outside the repository.** The built-in core opens its
@@ -2605,7 +2724,9 @@ exists the absence is named, not papered over. The config-key shapes are in
 # Metrics reference (usage metering)
 
 CredProx can emit per-caller, per-vendor usage metrics on its existing `"CredProx"` meter
-(version `0.1.0`, shared with the Operations health signals), so an operator can see who uses
+(its version is the assembly's informational version, shared with the Operations health
+signals and the core observability instruments documented in
+[observability.md](observability.md)), so an operator can see who uses
 which vendor and how much without a paid gateway analytics tier. Metering is a behaviour of
 `CredProx.Operations`: it is armed by the presence of a `CredProx:Metering` configuration
 section together with `.AddOperations()` — the same fail-closed rule as the throttling,
@@ -2648,7 +2769,7 @@ guesses. A route opts in by naming its usage format in route metadata:
 
 ```yaml
 metadata:
-  CredProx.Metering.Usage: "anthropic"
+  CredProx.AI.Usage: "anthropic"
 ```
 
 The value NAMES a usage format. `anthropic` and `openai` are built in; a host can name the
@@ -2721,7 +2842,8 @@ exporter (metrics printed to stdout) by configuration.
   left for the caller to lose and no warning is logged — a disposal throw there is silent
   by design and says only "the vendor stream would not close".
 - Never meters a request CredProx itself refused — refusals are observable through their own
-  problem documents and audit records, not metrics.
+  problem documents, audit records and the core `credprox.requests.refused` counter
+  (observability.md), not through the metering instruments.
 - Never adds behaviour when unregistered: no `CredProx:Metering` section (or no
   `.AddOperations()`) means no instruments, no features, no stream wrappers.
 

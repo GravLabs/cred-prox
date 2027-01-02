@@ -143,7 +143,7 @@ internal sealed class ScrubbingStream : PooledScrubbingStream
         // The view matcher still tries the raw window at every byte, so it finds every
         // literal secret the plain matcher would.
         var window = _pending.AsSpan(0, _pendingLength);
-        var (batch, batchLength, consumedThrough) =
+        var (batch, batchLength, consumedThrough, replacements) =
             _escaping switch
             {
                 EchoEscaping.Json when SecretScrubber.ContainsJsonEscape(window) =>
@@ -154,6 +154,7 @@ internal sealed class ScrubbingStream : PooledScrubbingStream
             };
 
         SetOutput(batch, batchLength);
+        ReportRedactions(replacements);
 
         // Keep only the still-held tail in the pending buffer.
         var remaining = _pendingLength - consumedThrough;

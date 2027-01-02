@@ -11,11 +11,12 @@ var builder = WebApplication.CreateBuilder(args);
 // explained in the README.
 builder.Services.AddCredProx(builder.Configuration)
     .AddIdentity()
-    .AddOperations();
+    .AddOperations()
+        .AddAi();
 
 // Metering export (M50): CredProx's Operations metering emits on the "CredProx" meter —
 // per-caller request and byte counts, plus token counts on routes that opted in with
-// the CredProx.Metering.Usage metadata with a format name (the model route names
+// the CredProx.AI.Usage metadata with a format name (the model route names
 // anthropic, so a live run attributes the agent's Anthropic tokens to the agent's
 // caller). Metrics:Console switches to the
 // console exporter so a local run sees the counters without a collector.

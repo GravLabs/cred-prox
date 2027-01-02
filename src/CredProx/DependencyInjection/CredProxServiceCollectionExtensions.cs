@@ -3,6 +3,7 @@ using CredProx;
 using CredProx.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Yarp.ReverseProxy.Configuration;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +41,13 @@ public static class CredProxServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+
+        // The reload-time validator rides the services entry, not the reverse-proxy
+        // overload: YARP's reload picks up validators registered outside the proxy-chain
+        // call, and the overload's own registrations never reach a reload. It sits above
+        // the idempotence guard because the guard's block is skipped when the proxy
+        // overload already ran the default stack; TryAddEnumerable keeps one registration.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigValidator, CredProxConfigValidator>());
 
         // A host that registered no IConfiguration of its own should resolve the entry's
         // pass. TryAdd keeps a host's own registration — including the web host builder's
@@ -140,7 +148,8 @@ public static class CredProxServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="typeName">The configuration <c>Type</c> name, for example <c>StaticKey</c>.</param>
     /// <returns>The same <paramref name="services"/>, for chaining.</returns>
-    internal static IServiceCollection AddCredProxCredentialType<TProvider, TOptions>(
+    [System.Diagnostics.CodeAnalysis.Experimental("CREDPROX001")]
+    public static IServiceCollection AddCredProxCredentialType<TProvider, TOptions>(
         this IServiceCollection services,
         string typeName)
         where TProvider : class, ICredentialProvider<TOptions>
@@ -189,20 +198,12 @@ public static class CredProxServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IPartitionSourceFactory, HeaderPartitionSourceFactory>());
 
-        // The preset source (plugin points): presets written under CredProx:Presets.
-        // Since 0.4.0 the library ships no built-in vendor presets — vendor setups live in
-        // the samples as explicit config. Hosts contribute their own IPresetSource
-        // registrations alongside this one.
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPresetSource, ConfigurationPresetSource>(
-            sp => new ConfigurationPresetSource(configuration)));
-
         services.TryAddSingleton<CredentialBinder>(sp => new CredentialBinder(
             configuration,
             sp.GetRequiredService<SecretAccessorFactory>(),
             sp,
             sp.GetServices<CredentialTypeRegistration>(),
-            sp.GetServices<IPartitionSourceFactory>(),
-            sp.GetServices<IPresetSource>()));
+            sp.GetServices<IPartitionSourceFactory>()));
 
         // The provider performs the initial bind eagerly and rebinds on secret-source
         // changes; the registry view follows it so later resolutions see the live registry.

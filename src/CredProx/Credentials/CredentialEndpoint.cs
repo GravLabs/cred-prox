@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http;
 
 namespace CredProx;
@@ -48,6 +49,29 @@ internal static class CredentialEndpoint
     /// which applies its own status handling.
     /// </summary>
     internal static async Task<HttpResponseMessage> SendToConfiguredAsync(
+        HttpClient client,
+        HttpRequestMessage request,
+        string subject,
+        CancellationToken cancellationToken)
+    {
+        // The one span for a credential-endpoint round trip (login exchange, token
+        // exchange, key set): a remote call, so it gets a span of its own. The token
+        // cache's own span stays; this one covers the wire call beneath it.
+        using var activity = CredProxDiagnostics.ActivitySource.StartActivity("credential.exchange");
+        activity?.SetTag("credprox.outcome", "success");
+        try
+        {
+            return await SendToConfiguredCoreAsync(client, request, subject, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            activity?.SetTag("credprox.outcome", "failure");
+            throw;
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendToConfiguredCoreAsync(
         HttpClient client,
         HttpRequestMessage request,
         string subject,

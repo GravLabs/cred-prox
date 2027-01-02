@@ -15,10 +15,11 @@ using OpenTelemetry.Metrics;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCredProx(builder.Configuration)
     .AddIdentity()
-    .AddOperations();
+    .AddOperations()
+        .AddAi();
 // Metering export: the Operations metering leg emits on the "CredProx" meter —
 // per-caller request and byte counts, plus token counts read from the model response's
-// usage block because the model route opts in with CredProx.Metering.Usage.
+// usage block because the model route opts in with CredProx.AI.Usage.
 builder.Services.AddOpenTelemetry().WithMetrics(metrics =>
 {
     metrics.AddMeter("CredProx");

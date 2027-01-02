@@ -18,9 +18,11 @@
   <ItemGroup>
     <PackageReference Include="CredProx" />
     <PackageReference Include="CredProx.Operations" />
+    <PackageReference Include="CredProx.AI" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Exporter.Console" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
   </ItemGroup>
 
 </Project>

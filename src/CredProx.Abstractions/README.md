@@ -34,7 +34,6 @@ builder.Services.AddCredProx(builder.Configuration)
 | `ICredentialProvider<TOptions>` | a credential type: how to obtain and attach a credential for a configured entry |
 | `ISecretSource` | a secret store that `secret:` references resolve against |
 | `ICallerAuthenticator`, `ICallerRegistryValidator`, `ICallerStore` | inbound caller authentication and checks over the caller registry |
-| `IPresetSource` | vendor presets as data |
 | `IPartitionSource` | per-tenant or per-environment credential partitioning |
 | `IAuditSink` | where credential-use audit records go |
 | `IPipelineFeature`, `IRequestFeature`, `IResponseFeature`, `IConnectionFeature` | behaviour on each proxied request at a declared `Stage` |
@@ -42,9 +41,12 @@ builder.Services.AddCredProx(builder.Configuration)
 | `ICredentialHealthProbe` | a vendor-specific credential health check |
 
 A provider can signal a precise outcome with the sealed exceptions:
-`InboundTokenRejectedException` becomes `401 credprox.inbound_token_invalid`, and
+`InboundTokenRejectedException` becomes `401 credprox.inbound_token_invalid`,
 `ConsentRequiredException(authorizeUrl)` becomes `401 credprox.consent_required` with the URL
-in the problem's `authorize_url` member. Any other failure is
+in the problem's `authorize_url` member, and `CredentialRefusalException(statusCode,
+problemCode, title, retryAfter)` becomes exactly the status, `credprox.*` code and
+`Retry-After` it carries — validated: a status outside 4xx/5xx or a code outside the
+shipped shape falls back to the generic response. Any other failure is
 `502 credprox.credential_unavailable`.
 
 ## Configuration

@@ -67,7 +67,7 @@ public sealed class OpenAILiveTests
         };
         if (metered)
         {
-            env["ReverseProxy__Routes__openai__Metadata__CredProx.Metering.Usage"] = "openai";
+            env["ReverseProxy__Routes__openai__Metadata__CredProx.AI.Usage"] = "openai";
             // arms the usage parse (the AiGateway appsettings' CredProx:Metering does
             // this for that sample; this host takes all config from env)
             env["CredProx__Metering__MaxUsageParseBytes"] = "1048576";

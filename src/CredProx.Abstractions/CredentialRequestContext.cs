@@ -48,6 +48,17 @@ public sealed class CredentialRequestContext
     public string? InboundToken { get; init; }
 
     /// <summary>
+    /// An opaque per-request selection the provider recorded while producing the credential
+    /// — for a key pool, which position in the pool this request took. A provider sets this
+    /// during its credential call; the core reads it once when that call returns and carries
+    /// it on the request state, so response features of the same credential type can act on
+    /// the selection (a pool cooling the key the vendor answered <c>429</c> for). The core
+    /// never interprets the value. <see langword="null"/> (the default) when the provider
+    /// recorded nothing.
+    /// </summary>
+    public object? ProviderSelection { get; set; }
+
+    /// <summary>
     /// The effective token-cache partition the provider used for this request, recorded by
     /// providers whose cache key goes beyond <c>(credential, partition)</c> — for example
     /// <c>TokenExchange</c>, which keys per user subject. A provider sets this during its

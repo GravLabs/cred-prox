@@ -32,7 +32,7 @@ internal static class ConfigKeyValidator
     /// <param name="entity">Who owns the section, for the error text (e.g. <c>credential 'x'</c>).</param>
     /// <param name="scope">The section's configuration path, for the error text.</param>
     /// <param name="errors">Where the messages are appended.</param>
-    /// <param name="addTypeAndPreset">Whether <c>Type</c>/<c>Preset</c> are allowed (credential roots).</param>
+    /// <param name="addType">Whether <c>Type</c> is allowed (credential roots).</param>
     /// <param name="trustedNames">Keys owned by other binders: allowed as blocks, never descended into.</param>
     public static void RejectUnknownKeys(
         IConfigurationSection section,
@@ -40,10 +40,10 @@ internal static class ConfigKeyValidator
         string entity,
         string scope,
         List<string> errors,
-        bool addTypeAndPreset = false,
+        bool addType = false,
         IReadOnlySet<string>? trustedNames = null)
     {
-        RejectRecursive(section, AllowedKeys(optionsType, addTypeAndPreset), entity, scope, path: null, trustedNames, errors);
+        RejectRecursive(section, AllowedKeys(optionsType, addType), entity, scope, path: null, trustedNames, errors);
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ internal static class ConfigKeyValidator
         var errors = new List<string>();
         RejectUnknownKeys(
             configuration.GetSection(path), optionsType, $"'{path}' section", path, errors,
-            addTypeAndPreset: false, trustedNames);
+            addType: false, trustedNames);
         ThrowIfAny(optionsType, errors);
     }
 
@@ -95,7 +95,7 @@ internal static class ConfigKeyValidator
         var errors = new List<string>();
         RejectRecursive(
             configuration.GetSection(path),
-            AllowedKeys(optionsType, addTypeAndPreset: false, declaredOnly: true),
+            AllowedKeys(optionsType, addType: false, declaredOnly: true),
             $"'{path}' section",
             path,
             path: null,
@@ -141,7 +141,7 @@ internal static class ConfigKeyValidator
 
             if (childType is null)
             {
-                // A value-only key (Type and Preset at a credential root, the connection's
+                // A value-only key (Type at a credential root, the connection's
                 // certificate keys): the binder consumes them as values, not blocks — a block
                 // under one is dropped exactly like under any other scalar
                 // (a nested Type is already caught by the no-Type error before the walker).
@@ -164,7 +164,7 @@ internal static class ConfigKeyValidator
             {
                 // Nested complex block (Partition, Basic, Form, …): check its keys too.
                 RejectRecursive(
-                    child, AllowedKeys(childType, addTypeAndPreset: false), entity, scope, childPath,
+                    child, AllowedKeys(childType, addType: false), entity, scope, childPath,
                     trustedNames: null, errors);
             }
             else if (TryGetTypedDictionaryValue(childType, out var valueType) && IsBindableComplex(valueType))
@@ -176,7 +176,7 @@ internal static class ConfigKeyValidator
                 foreach (var entry in child.GetChildren())
                 {
                     RejectRecursive(
-                        entry, AllowedKeys(valueType, addTypeAndPreset: false), entity, scope,
+                        entry, AllowedKeys(valueType, addType: false), entity, scope,
                         childPath + ":" + entry.Key, trustedNames: null, errors);
                 }
             }
@@ -213,15 +213,14 @@ internal static class ConfigKeyValidator
         }
     }
 
-    private static Dictionary<string, Type?> AllowedKeys(Type levelType, bool addTypeAndPreset, bool declaredOnly = false)
+    private static Dictionary<string, Type?> AllowedKeys(Type levelType, bool addType, bool declaredOnly = false)
     {
         var allowed = new Dictionary<string, Type?>(StringComparer.OrdinalIgnoreCase);
 
-        // The binder itself consumes Type and Preset at the credential level.
-        if (addTypeAndPreset)
+        // The binder itself consumes Type at the credential level.
+        if (addType)
         {
             allowed["Type"] = null;
-            allowed["Preset"] = null;
         }
 
         var flags = BindingFlags.Public | BindingFlags.Instance;

@@ -155,18 +155,10 @@ internal static class CredProxOperationsServiceCollectionExtensions
         services.TryAddSingleton(sp => new CredProxMeteringReloadGuard(
             configuration,
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CredProxMeteringReloadGuard>>()));
-        // Built-in provider readers first; a host's own transient IUsageReader registrations
-        // are considered alongside them. One fresh reader per response. Selection matches
-        // Format against the route's named format, so registration order no longer decides
-        // which vendor parses a response.
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, AnthropicJsonUsageReader>());
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, AnthropicSseUsageReader>());
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, OpenAiJsonUsageReader>());
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IUsageReader, OpenAiSseUsageReader>());
-        // Fail-closed usage-format check: YARP runs every registered
-        // IConfigValidator at startup and on every reload, so a route naming a format no
-        // reader declares is refused at both moments, naming the route id and the value.
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigValidator, CredProxUsageFormatConfigValidator>());
+        // The provider usage readers and the usage-format check live in CredProx.AI
+        // (0.24.0 move); this leg keeps the generic metering and the IUsageReader contract.
+        // A stale pre-0.24 route key is an unclaimed route-metadata key: the core's
+        // claim check warns by default and refuses under Refuse, on every host.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestFeature, CredProxMeteringRequestFeature>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IResponseFeature, CredProxMeteringResponseFeature>());
         return services;

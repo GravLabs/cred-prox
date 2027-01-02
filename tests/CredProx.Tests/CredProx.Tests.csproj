@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\src\CredProx.Azure\CredProx.Azure.csproj" />
     <ProjectReference Include="..\..\src\CredProx.Identity\CredProx.Identity.csproj" />
     <ProjectReference Include="..\..\src\CredProx.Operations\CredProx.Operations.csproj" />
+    <ProjectReference Include="..\..\src\CredProx.AI\CredProx.AI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

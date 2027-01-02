@@ -93,7 +93,7 @@ public sealed class CredProxMeteringFeatureTests
     {
         var context = new DefaultHttpContext();
         context.Features.Set<Yarp.ReverseProxy.Model.IReverseProxyFeature>(
-            new FakeProxyFeature(new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" }));
+            new FakeProxyFeature(new Dictionary<string, string> { ["CredProx.AI.Usage"] = "anthropic" }));
         return context;
     }
 
@@ -197,7 +197,7 @@ public sealed class CredProxMeteringFeatureTests
     {
         var context = M4Contexts.Create(
             out _,
-            new() { ["CredProx.Metering.Usage"] = "anthropic" });
+            new() { ["CredProx.AI.Usage"] = "anthropic" });
         var state = context.Features.Get<CredProxRequestState>()!;
         var metering = new MeteringRequestState();
         context.Features.Set(metering);
@@ -339,7 +339,7 @@ public sealed class CredProxMeteringFeatureTests
             context.Response.Body = new MemoryStream();
             context.Features.Set<Yarp.ReverseProxy.Model.IReverseProxyFeature>(
                 new FakeProxyFeature(
-                    new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" },
+                    new Dictionary<string, string> { ["CredProx.AI.Usage"] = "anthropic" },
                     routeId));
             context.Features.Set(new MeteringRequestState());
             var state = new CredProxRequestState(context, new HttpRequestMessage());
@@ -392,7 +392,7 @@ public sealed class CredProxMeteringFeatureTests
             var context = new DefaultHttpContext();
             context.Features.Set<Yarp.ReverseProxy.Model.IReverseProxyFeature>(
                 new FakeProxyFeature(
-                    new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" },
+                    new Dictionary<string, string> { ["CredProx.AI.Usage"] = "anthropic" },
                     routeId));
             var metering = new MeteringRequestState();
             context.Features.Set(metering);

@@ -18,7 +18,7 @@ reach it. The caller-facing surface is CredProx's port.
   `401` and a right key outside the allow-list gets `403`, both before a byte reaches the
   model.
 - **Per-route usage metering in the OpenAI format.** The route names
-  `"CredProx.Metering.Usage": "openai"`, so the built-in readers count both answer shapes:
+  `"CredProx.AI.Usage": "openai"`, so the built-in readers count both answer shapes:
   the inline `usage` object on a JSON completion and the usage-only event on a stream.
 - **The local server's behaviour, offline.** `StubApi/` replays what the real loopback
   server does: no authentication, the same usage rules, and a `405` for `GET /v1/models`.
@@ -57,7 +57,7 @@ To run the gateway by hand against the stand-in instead, start `StubApi/` (it li
 
 `appsettings.json` holds two callers (`chat-app` with an allow-list, `ops-app` without),
 the `foundry` destination on `http://127.0.0.1:5273`, audit, and the `foundry` route with
-`CredProx.Metering.Usage: openai` and no credential. The demo keys
+`CredProx.AI.Usage: openai` and no credential. The demo keys
 (`credprox-demo-key-alpha` for `chat-app`, `credprox-demo-key-beta` for `ops-app`) are
 throwaway and public on purpose; your real caller keys go in your secret source.
 

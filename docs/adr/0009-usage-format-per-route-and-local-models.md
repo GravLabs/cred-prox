@@ -25,14 +25,14 @@ Measured facts that shape the reader (from the notes):
 
 ## Decision
 
-**Format named per route.** The opt-in route metadata `CredProx.Metering.Usage` takes a usage
+**Format named per route.** The opt-in route metadata `CredProx.AI.Usage` takes a usage
 format name instead of `true`: `anthropic` or `openai` for the built-ins, or the name a host
 reader declares. `IUsageReader` gains `string Format { get; }`. The feature picks the first
 reader whose `Format` equals the route's value (ordinal, case-insensitive) and whose `CanRead`
 accepts the media type. `IUsageReader` is unreleased (`CHANGELOG.md` `[Unreleased]`), so this
 breaks no shipped consumer. The existing samples move from `true` to `anthropic`.
 
-**Fail closed on a bad name.** A route whose `CredProx.Metering.Usage` value names no
+**Fail closed on a bad name.** A route whose `CredProx.AI.Usage` value names no
 registered format is refused at startup and on reload, naming the route and the value, the
 same way the other Operations sections refuse unknown keys. `true` is not kept as an alias:
 there is no shipped consumer of it, and one spelling is easier to audit.

@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddCredProx(builder.Configuration)
     .AddOperations()
+        .AddAi()
     .AddAzure(new DefaultAzureCredential());
 
 // Metering export (M50): the route opts into the "openai" usage format, which reads the Azure

@@ -29,7 +29,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class CredProxUsageFormatValidationTests
 {
-    private const string UsageKey = "CredProx.Metering.Usage";
+    private const string UsageKey = "CredProx.AI.Usage";
 
     private sealed class RecordingReader(string format) : IUsageReader
     {
@@ -214,7 +214,7 @@ public sealed class CredProxUsageFormatValidationTests
     }
 
     [Fact]
-    public void MeteringLeg_RegistersTheValidator_InAdditionToTheCoreOne()
+    public void AiLeg_RegistersTheValidator_InAdditionToTheCoreOne()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -223,6 +223,7 @@ public sealed class CredProxUsageFormatValidationTests
 
         var services = new ServiceCollection();
         services.AddCredProxMetering(config);
+        services.AddCredProxAiUsageMetering();
         var provider = services.BuildServiceProvider();
 
         var validators = provider.GetServices<IConfigValidator>().ToList();
@@ -278,7 +279,7 @@ public sealed class CredProxUsageFormatValidationTests
 
     private static (IHost Host, HttpClient Client, ReloadableMemoryConfigurationProvider? Reloadable, CollectingLoggerProvider Logs) StartMeteringHost(
         IDictionary<string, string?> entries, bool reloadableSource, Action<IServiceCollection>? extraServices = null,
-        Func<HttpRequestMessage, int, HttpResponseMessage>? responder = null)
+        Func<HttpRequestMessage, int, HttpResponseMessage>? responder = null, bool ai = true)
     {
         var logs = new CollectingLoggerProvider();
         var builder = new HostBuilder()
@@ -300,6 +301,10 @@ public sealed class CredProxUsageFormatValidationTests
                     .LoadFromConfig(context.Configuration.GetSection("ReverseProxy"))
                     .AddCredProx(context.Configuration);
                 services.AddCredProx(context.Configuration).AddOperations();
+                if (ai)
+                {
+                    services.AddCredProxAiUsageMetering();
+                }
                 extraServices?.Invoke(services);
                 services.AddSingleton<IForwarderHttpClientFactory>(sp => new StubTransportFactory(
                     sp, new StubHttpHandler(responder ?? ((_, _) => new HttpResponseMessage(HttpStatusCode.OK)))));

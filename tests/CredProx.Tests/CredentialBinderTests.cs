@@ -467,23 +467,6 @@ public sealed class CredentialBinderTests
         Assert.Contains("Scope:Extra", error.Message);
     }
 
-    [Fact]
-    public void NestedBlockUnderPresetKey_FailsStartup()
-    {
-        // Review round-2 one-liner: Preset is consumed as a value; a block under it would
-        // read as "no preset" and the nested keys would vanish silently.
-        var configuration = Config(
-            ("Credentials:c:Type", "StaticKey"),
-            ("Credentials:c:Secret", "literal"),
-            ("Credentials:c:Name", "X"),
-            ("Credentials:c:Preset:Name", "acme-oauth"));
-
-        var error = Assert.Throws<OptionsValidationException>(() =>
-            BuildServices(configuration).GetRequiredService<CredentialRegistry>());
-
-        Assert.Contains("nested block under 'Preset'", error.Message);
-        Assert.Contains("Preset:Name", error.Message);
-    }
 
     [Fact]
     public void GetOnlyComputedKey_FailsStartup()
@@ -589,24 +572,6 @@ public sealed class CredentialBinderTests
         Assert.Equal("StaticKey", binding.TypeName);
     }
 
-    [Fact]
-    public void PresetSuppliedUnknownKey_FailsStartup()
-    {
-        // Validation runs on the effective (post-compose) section, so a typo inside a
-        // host preset is caught exactly like one the host wrote itself.
-        var configuration = Config(
-            ("Presets:acme-oauth:Type", "OAuthClientCredentials"),
-            ("Presets:acme-oauth:TokenEndpoint", "https://accounts.acme.example/api/token"),
-            ("Presets:acme-oauth:Scopee", "streaming"),
-            ("Credentials:acme:Preset", "acme-oauth"),
-            ("Credentials:acme:ClientId", "my-dev-app"));
-
-        var error = Assert.Throws<OptionsValidationException>(() =>
-            BuildServices(configuration).GetRequiredService<CredentialRegistry>());
-
-        Assert.Contains("'acme'", error.Message);
-        Assert.Contains("unknown configuration key 'Scopee'", error.Message);
-    }
 
     [Fact]
     public void PluginTypeUnknownKey_FailsStartupNamingThePluginOptionsKey()

@@ -234,7 +234,7 @@ public sealed class StreamCAttackTests
         var messages = new List<string>();
         var feature = new CredProxMeteringResponseFeature(services, new CredProxMeteringOptions(), new CollectingMeteringLogger(messages));
         var context = M4Contexts.Create(
-            out _, new Dictionary<string, string> { ["CredProx.Metering.Usage"] = "anthropic" });
+            out _, new Dictionary<string, string> { ["CredProx.AI.Usage"] = "anthropic" });
         var metering = new MeteringRequestState();
         context.Features.Set(metering);
         var state = context.Features.Get<CredProxRequestState>()!;

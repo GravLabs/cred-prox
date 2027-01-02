@@ -104,7 +104,7 @@ public sealed class FoundryLocalCloudSmokeTests
     [Trait("Sample", "FoundryLocalCloud")]
     public async Task BothRoutes_MeterTokenCounts_OnTheConsoleExporter()
     {
-        // One caller, both routes, one meter: each route's CredProx.Metering.Usage
+        // One caller, both routes, one meter: each route's CredProx.AI.Usage
         // metadata arms its vendor's reader, so one local and one cloud call must both
         // surface token counters carrying the caller tag. Drop either metadata and the
         // usage.* lines lose a series - this cell is the witness for both arms.

@@ -176,7 +176,32 @@ public sealed class CredentialAttachFeature : IRequestFeature
         var name = credentialContext.CredentialName;
         try
         {
-            return (true, await binding.GetCredential(credentialContext, cancellationToken).ConfigureAwait(false));
+            var value = await binding
+                .GetCredential(credentialContext, cancellationToken)
+                .ConfigureAwait(false);
+            // Carry the provider's opaque selection (a key pool's position) to the
+            // response features of the same request.
+            state.ProviderSelection = credentialContext.ProviderSelection;
+            return (true, value);
+        }
+        catch (CredentialRefusalException ex)
+        {
+            // The provider rejected the request itself. What it sends is validated, never
+            // trusted: the status must be 4xx/5xx and the code must be a credprox.* code of
+            // the shipped shape; anything else falls back to the generic 502, so a plugin
+            // cannot forge an arbitrary response.
+            var valid = ex.StatusCode is >= 400 and <= 599 && IsValidProblemCode(ex.ProblemCode);
+            var status = valid ? ex.StatusCode : StatusCodes.Status502BadGateway;
+            var code = valid ? ex.ProblemCode : ProblemCodes.CredentialUnavailable;
+            // The title is validated like the status and the code, and falls back rather
+            // than truncates: no partial attacker-chosen text goes out.
+            var title = valid && IsValidTitle(ex.Title)
+                ? ex.Title
+                : "The outbound credential could not be obtained.";
+            await state
+                .AbortAsync(status, code, title, ex.RetryAfter)
+                .ConfigureAwait(false);
+            return (false, string.Empty);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -323,13 +348,25 @@ public sealed class CredentialAttachFeature : IRequestFeature
         string value)
     {
         // Whatever just went on the wire is recorded for the response scrubber — if the
-        // upstream reflects it back, the caller must not see it.
+        // upstream reflects it back, the caller must not see it. The credential's name
+        // rides along so a redaction can be tagged by credential, never by value.
+        var name = credentialContext.CredentialName;
         var injected = CredProxInjectedSecrets.GetOrCreate(context);
-        injected.Register(value);
+        // The credential name rides the request only when a listener would read it: the
+        // scrub counter's tag. Unobserved, the value list stays as it was.
+        if (CredProxDiagnostics.ScrubRedactions.Enabled)
+        {
+            injected.Register(value, name);
+        }
+        else
+        {
+            injected.Register(value);
+        }
+
+        state.AttachedCredential = name;
 
         // A delegated provider records its effective cache partition (per-user) on
         // the context; the 401 invalidation must drop that entry, not the plain one.
-        var name = credentialContext.CredentialName;
         var cachePartition = credentialContext.CachePartition ?? partition;
         state.ProxyRequest.Options.Set(
             CredProxRequestOptions.TokenRefresh,
@@ -343,7 +380,7 @@ public sealed class CredentialAttachFeature : IRequestFeature
                 // response must not carry it either.
                 attach: (request, replacement) =>
                 {
-                    injected.Register(replacement);
+                    injected.Register(replacement, name);
                     attach(request, replacement);
                 }));
     }
@@ -353,6 +390,34 @@ public sealed class CredentialAttachFeature : IRequestFeature
     /// <c>Authorization</c> header counts as no token: delegated routes take bearer
     /// credentials and nothing else.
     /// </summary>
+    // The title's shape: non-empty, at most 200 characters, and free of control
+    // characters (U+0000-U+001F, U+007F-U+009F) and the Unicode line and paragraph
+    // separators. A title outside it never reaches the caller.
+    private static bool IsValidTitle(string title)
+    {
+        if (title.Length is 0 or > 200)
+        {
+            return false;
+        }
+
+        foreach (var c in title)
+        {
+            if (c <= '\u001F' || (c >= '\u007F' && c <= '\u009F') || c == '\u2028' || c == '\u2029')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The shipped problem-code shape: credprox. then lowercase letters, digits and
+    // underscores. A plugin-supplied code outside it never reaches the caller.
+    private static bool IsValidProblemCode(string code) =>
+        code.Length > "credprox.".Length
+        && code.StartsWith("credprox.", StringComparison.Ordinal)
+        && code[9..].All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_');
+
     private static string? TryReadBearerToken(HttpContext context)
     {
         var header = context.Request.Headers.Authorization.ToString();

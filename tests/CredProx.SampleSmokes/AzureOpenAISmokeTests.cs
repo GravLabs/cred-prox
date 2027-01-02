@@ -11,7 +11,7 @@ namespace CredProx.SampleSmokes;
 /// endpoint issued; the per-caller Operations Paths rule is the deployment allow-list and a
 /// caller outside it is refused 403 before the stand-in is touched; the stand-in's two
 /// refusals (no bearer, api-key present) pin "keyless" on the wire; and the route's
-/// CredProx.Metering.Usage = openai metadata counts tokens per caller.
+/// CredProx.AI.Usage = openai metadata counts tokens per caller.
 /// </summary>
 [Collection("AzureOpenAI")]
 public sealed class AzureOpenAISmokeTests
@@ -158,7 +158,7 @@ public sealed class AzureOpenAISmokeTests
     public async Task UsageMetadata_MetersTokenCounts_OnTheConsoleExporter()
     {
         // The metering leg: with Metrics__Console=true the sample prints the CredProx
-        // meter instead of exporting OTLP, and the route's CredProx.Metering.Usage
+        // meter instead of exporting OTLP, and the route's CredProx.AI.Usage
         // metadata is what arms the token counters — drop that metadata and the usage.*
         // metric lines never appear, so this cell dies on the metadata itself.
         var host = _world.StartHost(new Dictionary<string, string>

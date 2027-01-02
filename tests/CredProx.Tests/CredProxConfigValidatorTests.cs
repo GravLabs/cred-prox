@@ -52,8 +52,18 @@ public sealed class CredProxConfigValidatorTests
             new DestinationBinder(config, [new HeaderPartitionSourceFactory()]),
             secretSource,
             NullLogger<DestinationRegistryProvider>.Instance);
-        var validator = new CredProxConfigValidator(
-            credentialProvider, destinations, connections, config);
+        var validatorServices = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        validatorServices.AddSingleton(credentialProvider);
+        validatorServices.AddSingleton(destinations);
+        validatorServices.AddSingleton(connections);
+        validatorServices.AddSingleton<IConfiguration>(config);
+        validatorServices.AddSingleton<IRouteMetadataClaims>(
+            new StaticRouteMetadataClaims(
+                CredProxMetadata.Credential, CredProxMetadata.Destination, CredProxMetadata.Connection));
+        validatorServices.AddSingleton(new RouteMetadataOptions());
+        validatorServices.AddSingleton<Microsoft.Extensions.Logging.ILogger<CredProxConfigValidator>>(
+            NullLogger<CredProxConfigValidator>.Instance);
+        var validator = new CredProxConfigValidator(validatorServices.BuildServiceProvider());
         return (validator, (ReloadableMemoryConfigurationProvider)config.Providers
             .OfType<ReloadableMemoryConfigurationProvider>().Single(), credentialProvider, config);
     }

@@ -199,21 +199,33 @@ internal sealed class ReloadingRegistry<T>
             long stamp = 0;
             if (completeness is not null && !completeness.BeginBind(out stamp))
             {
+                CredProxDiagnostics.RecordReload("held");
                 return;
             }
 
             var next = _rebind(_current);
             if (completeness is not null && !completeness.BindStillValid(stamp))
             {
+                CredProxDiagnostics.RecordReload("held");
                 return;
             }
 
             _bound = generation;
             _lastRebindFailed = false;
             _committedAtHoldVersion = _gate?.HoldVersion ?? 0;
+            if (ReferenceEquals(next, _current))
+            {
+                // The rebind rebuilt nothing: the configuration changed but the registry
+                // it produces is the same instance. Counted, not silent.
+                CredProxDiagnostics.RecordReload("unchanged");
+                return;
+            }
+
             if (_gate is null || generation is null)
             {
                 _current = next;
+                CredProxDiagnostics.AdvanceConfigGeneration();
+                CredProxDiagnostics.RecordReload("applied");
                 _onRebound(_current);
             }
             else
@@ -224,11 +236,13 @@ internal sealed class ReloadingRegistry<T>
                 // failed reload serves none of its new definitions and a stale
                 // candidate never joins a newer generation's publish.
                 _gate.Submit(this, next, generation);
+                CredProxDiagnostics.RecordReload("applied");
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _lastRebindFailed = true;
+            CredProxDiagnostics.RecordReload("refused");
             // Every registry is held and this one is failed for the generation it
             // read until its next successful rebind at it: a part that failed after
             // another already committed must not leave that generation serving
@@ -251,6 +265,7 @@ internal sealed class ReloadingRegistry<T>
         // landing after this registry's submit must not leave the published
         // generation reported as held.
         _committedAtHoldVersion = _gate?.HoldVersion ?? 0;
+        CredProxDiagnostics.AdvanceConfigGeneration();
         _onRebound(_current);
     }
 }

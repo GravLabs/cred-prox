@@ -1,7 +1,9 @@
 # Metrics reference (usage metering)
 
 CredProx can emit per-caller, per-vendor usage metrics on its existing `"CredProx"` meter
-(version `0.1.0`, shared with the Operations health signals), so an operator can see who uses
+(its version is the assembly's informational version, shared with the Operations health
+signals and the core observability instruments documented in
+[observability.md](observability.md)), so an operator can see who uses
 which vendor and how much without a paid gateway analytics tier. Metering is a behaviour of
 `CredProx.Operations`: it is armed by the presence of a `CredProx:Metering` configuration
 section together with `.AddOperations()` — the same fail-closed rule as the throttling,
@@ -44,7 +46,7 @@ guesses. A route opts in by naming its usage format in route metadata:
 
 ```yaml
 metadata:
-  CredProx.Metering.Usage: "anthropic"
+  CredProx.AI.Usage: "anthropic"
 ```
 
 The value NAMES a usage format. `anthropic` and `openai` are built in; a host can name the
@@ -117,6 +119,7 @@ exporter (metrics printed to stdout) by configuration.
   left for the caller to lose and no warning is logged — a disposal throw there is silent
   by design and says only "the vendor stream would not close".
 - Never meters a request CredProx itself refused — refusals are observable through their own
-  problem documents and audit records, not metrics.
+  problem documents, audit records and the core `credprox.requests.refused` counter
+  (observability.md), not through the metering instruments.
 - Never adds behaviour when unregistered: no `CredProx:Metering` section (or no
   `.AddOperations()`) means no instruments, no features, no stream wrappers.

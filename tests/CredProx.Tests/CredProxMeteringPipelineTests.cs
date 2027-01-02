@@ -38,7 +38,7 @@ namespace CredProx.Tests;
 /// </summary>
 public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
 {
-    private const string UsageOptInKey = "CredProx.Metering.Usage";
+    private const string UsageOptInKey = "CredProx.AI.Usage";
     private const string UpstreamOk = "upstream-ok";
     private const string UsageJson = "{\"type\":\"message\",\"usage\":{\"input_tokens\":11,\"output_tokens\":7}}";
 
@@ -319,7 +319,7 @@ public sealed class CredProxMeteringPipelineTests : IAsyncLifetime
                 services.AddReverseProxy()
                     .LoadFromMemory([proxyRoute], [proxyCluster])
                     .AddCredProx(BuildConfig(entries));
-                services.AddCredProx(BuildConfig(entries)).AddOperations();
+                services.AddCredProx(BuildConfig(entries)).AddOperations().AddAi();
                 services.AddHttpClient(CredProxHttpClientNames.TokenClient)
                     .ConfigurePrimaryHttpMessageHandler(() => tokenHandler);
                 services.AddSingleton<IForwarderHttpClientFactory>(

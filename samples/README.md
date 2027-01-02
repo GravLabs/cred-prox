@@ -68,9 +68,7 @@ OAuthKeycloak.
 | [CustomPlugin](CustomPlugin/README.md) | A custom credential type in about fifty lines, registered explicitly and passing the `CredProx.Testing` conformance suites | Nothing (stub project) |
 | [Pagination](Pagination/README.md) | An example `IPipelineFeature` that follows `Link: rel="next"` and merges the pages, with the credential on every page, same-origin links only and page and byte caps; plus a small `IRequestFeature` and `IResponseFeature` | Nothing (stub project) |
 
-The library ships **no built-in vendor presets**: every vendor above is plain config. A
-community preset (`CredProx:Presets` or a custom `IPresetSource`) can package a sample's fixed
-settings for reuse; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+The library ships **no built-in vendor presets**: every vendor above is plain config.
 
 ## Docker
 
